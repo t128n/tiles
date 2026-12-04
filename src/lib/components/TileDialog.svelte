@@ -46,7 +46,7 @@
             : "Links open in this tab."}
       </DialogDescription>
       {#if state.payload}
-        {#key `${state.payload.kind}:${state.payload.groupId}:${state.payload.folderId ?? ""}:${state.payload.tileId ?? ""}`}
+        {#key `${state.payload.kind}:${state.payload.groupId ?? ""}:${state.payload.folderId ?? ""}:${state.payload.tileId ?? ""}`}
           <TileForm payload={state.payload} onclose={() => controller.close()} />
         {/key}
       {/if}

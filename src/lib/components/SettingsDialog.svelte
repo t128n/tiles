@@ -63,6 +63,9 @@
   let showUpdated = $state(false)
   let search = $state("")
   let active = $state("general")
+  let isOpen = $state(false)
+  let pane: HTMLDivElement | undefined = $state()
+  let checkedThisOpen = false
 
   let fileInput: HTMLInputElement | null = $state(null)
   let importPreview = $state<{ board: Board; name: string } | null>(null)
@@ -70,6 +73,10 @@
 
   // svelte-ignore state_referenced_locally
   let ownerText = $state(settings.value.githubOwners.join(", "))
+
+  $effect(() => {
+    ownerText = settings.value.githubOwners.join(", ")
+  })
 
   function commitOwners() {
     const owners = parseOwnerInput(ownerText)
@@ -200,6 +207,19 @@
       null,
   )
 
+  $effect(() => {
+    const section = current?.id
+    if (!section || !pane) return
+    pane.scrollTop = 0
+  })
+
+  $effect(() => {
+    if (isOpen && current?.id === "about" && !checkedThisOpen) {
+      checkedThisOpen = true
+      void checkUpdates()
+    }
+  })
+
   function sectionVisible(id: string): boolean {
     return visibleSections.some((section) => section.id === id)
   }
@@ -253,8 +273,14 @@
 <Dialog
   {controller}
   onOpenChange={(open) => {
-    if (open) checkUpdates()
-    else showUpdated = false
+    isOpen = open
+    if (!open) {
+      checkedThisOpen = false
+      showUpdated = false
+      importPreview = null
+      importError = ""
+      search = ""
+    }
   }}
 >
   <DialogBackdrop />
@@ -285,63 +311,58 @@
             <p class="panel-nav-group">Options</p>
           {/if}
           {#if sectionVisible("general")}
-            <button
+            <Button
               class="panel-nav-item"
-              type="button"
               aria-current={current?.id === "general" ? "page" : undefined}
               onclick={() => (active = "general")}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
               General
-            </button>
+            </Button>
           {/if}
           {#if sectionVisible("appearance")}
-            <button
+            <Button
               class="panel-nav-item"
-              type="button"
               aria-current={current?.id === "appearance" ? "page" : undefined}
               onclick={() => (active = "appearance")}
             >
               <PaletteIcon aria-hidden="true" />
               Appearance
-            </button>
+            </Button>
           {/if}
           {#if sectionVisible("data")}
-            <button
+            <Button
               class="panel-nav-item"
-              type="button"
               aria-current={current?.id === "data" ? "page" : undefined}
               onclick={() => (active = "data")}
             >
               <DatabaseIcon aria-hidden="true" />
               Data
-            </button>
+            </Button>
           {/if}
 
           {#if sectionVisible("experimental") || sectionVisible("about")}
             <p class="panel-nav-group">Advanced</p>
           {/if}
           {#if sectionVisible("experimental")}
-            <button
+            <Button
               class="panel-nav-item"
-              type="button"
               aria-current={current?.id === "experimental" ? "page" : undefined}
               onclick={() => (active = "experimental")}
             >
               <FlaskConicalIcon aria-hidden="true" />
               Experimental
-            </button>
+            </Button>
           {/if}
           {#if sectionVisible("about")}
-            <button
+            <Button
               class="panel-nav-item"
-              type="button"
               aria-current={current?.id === "about" ? "page" : undefined}
               onclick={() => (active = "about")}
             >
               <InfoIcon aria-hidden="true" />
               About
-            </button>
+            </Button>
           {/if}
         </nav>
       </aside>
@@ -354,7 +375,7 @@
           </DialogClose>
         </header>
 
-        <div class="panel-pane-body">
+        <div class="panel-pane-body" bind:this={pane}>
           {#if !current}
             <p class="panel-empty">No settings match “{search.trim()}”.</p>
           {:else if current.id === "general"}
@@ -522,27 +543,29 @@
           {:else if current.id === "experimental"}
             <div class="settings-card">
               {#each EXPERIMENTS as experiment (experiment.id)}
-                <div class="settings-row">
-                  <div class="settings-row-text">
-                    <span class="settings-row-label">{experiment.title}</span>
-                    <span class="settings-row-description">
-                      {experiment.description}
-                    </span>
+                {#if show(experiment.title.toLowerCase(), experiment.description.toLowerCase(), ...experiment.terms)}
+                  <div class="settings-row">
+                    <div class="settings-row-text">
+                      <span class="settings-row-label">{experiment.title}</span>
+                      <span class="settings-row-description">
+                        {experiment.description}
+                      </span>
+                    </div>
+                    <Switch
+                      aria-label={experiment.title}
+                      checked={experimentEnabled(settings.value, experiment.id)}
+                      onCheckedChange={(checked) =>
+                        settings.update({
+                          experiments: {
+                            ...settings.value.experiments,
+                            [experiment.id]: checked === true,
+                          },
+                        })}
+                    >
+                      <SwitchThumb />
+                    </Switch>
                   </div>
-                  <Switch
-                    aria-label={experiment.title}
-                    checked={experimentEnabled(settings.value, experiment.id)}
-                    onCheckedChange={(checked) =>
-                      settings.update({
-                        experiments: {
-                          ...settings.value.experiments,
-                          [experiment.id]: checked === true,
-                        },
-                      })}
-                  >
-                    <SwitchThumb />
-                  </Switch>
-                </div>
+                {/if}
               {/each}
 
               {#if experimentEnabled(settings.value, "github") && show("owners", "github", "users", "organisations")}

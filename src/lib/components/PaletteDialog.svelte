@@ -141,15 +141,13 @@
 
     if (value === "add-link") {
       later(() => {
-        const groupId = actions.ensureGroup()
-        if (groupId) actions.openTile({ kind: "link", groupId })
+        actions.openTile({ kind: "link", groupId: groups[0]?.id })
       })
       return
     }
     if (value === "add-folder") {
       later(() => {
-        const groupId = actions.ensureGroup()
-        if (groupId) actions.openTile({ kind: "folder", groupId })
+        actions.openTile({ kind: "folder", groupId: groups[0]?.id })
       })
       return
     }
@@ -182,6 +180,21 @@
     }
   }
 
+  function filterCommand(
+    item: { value?: string; label: string; keywords?: string[] },
+    search: string,
+  ): boolean {
+    if (item.value === "web") return true
+    const needle = search.trim().toLowerCase()
+    if (!needle) return true
+    if (item.label.toLowerCase().includes(needle)) return true
+    return (
+      item.keywords?.some((keyword) =>
+        keyword.toLowerCase().includes(needle),
+      ) ?? false
+    )
+  }
+
   function typing(target: EventTarget | null): boolean {
     return (
       target instanceof Element &&
@@ -204,6 +217,11 @@
         if (event.altKey) return
         const key = event.key.toLowerCase()
         if (key !== "k" && key !== "f") return
+        if (controller.isOpen()) {
+          event.preventDefault()
+          close()
+          return
+        }
         if (key === "f" && popupOpen()) return
         event.preventDefault()
         open()
@@ -247,7 +265,7 @@
       onQueryChange={(value) => (query = value)}
       onAction={run}
       autoHighlight
-      filter="contains"
+      filter={filterCommand}
     >
       <div class="command-input-row">
         <SearchIcon aria-hidden="true" />
@@ -265,23 +283,21 @@
             <CommandGroupLabel>
               {mode === "address" ? "Address" : "Web"}
             </CommandGroupLabel>
-            {#key label}
-              <CommandItem value="web" label={`${label} ${trimmed}`}>
-                <CommandItemIcon>
-                  {#if mode === "copy"}
-                    <CopyIcon aria-hidden="true" />
-                  {:else if mode === "address"}
-                    <ArrowUpRightIcon aria-hidden="true" />
-                  {:else}
-                    <SearchIcon aria-hidden="true" />
-                  {/if}
-                </CommandItemIcon>
-                <CommandItemText>{label}</CommandItemText>
-                {#if mode === "copy" && resolution.hint}
-                  <span class="command-meta">{resolution.hint}</span>
+            <CommandItem value="web">
+              <CommandItemIcon>
+                {#if mode === "copy"}
+                  <CopyIcon aria-hidden="true" />
+                {:else if mode === "address"}
+                  <ArrowUpRightIcon aria-hidden="true" />
+                {:else}
+                  <SearchIcon aria-hidden="true" />
                 {/if}
-              </CommandItem>
-            {/key}
+              </CommandItemIcon>
+              <span data-slot="command-item-text">{label}</span>
+              {#if mode === "copy" && resolution.hint}
+                <span class="command-meta">{resolution.hint}</span>
+              {/if}
+            </CommandItem>
           </CommandGroup>
           <CommandSeparator />
         {/if}

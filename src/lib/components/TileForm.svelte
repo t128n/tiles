@@ -57,7 +57,7 @@
   // svelte-ignore state_referenced_locally
   let url = $state(existing && "url" in existing ? existing.url : "")
   // svelte-ignore state_referenced_locally
-  let groupId = $state(payload.groupId)
+  let groupId = $state(payload.groupId ?? store.board.groups[0]?.id ?? "")
   let urlError = $state("")
 
   const urlInput = createInputController()
@@ -77,7 +77,7 @@
     const text = event.clipboardData?.getData("text") ?? ""
     if (!hasMultipleUrls(text)) return
     event.preventDefault()
-    actions.openBulkAdd(text, groupId)
+    actions.openBulkAdd(text, groupId || undefined)
     // The bulk dialog opens once this one has closed, so two never overlap.
     onclose()
   }
@@ -105,7 +105,7 @@
       return
     }
 
-    if (payload.folderId && payload.tileId) {
+    if (payload.folderId && payload.tileId && payload.groupId) {
       store.updateFolderLink(payload.folderId, payload.tileId, {
         title,
         url: normalized,
