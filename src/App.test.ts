@@ -633,6 +633,81 @@ describe("tiles app", () => {
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
+  test("shows deduplicated GitHub count and disables refresh while loading", async () => {
+    localStorage.setItem(
+      "tiles:settings:v1",
+      JSON.stringify({
+        experiments: { github: true },
+        githubOwners: ["acme"],
+      }),
+    )
+    const nowIso = new Date().toISOString()
+    const deferred: { resolve: ((value: Response) => void) | null } = {
+      resolve: null,
+    }
+    let holdNext = false
+
+    const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (holdNext) {
+        return new Promise<Response>((resolve) => {
+          deferred.resolve = resolve
+        })
+      }
+      if (url.includes("/releases")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            releases: [
+              { tag: "v2.0.0", name: "Lib 2.0", publishedAt: nowIso },
+              { tag: "v1.9.0", name: "Lib 1.9", publishedAt: nowIso },
+            ],
+          }),
+        } as Response
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          repos: [
+            {
+              repo: "acme/lib",
+              createdAt: "2020-01-01T00:00:00Z",
+              pushedAt: nowIso,
+            },
+          ],
+        }),
+      } as Response
+    })
+    vi.stubGlobal("fetch", githubFetch)
+    const user = userEvent.setup()
+    const { container } = render(App)
+
+    expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
+    expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
+    expect(container.querySelector(".feed-group .group-count")).toHaveTextContent("1")
+
+    const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
+    expect(refresh).toBeEnabled()
+
+    holdNext = true
+    await user.click(refresh)
+
+    expect(refresh).toBeDisabled()
+    expect(refresh.querySelector("svg")).toHaveClass("feed-refresh-spin")
+
+    holdNext = false
+    deferred.resolve?.({
+      ok: true,
+      status: 200,
+      json: async () => ({ repos: [] }),
+    } as Response)
+
+    await waitFor(() => expect(refresh).toBeEnabled())
+    expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
+  })
+
   test("recovers from unreadable saved data without overwriting it", async () => {
     localStorage.setItem(STORAGE_KEY, "{broken")
     const user = userEvent.setup()

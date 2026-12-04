@@ -42,9 +42,13 @@
       class="icon-button feed-refresh"
       aria-label="Refresh Hacker News"
       title="Refresh"
+      disabled={status === "loading"}
       onclick={load}
     >
-      <RefreshCwIcon aria-hidden="true" />
+      <RefreshCwIcon
+        class={status === "loading" ? "feed-refresh-spin" : undefined}
+        aria-hidden="true"
+      />
     </Button>
   </div>
 
@@ -82,9 +86,9 @@
   {:else if status === "error"}
     <p class="feed-empty">
       Couldn't load Hacker News.
-      <button class="text-button feed-retry" type="button" onclick={load}>
+      <Button class="text-button feed-retry" onclick={load}>
         Try again
-      </button>
+      </Button>
     </p>
   {:else}
     <p class="feed-empty">Loading stories…</p>
