@@ -139,7 +139,9 @@
   </div>
 {/if}
 
-<PaletteDialog />
+{#if !store.loadError}
+  <PaletteDialog />
+{/if}
 <TileDialog controller={tileDialog} onCloseComplete={openPendingBulk} />
 <GroupDialog controller={groupDialog} />
 {#if bulkAddEnabled}

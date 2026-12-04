@@ -752,5 +752,174 @@ describe("tiles app", () => {
       "https://linear.app/",
     )
   })
+
+  test("toggles the palette closed on Ctrl+K and Ctrl+F when already open", async () => {
+    seed(seeded)
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
+    expect(
+      await screen.findByRole("dialog", { name: "Search and commands" }),
+    ).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+
+    fireEvent.keyDown(document.body, { key: "f", ctrlKey: true })
+    expect(
+      await screen.findByRole("dialog", { name: "Search and commands" }),
+    ).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: "f", ctrlKey: true })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  test("does not open the palette on the Recovery screen", async () => {
+    localStorage.setItem(STORAGE_KEY, "{broken")
+    render(App)
+
+    expect(
+      screen.getByRole("heading", { name: "Couldn’t read your saved tiles" }),
+    ).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: "g" })
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
+    expect(
+      screen.queryByRole("dialog", { name: "Search and commands" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("defers creating a group from the palette on an empty board until save", async () => {
+    seed({ version: 1, groups: [] })
+    const user = userEvent.setup()
+    render(App)
+
+    expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("Add link"))
+
+    const tileDialog = await screen.findByRole("dialog", { name: "New link" })
+    await user.click(within(tileDialog).getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New link" })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Pinned" })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    const palette2 = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette2).getByText("Add link"))
+
+    await user.type(await screen.findByLabelText("URL"), "example.com")
+    await user.type(screen.getByLabelText("Title"), "Example")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByRole("heading", { name: "Pinned" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open Example" })).toBeInTheDocument()
+  })
+
+  test("syncs GitHub owners input when settings are reset", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(
+      within(settings).getByRole("button", { name: "Experimental" }),
+    )
+    await user.click(
+      within(settings).getByRole("switch", { name: "GitHub tracker" }),
+    )
+
+    const owners = await within(settings).findByLabelText("GitHub owners")
+    await user.clear(owners)
+    await user.type(owners, "acme, new-org")
+    await user.tab()
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Reset to defaults" }),
+    )
+    await user.click(
+      within(settings).getByRole("switch", { name: "GitHub tracker" }),
+    )
+
+    const resetOwners = await within(settings).findByLabelText("GitHub owners")
+    expect(resetOwners).toHaveValue("vercel-labs, anomalyco")
+    await user.click(resetOwners)
+    await user.tab()
+
+    const stored = JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}")
+    expect(stored.githubOwners).toEqual(["vercel-labs", "anomalyco"])
+  })
+
+  test("filters experimental rows with settings search", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    const search = within(settings).getByLabelText("Search settings")
+    await user.type(search, "calculator")
+
+    expect(
+      within(settings).getByRole("switch", { name: "Calculator" }),
+    ).toBeInTheDocument()
+    expect(
+      within(settings).queryByRole("switch", { name: "Hacker News" }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(settings).queryByRole("switch", { name: "Paste links" }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(settings).queryByRole("switch", { name: "GitHub tracker" }),
+    ).not.toBeInTheDocument()
+  })
+
+  test("clears search and import state when Settings closes", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(within(settings).getByRole("button", { name: "Data" }))
+
+    const fileInput = settings.querySelector('input[type="file"]') as HTMLInputElement
+    const invalidFile = new File(["{broken"], "broken.json", {
+      type: "application/json",
+    })
+    Object.defineProperty(invalidFile, "text", {
+      value: async () => "{broken",
+    })
+    await user.upload(fileInput, invalidFile)
+    expect(await within(settings).findByRole("alert")).toBeInTheDocument()
+
+    const search = within(settings).getByLabelText("Search settings")
+    await user.type(search, "import")
+
+    await user.click(within(settings).getByRole("button", { name: "Done" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const reopened = await screen.findByRole("dialog", { name: "Settings" })
+    expect(within(reopened).getByLabelText("Search settings")).toHaveValue("")
+    await user.click(within(reopened).getByRole("button", { name: "Data" }))
+    expect(within(reopened).queryByRole("alert")).not.toBeInTheDocument()
+  })
 })
 

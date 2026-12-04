@@ -57,7 +57,7 @@
   // svelte-ignore state_referenced_locally
   let url = $state(existing && "url" in existing ? existing.url : "")
   // svelte-ignore state_referenced_locally
-  let groupId = $state(payload.groupId)
+  let groupId = $state(payload.groupId ?? store.board.groups[0]?.id ?? "")
   let urlError = $state("")
 
   const urlInput = createInputController()
@@ -77,7 +77,7 @@
     const text = event.clipboardData?.getData("text") ?? ""
     if (!hasMultipleUrls(text)) return
     event.preventDefault()
-    actions.openBulkAdd(text, groupId)
+    actions.openBulkAdd(text, groupId || undefined)
     // The bulk dialog opens once this one has closed, so two never overlap.
     onclose()
   }
@@ -87,10 +87,11 @@
     urlError = ""
 
     if (payload.kind === "folder") {
-      if (payload.tileId) {
+      if (payload.tileId && payload.groupId) {
         store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
-        store.addFolder(groupId, title)
+        const targetGroupId = groupId || actions.ensureGroup()
+        if (targetGroupId) store.addFolder(targetGroupId, title)
       }
       onclose()
       return
@@ -103,17 +104,17 @@
       return
     }
 
-    if (payload.folderId && payload.tileId) {
+    if (payload.folderId && payload.tileId && payload.groupId) {
       store.updateFolderLink(payload.folderId, payload.tileId, {
         title,
         url: normalized,
       })
-    } else if (payload.folderId) {
+    } else if (payload.folderId && payload.groupId) {
       store.addFolderLink(payload.groupId, payload.folderId, {
         title,
         url: normalized,
       })
-    } else if (payload.tileId) {
+    } else if (payload.tileId && payload.groupId) {
       store.updateTile(
         payload.groupId,
         payload.tileId,
@@ -121,7 +122,8 @@
         groupId,
       )
     } else {
-      store.addLink(groupId, { title, url: normalized })
+      const targetGroupId = groupId || actions.ensureGroup()
+      if (targetGroupId) store.addLink(targetGroupId, { title, url: normalized })
     }
     onclose()
   }
@@ -177,7 +179,7 @@
     </Field>
   {/if}
 
-  {#if !payload.folderId}
+  {#if !payload.folderId && groupItems.length > 0}
     <Field>
       <FieldLabel>Group</FieldLabel>
       <Select

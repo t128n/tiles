@@ -7,6 +7,7 @@
     MonitorIcon,
     XIcon,
   } from "@lucide/svelte"
+  import { Button } from "@ui-sdk/svelte/button"
   import { useShortcut } from "@ui-sdk/svelte/shortcuts"
   import {
     Dialog,
@@ -65,53 +66,48 @@
 
         <nav class="panel-nav-list" aria-label="Help topics">
           <p class="panel-nav-group">Guide</p>
-          <button
+          <Button
             class="panel-nav-item"
-            type="button"
             aria-current={active === "getting-started" ? "page" : undefined}
             onclick={() => (active = "getting-started")}
           >
             <BookOpenIcon aria-hidden="true" />
             Getting started
-          </button>
-          <button
+          </Button>
+          <Button
             class="panel-nav-item"
-            type="button"
             aria-current={active === "browser-setup" ? "page" : undefined}
             onclick={() => (active = "browser-setup")}
           >
             <MonitorIcon aria-hidden="true" />
             Browser setup
-          </button>
-          <button
+          </Button>
+          <Button
             class="panel-nav-item"
-            type="button"
             aria-current={active === "keyboard" ? "page" : undefined}
             onclick={() => (active = "keyboard")}
           >
             <KeyboardIcon aria-hidden="true" />
             Keyboard
-          </button>
-          <button
+          </Button>
+          <Button
             class="panel-nav-item"
-            type="button"
             aria-current={active === "your-data" ? "page" : undefined}
             onclick={() => (active = "your-data")}
           >
             <DatabaseIcon aria-hidden="true" />
             Your data
-          </button>
+          </Button>
 
           <p class="panel-nav-group">For agents</p>
-          <button
+          <Button
             class="panel-nav-item"
-            type="button"
             aria-current={active === "prompts" ? "page" : undefined}
             onclick={() => (active = "prompts")}
           >
             <BotIcon aria-hidden="true" />
             Agent prompts
-          </button>
+          </Button>
         </nav>
       </aside>
 
