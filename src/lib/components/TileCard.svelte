@@ -18,7 +18,7 @@
     MenuSubTrigger,
     MenuTrigger,
   } from "@ui-sdk/svelte/menu"
-  import { getAppActions, getBoardStore } from "../context"
+  import { getAppActions, getBoardStore, getSettingsStore } from "../context"
   import { SortableHandle, SortableItem } from "../sortable-parts"
   import { hostnameOf } from "../url"
   import FolderPopover from "./FolderPopover.svelte"
@@ -32,6 +32,7 @@
   let { tileId, groupId }: Props = $props()
 
   const store = getBoardStore()
+  const settings = getSettingsStore()
   const actions = getAppActions()
 
   const group = $derived(
@@ -83,7 +84,12 @@
     {#if tile.kind === "link"}
       <Button class="tile-main">
         {#snippet render({ props })}
-          <a {...props} href={tile.url}>
+          <a
+            {...props}
+            href={tile.url}
+            target={settings.value.openLinksInNewTab ? "_blank" : undefined}
+            rel={settings.value.openLinksInNewTab ? "noreferrer" : undefined}
+          >
             <span class="tile-icon">
               <SiteIcon url={tile.url} title={tile.title} size={24} />
             </span>

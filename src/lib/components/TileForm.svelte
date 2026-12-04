@@ -87,10 +87,12 @@
     urlError = ""
 
     if (payload.kind === "folder") {
-      if (payload.tileId) {
+      if (payload.tileId && payload.groupId) {
         store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
-        store.addFolder(groupId, title)
+        const targetGroupId = groupId || actions.ensureGroup()
+        if (!targetGroupId) return
+        store.addFolder(targetGroupId, title)
       }
       onclose()
       return
@@ -108,12 +110,12 @@
         title,
         url: normalized,
       })
-    } else if (payload.folderId) {
+    } else if (payload.folderId && payload.groupId) {
       store.addFolderLink(payload.groupId, payload.folderId, {
         title,
         url: normalized,
       })
-    } else if (payload.tileId) {
+    } else if (payload.tileId && payload.groupId) {
       store.updateTile(
         payload.groupId,
         payload.tileId,
@@ -121,7 +123,9 @@
         groupId,
       )
     } else {
-      store.addLink(groupId, { title, url: normalized })
+      const targetGroupId = groupId || actions.ensureGroup()
+      if (!targetGroupId) return
+      store.addLink(targetGroupId, { title, url: normalized })
     }
     onclose()
   }
@@ -177,7 +181,7 @@
     </Field>
   {/if}
 
-  {#if !payload.folderId}
+  {#if !payload.folderId && groupItems.length > 0}
     <Field>
       <FieldLabel>Group</FieldLabel>
       <Select

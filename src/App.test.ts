@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import App from "./App.svelte"
 import { STORAGE_KEY } from "./lib/board.svelte"
+import { SETTINGS_KEY } from "./lib/settings.svelte"
 import type { Board } from "./lib/types"
 
 function seed(board: Board) {
@@ -642,6 +643,9 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Add link to Pinned" })).not.toBeInTheDocument()
 
+    expect(screen.getByRole("button", { name: "Start fresh" })).toHaveAttribute(
+      "data-agent-confirm",
+    )
     await user.click(screen.getByRole("button", { name: "Start fresh" }))
     expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
     expect(localStorage.getItem(STORAGE_KEY)).not.toBe("{broken")
@@ -751,6 +755,90 @@ describe("tiles app", () => {
       "href",
       "https://linear.app/",
     )
+  })
+
+  test("opens tile and folder links in a new tab when openLinksInNewTab is enabled", async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ openLinksInNewTab: true }))
+    seed({
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            {
+              id: "l1",
+              kind: "link",
+              title: "GitHub",
+              url: "https://github.com/",
+            },
+            {
+              id: "f1",
+              kind: "folder",
+              title: "Dev",
+              links: [
+                {
+                  id: "fl1",
+                  title: "MDN",
+                  url: "https://developer.mozilla.org/",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    render(App)
+
+    const tileLink = screen.getByRole("link", { name: "Open GitHub" })
+    expect(tileLink).toHaveAttribute("target", "_blank")
+    expect(tileLink).toHaveAttribute("rel", "noreferrer")
+
+    await user.click(screen.getByRole("button", { name: "Open folder Dev" }))
+    const popover = await screen.findByRole("dialog", { name: "Dev" })
+    const folderLink = await within(popover).findByRole("link", { name: "Open link MDN" })
+    expect(folderLink).toHaveAttribute("target", "_blank")
+    expect(folderLink).toHaveAttribute("rel", "noreferrer")
+
+    await user.keyboard("{Escape}")
+    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    const dialog = await screen.findByRole("dialog", { name: "New link" })
+    expect(within(dialog).getByText("Links open in a new tab.")).toBeInTheDocument()
+  })
+
+  test("keeps the board empty when canceling Add your first link on EmptyBoard", async () => {
+    seed({ version: 1, groups: [] })
+    const user = userEvent.setup()
+    render(App)
+
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    expect(await screen.findByRole("dialog", { name: "New link" })).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New link" })).not.toBeInTheDocument(),
+    )
+
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+    const afterCancel = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+    expect(afterCancel.groups).toEqual([])
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    await user.type(await screen.findByLabelText("URL"), "github.com")
+    await user.type(screen.getByLabelText("Title"), "GitHub")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByRole("link", { name: "Open GitHub" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
   })
 })
 

@@ -28,7 +28,11 @@
       <DownloadIcon aria-hidden="true" />
       Download raw data
     </Button>
-    <Button class="button destructive" onclick={() => store.startFresh()}>
+    <Button
+      class="button destructive"
+      data-agent-confirm="Replaces the unreadable saved data with a fresh start page"
+      onclick={() => store.startFresh()}
+    >
       Start fresh
     </Button>
   </div>

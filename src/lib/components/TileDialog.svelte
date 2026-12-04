@@ -8,6 +8,7 @@
     type DialogContentState,
     type DialogController,
   } from "@ui-sdk/svelte/dialog"
+  import { getSettingsStore } from "../context"
   import type { TilePayload } from "../types"
   import TileForm from "./TileForm.svelte"
 
@@ -17,6 +18,8 @@
   }
 
   let { controller, onCloseComplete }: Props = $props()
+
+  const settings = getSettingsStore()
 
   function dialogTitle(payload: TilePayload | undefined): string {
     if (!payload) return "Tile details"
@@ -38,7 +41,9 @@
       <DialogDescription class="dialog-description">
         {state.payload?.kind === "folder"
           ? "Folders keep a few links together."
-          : "Links open in this tab."}
+          : settings.value.openLinksInNewTab
+            ? "Links open in a new tab."
+            : "Links open in this tab."}
       </DialogDescription>
       {#if state.payload}
         {#key `${state.payload.kind}:${state.payload.groupId}:${state.payload.folderId ?? ""}:${state.payload.tileId ?? ""}`}

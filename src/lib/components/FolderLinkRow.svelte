@@ -14,7 +14,7 @@
     MenuTrigger,
   } from "@ui-sdk/svelte/menu"
   import { findFolder } from "../board"
-  import { getAppActions, getBoardStore } from "../context"
+  import { getAppActions, getBoardStore, getSettingsStore } from "../context"
   import { SortableHandle, SortableItem } from "../sortable-parts"
   import { hostnameOf } from "../url"
   import SiteIcon from "./SiteIcon.svelte"
@@ -28,6 +28,7 @@
   let { folderId, linkId, groupId }: Props = $props()
 
   const store = getBoardStore()
+  const settings = getSettingsStore()
   const actions = getAppActions()
 
   const folder = $derived(findFolder(store.board.groups, folderId))
@@ -61,7 +62,12 @@
   <SortableItem value={link.id} label={link.title} class="folder-link-row">
     <Button class="folder-link-main">
       {#snippet render({ props })}
-        <a {...props} href={link.url}>
+        <a
+          {...props}
+          href={link.url}
+          target={settings.value.openLinksInNewTab ? "_blank" : undefined}
+          rel={settings.value.openLinksInNewTab ? "noreferrer" : undefined}
+        >
           <SiteIcon url={link.url} title={link.title} size={18} />
           <span class="folder-link-title">
             <span class="visually-hidden">Open link</span>{" "}{link.title}

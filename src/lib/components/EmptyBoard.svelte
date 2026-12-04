@@ -6,8 +6,7 @@
   const actions = getAppActions()
 
   function addFirstLink() {
-    const groupId = actions.ensureGroup()
-    if (groupId) actions.openTile({ kind: "link", groupId })
+    actions.openTile({ kind: "link" })
   }
 </script>
 

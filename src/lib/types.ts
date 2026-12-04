@@ -35,7 +35,7 @@ export type TileKind = Tile["kind"]
 
 export interface TilePayload {
   kind: TileKind
-  groupId: string
+  groupId?: string
   folderId?: string
   tileId?: string
 }

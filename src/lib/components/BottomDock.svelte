@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CommandIcon, EllipsisIcon } from "@lucide/svelte"
+  import { Button } from "@ui-sdk/svelte/button"
   import { formatShortcut } from "@ui-sdk/svelte/shortcuts"
   import {
     Menu,
@@ -38,15 +39,14 @@
     <span class="brand-name">tiles</span>
   </div>
 
-  <button
+  <Button
     class="dock-button"
-    type="button"
     aria-label="Open command palette"
     onclick={openPalette}
   >
     <CommandIcon aria-hidden="true" />
     <kbd class="dock-kbd">{shortcut}</kbd>
-  </button>
+  </Button>
 
   <Menu>
     <MenuTrigger class="icon-button dock-settings" aria-label="Settings">
