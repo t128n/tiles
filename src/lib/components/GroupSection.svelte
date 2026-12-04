@@ -1,5 +1,7 @@
 <script lang="ts">
   import {
+    ArrowDownIcon,
+    ArrowUpIcon,
     EllipsisIcon,
     FolderPlusIcon,
     GripVerticalIcon,
@@ -31,6 +33,13 @@
 
   const group = $derived(
     store.board.groups.find((entry) => entry.id === groupId),
+  )
+  const groupIndex = $derived(
+    store.board.groups.findIndex((entry) => entry.id === groupId),
+  )
+  const isFirstGroup = $derived(groupIndex <= 0)
+  const isLastGroup = $derived(
+    groupIndex === -1 || groupIndex >= store.board.groups.length - 1,
   )
   const allIds = $derived(group?.tiles.map((tile) => tile.id) ?? [])
 
@@ -93,6 +102,21 @@
           >
             <FolderPlusIcon aria-hidden="true" />
             Add folder
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            disabled={isFirstGroup}
+            onSelect={() => store.moveGroup(groupId, "up")}
+          >
+            <ArrowUpIcon aria-hidden="true" />
+            Move up
+          </MenuItem>
+          <MenuItem
+            disabled={isLastGroup}
+            onSelect={() => store.moveGroup(groupId, "down")}
+          >
+            <ArrowDownIcon aria-hidden="true" />
+            Move down
           </MenuItem>
           <MenuSeparator />
           <MenuItem onSelect={() => actions.openGroup({ groupId })}>

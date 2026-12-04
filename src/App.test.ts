@@ -794,6 +794,108 @@ describe("tiles app", () => {
     })
   })
 
+  test("reorders groups by dragging the group handle with a pointer", async () => {
+    seed(seeded)
+    const { container } = render(App)
+
+    const group1 = container.querySelector("#group-g1") as HTMLElement
+    const group2 = container.querySelector("#group-g2") as HTMLElement
+    vi.spyOn(group1, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 800, 180),
+    )
+    vi.spyOn(group2, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 210, 800, 180),
+    )
+
+    const handle = screen.getByRole("button", { name: "Reorder group Pinned" })
+    handle.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: 1,
+        clientX: 20,
+        clientY: 20,
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+      }),
+    )
+
+    document.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        cancelable: true,
+        buttons: 1,
+        clientX: 20,
+        clientY: 360,
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+      }),
+    )
+
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+
+    document.dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: 0,
+        clientX: 20,
+        clientY: 360,
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+      }),
+    )
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+      expect(saved.groups.map((group) => group.title)).toEqual([
+        "Work",
+        "Pinned",
+      ])
+    })
+  })
+
+  test("moves groups up and down from the group menu and disables boundary actions", async () => {
+    const user = userEvent.setup()
+    seed(seeded)
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Actions for Pinned" }))
+    const moveUpFirst = await screen.findByRole("menuitem", { name: "Move up" })
+    const moveDownFirst = screen.getByRole("menuitem", { name: "Move down" })
+    expect(moveUpFirst).toHaveAttribute("aria-disabled", "true")
+    expect(moveDownFirst).not.toHaveAttribute("aria-disabled", "true")
+
+    await user.click(moveDownFirst)
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+      expect(saved.groups.map((group) => group.title)).toEqual([
+        "Work",
+        "Pinned",
+      ])
+    })
+
+    await user.click(screen.getByRole("button", { name: "Actions for Pinned" }))
+    const moveUpSecond = await screen.findByRole("menuitem", { name: "Move up" })
+    const moveDownSecond = screen.getByRole("menuitem", { name: "Move down" })
+    expect(moveDownSecond).toHaveAttribute("aria-disabled", "true")
+    expect(moveUpSecond).not.toHaveAttribute("aria-disabled", "true")
+
+    await user.click(moveUpSecond)
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+      expect(saved.groups.map((group) => group.title)).toEqual([
+        "Pinned",
+        "Work",
+      ])
+    })
+  })
+
   test("reorders tiles with the keyboard", async () => {
     seed(seeded)
     render(App)
