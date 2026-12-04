@@ -1352,5 +1352,175 @@ describe("tiles app", () => {
       expect(item).toHaveAttribute("data-slot", "button")
     }
   })
+
+  test("enables Orbit in Experimental settings and renders workspace tasks", async () => {
+    const orbitFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === "https://app.orbit.so/api/public/v1/workspaces/ws_42/tasks") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            tasks: [
+              {
+                id: "t1",
+                title: "Ship Orbit panel",
+                status: "open",
+                priority: "high",
+                url: "https://app.orbit.so/tasks/t1",
+                updatedAt: "2026-12-04T10:00:00Z",
+              },
+            ],
+          }),
+        } as Response
+      }
+      return { ok: false, status: 404, json: async () => ({}) } as Response
+    })
+    vi.stubGlobal("fetch", orbitFetch)
+
+    const user = userEvent.setup()
+    const { container } = render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(
+      within(settings).getByRole("button", { name: "Experimental" }),
+    )
+    await user.click(within(settings).getByRole("switch", { name: "Orbit" }))
+
+    const hostInput = within(settings).getByLabelText("Orbit hostname")
+    await user.type(hostInput, "https://app.orbit.so{Enter}")
+
+    const keyInput = within(settings).getByLabelText("Orbit API key")
+    await user.type(keyInput, "orb_secret_123{Enter}")
+
+    const workspaceInput = within(settings).getByLabelText("Orbit workspace ID")
+    await user.type(workspaceInput, "ws_42{Enter}")
+
+    await user.click(within(settings).getByRole("button", { name: "Done" }))
+
+    const taskLink = await screen.findByRole("link", {
+      name: /Ship Orbit panel/,
+    })
+    expect(taskLink).toHaveAttribute("href", "https://app.orbit.so/tasks/t1")
+    expect(taskLink).toHaveClass("feed-item")
+    expect(within(taskLink).getByText("open · high")).toBeInTheDocument()
+    expect(container.querySelector(".feed-group .group-count")).toHaveTextContent("1")
+  })
+
+  test("shows unconfigured prompt when Orbit host or API key is missing", () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        experiments: { orbit: true },
+        orbitHost: "https://app.orbit.so",
+      }),
+    )
+    const orbitFetch = vi.fn()
+    vi.stubGlobal("fetch", orbitFetch)
+
+    render(App)
+
+    expect(screen.getByRole("heading", { name: "Orbit" })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Set your Orbit hostname and API key in Settings → Experimental.",
+      ),
+    ).toBeInTheDocument()
+    expect(orbitFetch).not.toHaveBeenCalled()
+  })
+
+  test("shows Orbit auth and CORS errors and spins refresh while loading", async () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        experiments: { orbit: true },
+        orbitHost: "https://app.orbit.so",
+        orbitApiKey: "orb_bad",
+        orbitWorkspaceId: "ws_42",
+      }),
+    )
+
+    let mode: "auth" | "cors" | "hold" | "ok" = "auth"
+    const deferred: { resolve: ((value: Response) => void) | null } = {
+      resolve: null,
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        if (mode === "auth") {
+          return { ok: false, status: 401, json: async () => ({}) } as Response
+        }
+        if (mode === "cors") {
+          throw new TypeError("Failed to fetch")
+        }
+        if (mode === "hold") {
+          return new Promise<Response>((resolve) => {
+            deferred.resolve = resolve
+          })
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            tasks: [
+              {
+                id: "t2",
+                title: "Recovered task",
+                status: "open",
+                url: "https://app.orbit.so/tasks/t2",
+                updatedAt: "2026-12-04T11:00:00Z",
+              },
+            ],
+          }),
+        } as Response
+      }),
+    )
+
+    const user = userEvent.setup()
+    render(App)
+
+    expect(
+      await screen.findByText("Invalid Orbit API key. Check your token in Settings."),
+    ).toBeInTheDocument()
+    const retry = screen.getByRole("button", { name: "Try again" })
+    expect(retry).toBeInTheDocument()
+
+    mode = "cors"
+    await user.click(retry)
+    expect(
+      await screen.findByText(/check ORBIT_PUBLIC_ORIGIN and Authorization CORS preflight headers/i),
+    ).toBeInTheDocument()
+
+    const refresh = screen.getByRole("button", { name: "Refresh Orbit" })
+    mode = "hold"
+    await user.click(refresh)
+    expect(refresh).toBeDisabled()
+    expect(refresh.querySelector("svg")).toHaveClass("feed-refresh-spin")
+
+    mode = "ok"
+    deferred.resolve?.({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        tasks: [
+          {
+            id: "t2",
+            title: "Recovered task",
+            status: "open",
+            url: "https://app.orbit.so/tasks/t2",
+            updatedAt: "2026-12-04T11:00:00Z",
+          },
+        ],
+      }),
+    } as Response)
+
+    expect(
+      await screen.findByRole("link", { name: /Recovered task/ }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(refresh).toBeEnabled())
+    expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
+  })
 })
 

@@ -5,6 +5,7 @@
   import type { ExperimentId } from "../experiments/ids"
   import GithubPanel from "./GithubPanel.svelte"
   import HnPanel from "./HnPanel.svelte"
+  import OrbitPanel from "./OrbitPanel.svelte"
 
   const settings = getSettingsStore()
   const columns = $derived(activeColumns(settings.value))
@@ -29,7 +30,7 @@
   {:else if id === "github"}
     <GithubPanel />
   {:else if id === "orbit"}
-    <!-- OrbitPanel will be wired in Ticket 3b (#9). -->
+    <OrbitPanel />
   {/if}
 {/snippet}
 
