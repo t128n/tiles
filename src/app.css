@@ -720,10 +720,12 @@ body {
 
 .group-grip {
   margin-left: -4px;
+  opacity: 0.4;
 }
 
 .group:hover > .group-header > .group-grip,
-.group:focus-within > .group-header > .group-grip {
+.group:focus-within > .group-header > .group-grip,
+.group-grip:hover {
   opacity: 1;
 }
 
@@ -1032,6 +1034,12 @@ body {
   width: 14px;
   height: 14px;
   color: var(--muted);
+}
+
+.menu [data-slot="menu-item"][data-disabled],
+.menu [data-slot="select-item"][data-disabled] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* Dialogs and forms */

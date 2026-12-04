@@ -84,31 +84,35 @@ export const sortable = definePrimitive({
       attrs: (state, part) => ({
         tabindex: "-1",
         "aria-label": part.props.label,
-        "data-grabbed": state.moving?.key === part.key ? "" : undefined,
+        "data-grabbed": state.moving?.key === part.props.value ? "" : undefined,
         "data-dragging":
-          state.moving?.key === part.key && state.moving.pointer
+          state.moving?.key === part.props.value && state.moving.pointer
             ? ""
             : undefined,
       }),
       on: {
-        keydown: (event, { api, key }) => {
-          api.reorder.keydown(event as KeyboardEvent, key)
+        keydown: (event, { api, props }) => {
+          api.reorder.keydown(event as KeyboardEvent, props.value)
         },
       },
       bind: (el, part) => {
-        const cleanup = part.api.reorder.bind(el, part)
+        const cleanup = part.api.reorder.bind(el, {
+          ...part,
+          key: part.props.value,
+        })
         // The wrapper drops pointerdown handlers for this slot, so the drag
         // starts from a delegated listener on the item. It goes through the
         // core's reorder API; a second start is rejected there.
         const onDown = (event: PointerEvent) => {
           const target = event.target
-          if (
-            !(target instanceof Element) ||
-            !target.closest('[data-slot="sortable-handle"]')
-          ) {
+          const handle =
+            target instanceof Element
+              ? target.closest('[data-slot="sortable-handle"]')
+              : null
+          if (!handle || handle.closest('[data-slot="sortable-item"]') !== el) {
             return
           }
-          part.api.reorder.pointerdown(event, part.key)
+          part.api.reorder.pointerdown(event, part.props.value)
         }
         el.addEventListener("pointerdown", onDown)
         return () => {

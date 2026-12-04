@@ -361,4 +361,23 @@ describe("board store", () => {
     expect(store.board.groups[0].tiles).toHaveLength(2)
     expect(store.undoEntry).toBeNull()
   })
+
+  test("moves a group up or down and rejects out-of-bounds moves", () => {
+    const storage = memory(seedBoard())
+    const store = createBoardStore({ storage, createId: ids() })
+
+    expect(store.moveGroup("g1", "up")).toBe(false)
+    expect(store.moveGroup("g2", "down")).toBe(false)
+    expect(store.moveGroup("missing", "down")).toBe(false)
+
+    expect(store.moveGroup("g1", "down")).toBe(true)
+    expect(store.board.groups.map((group) => group.id)).toEqual(["g2", "g1"])
+    expect(JSON.parse(storage.value ?? "{}").groups.map((g: { id: string }) => g.id)).toEqual([
+      "g2",
+      "g1",
+    ])
+
+    expect(store.moveGroup("g1", "up")).toBe(true)
+    expect(store.board.groups.map((group) => group.id)).toEqual(["g1", "g2"])
+  })
 })

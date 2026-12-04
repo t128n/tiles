@@ -213,6 +213,17 @@ export class BoardStore {
     return this.commit({ ...this.board, groups })
   }
 
+  moveGroup(groupId: string, direction: "up" | "down"): boolean {
+    const ids = this.groupIds
+    const index = ids.indexOf(groupId)
+    if (index === -1) return false
+    const targetIndex = direction === "up" ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= ids.length) return false
+    const next = [...ids]
+    ;[next[index], next[targetIndex]] = [next[targetIndex], next[index]]
+    return this.reorderGroups(next)
+  }
+
   addLink(groupId: string, input: NewLink): string | null {
     const url = normalizeUrl(input.url)
     if (!url) return null
