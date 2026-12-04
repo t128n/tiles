@@ -1,3 +1,5 @@
+// @ts-expect-error node:fs is available at test runtime in Vitest
+import { readFileSync } from "node:fs"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
@@ -1212,6 +1214,41 @@ describe("tiles app", () => {
     expect(within(reopened).getByLabelText("Search settings")).toHaveValue("")
     await user.click(within(reopened).getByRole("button", { name: "Data" }))
     expect(within(reopened).queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("left-aligns Settings and Help sidebar nav items", async () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+    const rule = appCss.match(/\.panel-nav-item,\s*\.panel-nav-item\[data-slot="button"\]\s*\{[^}]*\}/)
+    expect(rule?.[0]).toContain("justify-content: flex-start;")
+    expect(rule?.[0]).toContain("text-align: left;")
+
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    const settingsNav = within(settings).getByRole("navigation", {
+      name: "Settings sections",
+    })
+    for (const item of within(settingsNav).getAllByRole("button")) {
+      expect(item).toHaveClass("panel-nav-item")
+      expect(item).toHaveAttribute("data-slot", "button")
+    }
+
+    await user.click(within(settings).getByRole("button", { name: "Done" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+
+    fireEvent.keyDown(document.body, { key: "?", ctrlKey: true })
+    const help = await screen.findByRole("dialog", { name: "Help" })
+    const helpNav = within(help).getByRole("navigation", {
+      name: "Help topics",
+    })
+    for (const item of within(helpNav).getAllByRole("button")) {
+      expect(item).toHaveClass("panel-nav-item")
+      expect(item).toHaveAttribute("data-slot", "button")
+    }
   })
 })
 
