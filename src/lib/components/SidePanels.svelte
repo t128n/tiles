@@ -28,6 +28,8 @@
     <HnPanel />
   {:else if id === "github"}
     <GithubPanel />
+  {:else if id === "orbit"}
+    <!-- OrbitPanel will be wired in Ticket 3b (#9). -->
   {/if}
 {/snippet}
 

@@ -52,6 +52,9 @@ describe("settings", () => {
       openLinksInNewTab: true,
       experiments: {},
       githubOwners: ["vercel-labs", "anomalyco"],
+      orbitHost: "",
+      orbitApiKey: "",
+      orbitWorkspaceId: "",
       sidebarTab: null,
     })
     expect(document.documentElement.dataset.theme).toBe("dark")
@@ -188,5 +191,41 @@ describe("settings", () => {
 
     const many = Array.from({ length: 15 }, (_, index) => `org-${index}`).join(", ")
     expect(parseOwnerInput(many)).toHaveLength(10)
+  })
+
+  test("sanitizes Orbit host, API key, and workspace ID", () => {
+    const stored = createSettingsStore({
+      storage: memory(
+        JSON.stringify({
+          orbitHost: "  https://app.orbit.so/some/path?x=1  ",
+          orbitApiKey: "  orb_secret_123  ",
+          orbitWorkspaceId: "  ws_42  ",
+        }),
+      ),
+    })
+    expect(stored.value.orbitHost).toBe("https://app.orbit.so")
+    expect(stored.value.orbitApiKey).toBe("orb_secret_123")
+    expect(stored.value.orbitWorkspaceId).toBe("ws_42")
+
+    const httpLocal = createSettingsStore({
+      storage: memory(JSON.stringify({ orbitHost: "http://localhost:3000/" })),
+    })
+    expect(httpLocal.value.orbitHost).toBe("http://localhost:3000")
+
+    const invalidHost = createSettingsStore({
+      storage: memory(
+        JSON.stringify({
+          orbitHost: "javascript:alert(1)",
+          orbitApiKey: 123,
+          orbitWorkspaceId: null,
+        }),
+      ),
+    })
+    expect(invalidHost.value.orbitHost).toBe("")
+    expect(invalidHost.value.orbitApiKey).toBe("")
+    expect(invalidHost.value.orbitWorkspaceId).toBe("")
+
+    stored.update({ orbitHost: "not a url" })
+    expect(stored.value.orbitHost).toBe("")
   })
 })
