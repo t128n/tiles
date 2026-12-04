@@ -380,8 +380,23 @@ body {
 }
 
 .side-column:hover .feed-refresh,
-.feed-refresh:focus-visible {
+.feed-refresh:focus-visible,
+.feed-refresh:disabled {
   opacity: 1;
+}
+
+.feed-refresh:disabled {
+  cursor: default;
+}
+
+.feed-refresh-spin {
+  animation: feed-spin 0.9s linear infinite;
+}
+
+@keyframes feed-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .feed-list {
@@ -1689,7 +1704,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .undo-toast {
+  .undo-toast,
+  .feed-refresh-spin {
     animation: none;
   }
 }

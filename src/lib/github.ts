@@ -380,9 +380,11 @@ export async function fetchOwners(
   const errors: GithubError[] = []
   const seen = new Set<string>()
 
-  for (const owner of owners) {
-    if (options.signal?.aborted) break
-    const feed = await fetchOwner(owner, options)
+  const feeds = await Promise.all(
+    owners.map((owner) => fetchOwner(owner, options)),
+  )
+
+  for (const feed of feeds) {
     errors.push(...feed.errors)
     for (const item of feed.items) {
       if (seen.has(item.id)) continue
@@ -410,14 +412,16 @@ function store(
   const now = options.now ?? Date.now()
 
   let items = feed.items
+  let fetchedAt = now
   if (items.length === 0 && feed.errors.length > 0) {
     const existing = readCache(storage, now)
     if (existing && ownerKey(existing.owners) === ownerKey(owners)) {
       items = existing.items
+      fetchedAt = existing.fetchedAt
     }
   }
 
-  writeCache(storage, { owners, items, errors: feed.errors }, now)
+  writeCache(storage, { owners, items, errors: feed.errors }, fetchedAt)
   return { items, errors: feed.errors }
 }
 

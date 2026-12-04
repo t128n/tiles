@@ -81,15 +81,19 @@
 <div class="feed-group">
   <div class="group-header">
     <h2 class="group-title">GitHub</h2>
-    <span class="group-count">{feed.items.length}</span>
+    <span class="group-count">{visible.length}</span>
     <span class="feed-badge">Beta</span>
     <Button
       class="icon-button feed-refresh"
       aria-label="Refresh GitHub"
       title="Refresh"
+      disabled={status === "loading"}
       onclick={() => load(true)}
     >
-      <RefreshCwIcon aria-hidden="true" />
+      <RefreshCwIcon
+        class={status === "loading" ? "feed-refresh-spin" : undefined}
+        aria-hidden="true"
+      />
     </Button>
   </div>
 
@@ -114,9 +118,9 @@
   {:else if status === "error"}
     <p class="feed-empty">
       Couldn't load GitHub.
-      <button class="text-button feed-retry" type="button" onclick={() => load(true)}>
+      <Button class="text-button feed-retry" onclick={() => load(true)}>
         Try again
-      </button>
+      </Button>
     </p>
   {:else if status === "loading"}
     <p class="feed-empty">Loading activity…</p>

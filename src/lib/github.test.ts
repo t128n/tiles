@@ -249,6 +249,49 @@ describe("GitHub repositories and releases", () => {
     expect(feed.items.some((item) => item.repo === "lib")).toBe(true)
   })
 
+  test("fetches owners in parallel", async () => {
+    const started: string[] = []
+    const resolvers = new Map<string, (value: Response) => void>()
+
+    const fetcher = vi.fn((url: string | URL | Request) => {
+      const target = String(url)
+      if (target.includes("/releases")) {
+        return Promise.resolve(response({ releases: [] }))
+      }
+      const owner = target.match(/\/orgs\/([^/]+)\/repos/)?.[1] ?? ""
+      started.push(owner)
+      return new Promise<Response>((resolve) => {
+        resolvers.set(owner, resolve)
+      })
+    }) as unknown as typeof fetch
+
+    const pending = fetchOwners(["alpha", "beta", "gamma"], { fetcher, now })
+    await Promise.resolve()
+
+    expect(started).toEqual(["alpha", "beta", "gamma"])
+
+    for (const [owner, resolve] of resolvers) {
+      resolve(
+        response({
+          repos: [
+            {
+              repo: `${owner}/lib`,
+              createdAt: "2026-11-10T00:00:00Z",
+              pushedAt: "2026-11-14T00:00:00Z",
+            },
+          ],
+        }),
+      )
+    }
+
+    const feed = await pending
+    expect(feed.items.map((item) => item.owner).sort()).toEqual([
+      "alpha",
+      "beta",
+      "gamma",
+    ])
+  })
+
   test("keeps only the newest release of each repository", () => {
     const release = (repo: string, tag: string, createdAt: string): GithubItem => ({
       id: `release:${repo}:${tag}`,
@@ -348,6 +391,49 @@ describe("GitHub cache", () => {
     expect(feed.items.some((item) => item.repo === "lib")).toBe(true)
   })
 
+  test("fetches owners in parallel", async () => {
+    const started: string[] = []
+    const resolvers = new Map<string, (value: Response) => void>()
+
+    const fetcher = vi.fn((url: string | URL | Request) => {
+      const target = String(url)
+      if (target.includes("/releases")) {
+        return Promise.resolve(response({ releases: [] }))
+      }
+      const owner = target.match(/\/orgs\/([^/]+)\/repos/)?.[1] ?? ""
+      started.push(owner)
+      return new Promise<Response>((resolve) => {
+        resolvers.set(owner, resolve)
+      })
+    }) as unknown as typeof fetch
+
+    const pending = fetchOwners(["alpha", "beta", "gamma"], { fetcher, now })
+    await Promise.resolve()
+
+    expect(started).toEqual(["alpha", "beta", "gamma"])
+
+    for (const [owner, resolve] of resolvers) {
+      resolve(
+        response({
+          repos: [
+            {
+              repo: `${owner}/lib`,
+              createdAt: "2026-11-10T00:00:00Z",
+              pushedAt: "2026-11-14T00:00:00Z",
+            },
+          ],
+        }),
+      )
+    }
+
+    const feed = await pending
+    expect(feed.items.map((item) => item.owner).sort()).toEqual([
+      "alpha",
+      "beta",
+      "gamma",
+    ])
+  })
+
   test("rejects a poisoned cache", async () => {
     const storage = memory(
       entry({
@@ -422,6 +508,31 @@ describe("GitHub cache", () => {
     })
     expect(feed.items).toEqual(cached)
     expect(feed.errors[0].message).toContain("Unknown GitHub owner")
+  })
+
+  test("preserves existing fetchedAt when all owners fail so retries are not locked out", async () => {
+    const storage = memory(entry({ fetchedAt: 1_000 }))
+    const failing = vi.fn(async () => response({}, 404)) as unknown as typeof fetch
+    const expiredAt = 1_000 + GITHUB_CACHE_MS + 1
+
+    const failed = await loadFeed(["acme"], {
+      storage,
+      fetcher: failing,
+      now: expiredAt,
+    })
+    expect(failed.items).toEqual(cached)
+    expect(failed.errors).toHaveLength(1)
+    expect(JSON.parse(storage.value!).fetchedAt).toBe(1_000)
+
+    const recovering = router({})
+    const recovered = await loadFeed(["acme"], {
+      storage,
+      fetcher: recovering,
+      now: expiredAt + 1,
+    })
+    expect(recovering).toHaveBeenCalled()
+    expect(recovered.errors).toEqual([])
+    expect(recovered.items.some((item) => item.repo === "lib")).toBe(true)
   })
 
   test("makes no request without owners", async () => {
