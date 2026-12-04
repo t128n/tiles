@@ -280,6 +280,7 @@
       importPreview = null
       importError = ""
       search = ""
+      if (fileInput) fileInput.value = ""
     }
   }}
 >

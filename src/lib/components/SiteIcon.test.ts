@@ -135,4 +135,24 @@ describe("SiteIcon", () => {
       "https://third.example/assets/favicon.ico",
     )
   })
+
+  test("keeps the loaded icon visible when url changes to another path on the same origin", async () => {
+    const view = render(SiteIcon, {
+      url: "https://example.com/a",
+      title: "Example A",
+    })
+
+    const img = view.container.querySelector("img")!
+    await fireEvent.load(img)
+    expect(view.container.querySelector(".site-icon-letter")).not.toBeInTheDocument()
+    expect(img).not.toHaveAttribute("data-loading")
+
+    await view.rerender({
+      url: "https://example.com/b",
+      title: "Example B",
+    })
+
+    expect(view.container.querySelector(".site-icon-letter")).not.toBeInTheDocument()
+    expect(view.container.querySelector("img")).not.toHaveAttribute("data-loading")
+  })
 })

@@ -916,6 +916,58 @@ describe("tiles app", () => {
     expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
   })
 
+  test("bulk-pastes links from Add your first link on EmptyBoard and keeps board empty on cancel", async () => {
+    seed({ version: 1, groups: [] })
+    localStorage.setItem(
+      "tiles:settings:v1",
+      JSON.stringify({ experiments: { "paste-links": true } }),
+    )
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    await user.click(await screen.findByLabelText("URL"))
+    await user.paste("a.example b.example")
+
+    let dialog = await screen.findByRole("dialog", { name: "Add links" })
+    expect(within(dialog).queryByText("Group")).not.toBeInTheDocument()
+    expect(within(dialog).getByText("2 links")).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Add links" }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+    const afterCancel = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+    expect(afterCancel.groups).toEqual([])
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    await user.click(await screen.findByLabelText("URL"))
+    await user.paste("a.example b.example")
+
+    dialog = await screen.findByRole("dialog", { name: "Add links" })
+    await user.click(within(dialog).getByRole("button", { name: "Add 2 links" }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Add links" }),
+      ).not.toBeInTheDocument(),
+    )
+
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open a.example" })).toHaveAttribute(
+      "href",
+      "https://a.example/",
+    )
+    expect(screen.getByRole("link", { name: "Open b.example" })).toHaveAttribute(
+      "href",
+      "https://b.example/",
+    )
+  })
+
   test("toggles the palette closed on Ctrl+K and Ctrl+F when already open", async () => {
     seed(seeded)
     render(App)

@@ -16,7 +16,7 @@
     SelectValue,
   } from "@ui-sdk/svelte/select"
   import { Textarea } from "@ui-sdk/svelte/textarea"
-  import { getBoardStore } from "../context"
+  import { getAppActions, getBoardStore } from "../context"
   import { collectUrls } from "../suggestions"
   import { parseUrlList } from "../experiments/paste"
   import type { BulkAddPayload } from "../types"
@@ -29,6 +29,7 @@
   let { payload, onclose }: Props = $props()
 
   const store = getBoardStore()
+  const actions = getAppActions()
 
   // svelte-ignore state_referenced_locally
   let text = $state(payload.seed ?? "")
@@ -59,8 +60,10 @@
   function save(event: SubmitEvent) {
     event.preventDefault()
     error = ""
-    if (parsed.links.length === 0 || !groupId) return
-    const added = store.addLinks(groupId, parsed.links)
+    if (parsed.links.length === 0) return
+    const targetGroupId = groupId || actions.ensureGroup()
+    if (!targetGroupId) return
+    const added = store.addLinks(targetGroupId, parsed.links)
     if (added === 0) {
       error = "Couldn’t add these links."
       return
@@ -89,34 +92,32 @@
     </FieldDescription>
   </Field>
 
-  <Field>
-    <FieldLabel>Group</FieldLabel>
-    <Select
-      items={groupItems}
-      value={groupId}
-      onValueChange={(value) => value && (groupId = value)}
-    >
-      <SelectTrigger>
-        <SelectValue placeholder="Choose a group" />
-      </SelectTrigger>
-      <SelectContent class="menu">
-        {#each groupItems as item (item.value)}
-          <SelectItem value={item.value}>
-            {item.label}
-            <SelectItemIndicator>
-              <CheckIcon aria-hidden="true" />
-            </SelectItemIndicator>
-          </SelectItem>
-        {/each}
-      </SelectContent>
-    </Select>
+  {#if groupItems.length > 0}
+    <Field>
+      <FieldLabel>Group</FieldLabel>
+      <Select
+        items={groupItems}
+        value={groupId}
+        onValueChange={(value) => value && (groupId = value)}
+      >
+        <SelectTrigger>
+          <SelectValue placeholder="Choose a group" />
+        </SelectTrigger>
+        <SelectContent class="menu">
+          {#each groupItems as item (item.value)}
+            <SelectItem value={item.value}>
+              {item.label}
+              <SelectItemIndicator>
+                <CheckIcon aria-hidden="true" />
+              </SelectItemIndicator>
+            </SelectItem>
+          {/each}
+        </SelectContent>
+      </Select>
+      <FieldDescription>{summary}</FieldDescription>
+    </Field>
+  {:else}
     <FieldDescription>{summary}</FieldDescription>
-  </Field>
-
-  {#if groupItems.length === 0}
-    <FieldDescription>
-      Create a group first, then paste the links again.
-    </FieldDescription>
   {/if}
 
   {#if error}
@@ -128,7 +129,7 @@
     <Button
       type="submit"
       class="button primary"
-      disabled={parsed.links.length === 0 || !groupId}
+      disabled={parsed.links.length === 0}
     >
       {parsed.links.length === 1
         ? "Add 1 link"

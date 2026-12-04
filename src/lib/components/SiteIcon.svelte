@@ -36,9 +36,10 @@
     return 0
   }
 
-  let trackedUrl = untrack(() => url)
+  let trackedOrigin = untrack(() => originOf(url))
   let sourceIndex = $state(untrack(() => initialIndexFor(url)))
   let loaded = $state(false)
+  let imgEl: HTMLImageElement | undefined = $state()
 
   const origin = $derived(originOf(url))
   const sources = $derived(iconUrlsFor(url))
@@ -49,10 +50,17 @@
   )
 
   $effect(() => {
-    if (url !== trackedUrl) {
-      trackedUrl = url
+    const nextOrigin = originOf(url)
+    if (nextOrigin !== trackedOrigin) {
+      trackedOrigin = nextOrigin
       sourceIndex = initialIndexFor(url)
       loaded = false
+    }
+  })
+
+  $effect(() => {
+    if (src && imgEl?.complete && imgEl.naturalWidth > 0) {
+      loaded = true
     }
   })
 
@@ -90,6 +98,7 @@
   {/if}
   {#if src && !exhausted}
     <img
+      bind:this={imgEl}
       class="site-icon"
       src={src}
       alt=""
