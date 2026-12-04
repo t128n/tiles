@@ -1,4 +1,23 @@
+<script module lang="ts">
+  export type CachedIconState = 0 | 1 | 2 | "exhausted"
+
+  const iconCache = new Map<string, CachedIconState>()
+
+  export function clearIconCache() {
+    iconCache.clear()
+  }
+
+  function originOf(url: string): string | null {
+    try {
+      return new URL(url).origin
+    } catch {
+      return null
+    }
+  }
+</script>
+
 <script lang="ts">
+  import { untrack } from "svelte"
   import { hostnameOf, iconUrlsFor } from "../url"
 
   interface Props {
@@ -8,8 +27,20 @@
   }
 
   let { url, title, size = 22 }: Props = $props()
-  let sourceIndex = $state(0)
 
+  function initialIndexFor(targetUrl: string): number {
+    const origin = originOf(targetUrl)
+    const cached = origin ? iconCache.get(origin) : undefined
+    if (cached === "exhausted") return iconUrlsFor(targetUrl).length
+    if (cached !== undefined) return cached
+    return 0
+  }
+
+  let trackedUrl = untrack(() => url)
+  let sourceIndex = $state(untrack(() => initialIndexFor(url)))
+  let loaded = $state(false)
+
+  const origin = $derived(originOf(url))
   const sources = $derived(iconUrlsFor(url))
   const src = $derived(sources[sourceIndex] ?? null)
   const exhausted = $derived(sourceIndex >= sources.length)
@@ -18,28 +49,57 @@
   )
 
   $effect(() => {
-    url
-    sourceIndex = 0
+    if (url !== trackedUrl) {
+      trackedUrl = url
+      sourceIndex = initialIndexFor(url)
+      loaded = false
+    }
   })
+
+  function handleLoad() {
+    loaded = true
+    if (origin && (sourceIndex === 0 || sourceIndex === 1 || sourceIndex === 2)) {
+      iconCache.set(origin, sourceIndex)
+    }
+  }
+
+  function handleError() {
+    loaded = false
+    const next = sourceIndex + 1
+    sourceIndex = next
+    if (origin && next >= sources.length) {
+      iconCache.set(origin, "exhausted")
+    }
+  }
 </script>
 
-{#if src && !exhausted}
-  <img
-    class="site-icon"
-    src={src}
-    alt=""
-    width={size}
-    height={size}
-    loading="lazy"
-    decoding="async"
-    onerror={() => (sourceIndex += 1)}
-  />
-{:else}
-  <span
-    class="site-icon site-icon-letter"
-    style:width={`${size}px`}
-    style:height={`${size}px`}
-    style:font-size={`${Math.round(size * 0.48)}px`}
-    aria-hidden="true">{initial}</span
-  >
-{/if}
+<span
+  class="site-icon-wrap"
+  style:width={`${size}px`}
+  style:height={`${size}px`}
+>
+  {#if !loaded || exhausted}
+    <span
+      class="site-icon site-icon-letter"
+      style:width={`${size}px`}
+      style:height={`${size}px`}
+      style:font-size={`${Math.round(size * 0.48)}px`}
+      data-letter={initial}
+      aria-hidden="true"
+    ></span>
+  {/if}
+  {#if src && !exhausted}
+    <img
+      class="site-icon"
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      data-loading={!loaded ? "" : undefined}
+      onload={handleLoad}
+      onerror={handleError}
+    />
+  {/if}
+</span>
