@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "vitest"
 import {
   DEFAULT_SETTINGS,
   SETTINGS_KEY,
+  addGithubOwners,
   createSettingsStore,
   experimentEnabled,
   parseOwnerInput,
@@ -188,5 +189,57 @@ describe("settings", () => {
 
     const many = Array.from({ length: 15 }, (_, index) => `org-${index}`).join(", ")
     expect(parseOwnerInput(many)).toHaveLength(10)
+  })
+
+  test("adds GitHub owners and reports invalid handles, duplicates, and the cap", () => {
+    expect(addGithubOwners(["vercel-labs"], "   ,  ")).toEqual({
+      owners: ["vercel-labs"],
+      added: [],
+      error: null,
+    })
+
+    expect(addGithubOwners(["vercel-labs"], "anomalyco, acme")).toEqual({
+      owners: ["vercel-labs", "anomalyco", "acme"],
+      added: ["anomalyco", "acme"],
+      error: null,
+    })
+
+    expect(addGithubOwners(["vercel-labs"], "Vercel-Labs")).toEqual({
+      owners: ["vercel-labs"],
+      added: [],
+      error: "“Vercel-Labs” is already in the list.",
+    })
+
+    expect(addGithubOwners([], "acme, ACME")).toEqual({
+      owners: ["acme"],
+      added: ["acme"],
+      error: "“ACME” is already in the list.",
+    })
+
+    expect(addGithubOwners(["vercel-labs"], "-bad, good-org")).toEqual({
+      owners: ["vercel-labs", "good-org"],
+      added: ["good-org"],
+      error: "Invalid GitHub handle “-bad”.",
+    })
+
+    expect(addGithubOwners(["vercel-labs"], "-bad, also_bad")).toEqual({
+      owners: ["vercel-labs"],
+      added: [],
+      error: "Invalid GitHub handles: -bad, also_bad.",
+    })
+
+    const nine = Array.from({ length: 9 }, (_, index) => `org-${index}`)
+    expect(addGithubOwners(nine, "org-9, org-10")).toEqual({
+      owners: [...nine, "org-9"],
+      added: ["org-9"],
+      error: "Up to 10 GitHub owners can be followed.",
+    })
+
+    const ten = [...nine, "org-9"]
+    expect(addGithubOwners(ten, "org-10")).toEqual({
+      owners: ten,
+      added: [],
+      error: "Up to 10 GitHub owners can be followed.",
+    })
   })
 })

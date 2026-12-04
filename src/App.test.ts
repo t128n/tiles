@@ -516,10 +516,38 @@ describe("tiles app", () => {
       within(settings).getByRole("switch", { name: "GitHub tracker" }),
     )
 
+    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
+    await user.click(
+      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
+    )
+    await user.click(
+      within(settings).getByRole("button", { name: "Remove anomalyco" }),
+    )
+
     const owners = await within(settings).findByLabelText("GitHub owners")
+    await user.type(owners, "acme, new-org{Enter}")
+
+    expect(owners).toHaveValue("")
+    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
+    expect(
+      within(settings).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
+    expect(
+      within(settings).getByRole("button", { name: "Remove new-org" }),
+    ).toBeInTheDocument()
+
+    await user.type(owners, "ACME")
+    await user.click(within(settings).getByRole("button", { name: "Add" }))
+    expect(
+      within(settings).getByText("“ACME” is already in the list."),
+    ).toBeInTheDocument()
+
     await user.clear(owners)
-    await user.type(owners, "acme, new-org")
-    await user.tab()
+    await user.type(owners, "-bad")
+    await user.click(within(settings).getByRole("button", { name: "Add" }))
+    expect(
+      within(settings).getByText("Invalid GitHub handle “-bad”."),
+    ).toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}")
     expect(stored.githubOwners).toEqual(["acme", "new-org"])
@@ -1047,7 +1075,7 @@ describe("tiles app", () => {
     expect(screen.getByRole("link", { name: "Open Example" })).toBeInTheDocument()
   })
 
-  test("syncs GitHub owners input when settings are reset", async () => {
+  test("syncs GitHub owners and clears pending input/errors on reset and close", async () => {
     const user = userEvent.setup()
     render(App)
 
@@ -1061,9 +1089,11 @@ describe("tiles app", () => {
     )
 
     const owners = await within(settings).findByLabelText("GitHub owners")
-    await user.clear(owners)
-    await user.type(owners, "acme, new-org")
-    await user.tab()
+    await user.type(owners, "acme{Enter}")
+    await user.type(owners, "-bad{Enter}")
+    expect(
+      within(settings).getByText("Invalid GitHub handle “-bad”."),
+    ).toBeInTheDocument()
 
     await user.click(
       within(settings).getByRole("button", { name: "Reset to defaults" }),
@@ -1073,12 +1103,59 @@ describe("tiles app", () => {
     )
 
     const resetOwners = await within(settings).findByLabelText("GitHub owners")
-    expect(resetOwners).toHaveValue("vercel-labs, anomalyco")
-    await user.click(resetOwners)
-    await user.tab()
+    expect(resetOwners).toHaveValue("")
+    expect(
+      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+    ).not.toBeInTheDocument()
+    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
+    expect(
+      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
+    ).toBeInTheDocument()
+    expect(
+      within(settings).getByRole("button", { name: "Remove anomalyco" }),
+    ).toBeInTheDocument()
+
+    await user.type(resetOwners, "-still-bad{Enter}")
+    expect(
+      within(settings).getByText("Invalid GitHub handle “-still-bad”."),
+    ).toBeInTheDocument()
+    await user.click(within(settings).getByRole("button", { name: "Done" }))
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const reopened = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(
+      within(reopened).getByRole("button", { name: "Experimental" }),
+    )
+    expect(
+      await within(reopened).findByLabelText("GitHub owners"),
+    ).toHaveValue("")
+    expect(
+      within(reopened).queryByText("Invalid GitHub handle “-still-bad”."),
+    ).not.toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}")
     expect(stored.githubOwners).toEqual(["vercel-labs", "anomalyco"])
+  })
+
+  test("disables Add when ten GitHub owners are configured", async () => {
+    localStorage.setItem(
+      "tiles:settings:v1",
+      JSON.stringify({
+        experiments: { github: true },
+        githubOwners: Array.from({ length: 10 }, (_, i) => `org-${i}`),
+      }),
+    )
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(
+      within(settings).getByRole("button", { name: "Experimental" }),
+    )
+
+    expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
+    expect(within(settings).getByRole("button", { name: "Add" })).toBeDisabled()
   })
 
   test("filters experimental rows with settings search", async () => {

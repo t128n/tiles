@@ -19,6 +19,12 @@
     DialogTitle,
     type DialogController,
   } from "@ui-sdk/svelte/dialog"
+  import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+  } from "@ui-sdk/svelte/field"
   import { Input } from "@ui-sdk/svelte/input"
   import { Switch, SwitchThumb } from "@ui-sdk/svelte/switch"
   import {
@@ -40,7 +46,11 @@
   import type { Board } from "../types"
   import { SEARCH_ENGINES, type SearchEngine } from "../url"
   import type { Theme } from "../settings.svelte"
-  import { experimentEnabled, parseOwnerInput } from "../settings.svelte"
+  import {
+    GITHUB_OWNER_LIMIT,
+    addGithubOwners,
+    experimentEnabled,
+  } from "../settings.svelte"
   import type { PwaStore } from "../pwa.svelte"
   import { checkForUpdate, localVersion, type UpdateStatus } from "../version"
   import { markUpdateRequested, type UpdateResult } from "../update"
@@ -71,24 +81,27 @@
   let importPreview = $state<{ board: Board; name: string } | null>(null)
   let importError = $state("")
 
-  // svelte-ignore state_referenced_locally
-  let ownerText = $state(settings.value.githubOwners.join(", "))
+  let ownerInput = $state("")
+  let ownerError = $state<string | null>(null)
 
-  $effect(() => {
-    ownerText = settings.value.githubOwners.join(", ")
-  })
+  const owners = $derived(settings.value.githubOwners)
 
-  function commitOwners() {
-    const owners = parseOwnerInput(ownerText)
-    if (
-      owners.length === settings.value.githubOwners.length &&
-      owners.every((owner, index) => owner === settings.value.githubOwners[index])
-    ) {
-      ownerText = owners.join(", ")
-      return
+  function commitAddOwners() {
+    const result = addGithubOwners(owners, ownerInput)
+    if (result.added.length > 0) {
+      settings.update({ githubOwners: result.owners })
     }
-    settings.update({ githubOwners: owners })
-    ownerText = owners.join(", ")
+    ownerError = result.error
+    if (!result.error || result.added.length > 0) {
+      ownerInput = ""
+    }
+  }
+
+  function removeOwner(owner: string) {
+    settings.update({
+      githubOwners: owners.filter((item) => item !== owner),
+    })
+    ownerError = null
   }
 
   $effect(() => {
@@ -279,6 +292,8 @@
       showUpdated = false
       importPreview = null
       importError = ""
+      ownerInput = ""
+      ownerError = null
       search = ""
       if (fileInput) fileInput.value = ""
     }
@@ -570,28 +585,71 @@
               {/each}
 
               {#if experimentEnabled(settings.value, "github") && show("owners", "github", "users", "organisations")}
-                <div class="settings-row">
-                  <div class="settings-row-text">
-                    <span class="settings-row-label">GitHub owners</span>
-                    <span class="settings-row-description">
-                      Users or organisations to follow, separated by commas. Up
-                      to ten.
-                    </span>
-                  </div>
-                  <Input
-                    class="settings-control"
-                    value={ownerText}
-                    onValueChange={(value) => (ownerText = value)}
-                    onblur={commitOwners}
-                    onkeydown={(event) => {
-                      if (event.key === "Enter") commitOwners()
-                    }}
-                    type="text"
-                    autocomplete="off"
-                    spellcheck={false}
-                    aria-label="GitHub owners"
-                    placeholder="vercel-labs, anomalyco"
-                  />
+                <div class="settings-row settings-row-owners">
+                  <Field
+                    class="settings-owners-field"
+                    invalid={ownerError ? true : undefined}
+                  >
+                    <div class="settings-owners-header">
+                      <FieldLabel class="settings-row-label">
+                        GitHub owners
+                      </FieldLabel>
+                      <FieldDescription class="settings-row-description">
+                        Users or organisations to follow ({owners.length}/{GITHUB_OWNER_LIMIT}).
+                      </FieldDescription>
+                    </div>
+                    <div class="settings-owners-input-row">
+                      <Input
+                        class="settings-control"
+                        value={ownerInput}
+                        onValueChange={(value) => {
+                          ownerInput = value
+                          if (ownerError) ownerError = null
+                        }}
+                        onkeydown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault()
+                            commitAddOwners()
+                          }
+                        }}
+                        type="text"
+                        autocomplete="off"
+                        spellcheck={false}
+                        placeholder="vercel-labs, anomalyco"
+                      />
+                      <Button
+                        class="button"
+                        disabled={owners.length >= GITHUB_OWNER_LIMIT}
+                        onclick={commitAddOwners}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                    {#if ownerError}
+                      <FieldError match class="settings-import-error">
+                        {ownerError}
+                      </FieldError>
+                    {/if}
+                  </Field>
+                  {#if owners.length > 0}
+                    <ul
+                      class="settings-owner-chips"
+                      aria-label="Configured GitHub owners"
+                    >
+                      {#each owners as owner (owner)}
+                        <li class="settings-owner-chip">
+                          <span>{owner}</span>
+                          <Button
+                            class="icon-button"
+                            aria-label={`Remove ${owner}`}
+                            onclick={() => removeOwner(owner)}
+                          >
+                            <XIcon aria-hidden="true" />
+                          </Button>
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -676,7 +734,14 @@
         </div>
 
         <footer class="panel-footer">
-          <Button class="text-button" onclick={() => settings.reset()}>
+          <Button
+            class="text-button"
+            onclick={() => {
+              settings.reset()
+              ownerInput = ""
+              ownerError = null
+            }}
+          >
             Reset to defaults
           </Button>
           <DialogClose class="text-button">Done</DialogClose>

@@ -38,6 +38,65 @@ export function parseOwnerInput(text: string): string[] {
   )
 }
 
+export interface AddGithubOwnersResult {
+  owners: string[]
+  added: string[]
+  error: string | null
+}
+
+/** Validates and appends one or more comma/space-separated GitHub owners. */
+export function addGithubOwners(
+  current: string[],
+  rawInput: string,
+): AddGithubOwnersResult {
+  const candidates = rawInput
+    .split(/[\s,]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+
+  if (candidates.length === 0) {
+    return { owners: [...current], added: [], error: null }
+  }
+
+  const owners = [...current]
+  const added: string[] = []
+  const invalid: string[] = []
+  const duplicates: string[] = []
+  let capped = false
+
+  for (const candidate of candidates) {
+    if (!OWNER_PATTERN.test(candidate)) {
+      invalid.push(candidate)
+      continue
+    }
+    if (owners.some((known) => known.toLowerCase() === candidate.toLowerCase())) {
+      duplicates.push(candidate)
+      continue
+    }
+    if (owners.length >= GITHUB_OWNER_LIMIT) {
+      capped = true
+      break
+    }
+    owners.push(candidate)
+    added.push(candidate)
+  }
+
+  let error: string | null = null
+  if (invalid.length === 1) {
+    error = `Invalid GitHub handle “${invalid[0]}”.`
+  } else if (invalid.length > 1) {
+    error = `Invalid GitHub handles: ${invalid.join(", ")}.`
+  } else if (capped) {
+    error = `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed.`
+  } else if (duplicates.length === 1) {
+    error = `“${duplicates[0]}” is already in the list.`
+  } else if (duplicates.length > 1) {
+    error = `Already in the list: ${duplicates.join(", ")}.`
+  }
+
+  return { owners, added, error }
+}
+
 export interface Settings {
   searchEngine: SearchEngine
   theme: Theme
