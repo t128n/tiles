@@ -50,6 +50,7 @@
     GITHUB_OWNER_LIMIT,
     addGithubOwners,
     experimentEnabled,
+    readOrbitHost,
   } from "../settings.svelte"
   import type { PwaStore } from "../pwa.svelte"
   import { checkForUpdate, localVersion, type UpdateStatus } from "../version"
@@ -83,6 +84,7 @@
 
   let ownerInput = $state("")
   let ownerError = $state<string | null>(null)
+  let orbitHostError = $state<string | null>(null)
   // svelte-ignore state_referenced_locally
   let orbitHostText = $state(settings.value.orbitHost)
   // svelte-ignore state_referenced_locally
@@ -123,7 +125,20 @@
   }
 
   function commitOrbitHost() {
-    settings.update({ orbitHost: orbitHostText })
+    const trimmed = orbitHostText.trim()
+    if (!trimmed) {
+      orbitHostError = null
+      settings.update({ orbitHost: "" })
+      orbitHostText = settings.value.orbitHost
+      return
+    }
+    const parsed = readOrbitHost(trimmed)
+    if (!parsed) {
+      orbitHostError = "Enter a valid http:// or https:// URL."
+      return
+    }
+    orbitHostError = null
+    settings.update({ orbitHost: parsed })
     orbitHostText = settings.value.orbitHost
   }
 
@@ -327,6 +342,8 @@
       importError = ""
       ownerInput = ""
       ownerError = null
+      orbitHostError = null
+      orbitHostText = settings.value.orbitHost
       search = ""
       if (fileInput) fileInput.value = ""
     }
@@ -694,20 +711,33 @@
                       Origin of your Orbit instance, e.g. https://app.orbit.so.
                     </span>
                   </div>
-                  <Input
-                    class="settings-control"
-                    value={orbitHostText}
-                    onValueChange={(value) => (orbitHostText = value)}
-                    onblur={commitOrbitHost}
-                    onkeydown={(event) => {
-                      if (event.key === "Enter") commitOrbitHost()
-                    }}
-                    type="url"
-                    autocomplete="off"
-                    spellcheck={false}
-                    aria-label="Orbit hostname"
-                    placeholder="https://app.orbit.so"
-                  />
+                  <Field
+                    class="settings-row-text"
+                    invalid={orbitHostError ? true : undefined}
+                  >
+                    <Input
+                      class="settings-control"
+                      value={orbitHostText}
+                      onValueChange={(value) => {
+                        orbitHostText = value
+                        if (orbitHostError) orbitHostError = null
+                      }}
+                      onblur={commitOrbitHost}
+                      onkeydown={(event) => {
+                        if (event.key === "Enter") commitOrbitHost()
+                      }}
+                      type="url"
+                      autocomplete="off"
+                      spellcheck={false}
+                      aria-label="Orbit hostname"
+                      placeholder="https://app.orbit.so"
+                    />
+                    {#if orbitHostError}
+                      <FieldError match class="settings-import-error">
+                        {orbitHostError}
+                      </FieldError>
+                    {/if}
+                  </Field>
                 </div>
               {/if}
 
@@ -849,6 +879,7 @@
               settings.reset()
               ownerInput = ""
               ownerError = null
+              orbitHostError = null
             }}
           >
             Reset to defaults

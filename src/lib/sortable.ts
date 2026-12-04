@@ -131,8 +131,11 @@ export const sortable = definePrimitive({
         "data-agent-hidden": "",
       }),
       on: {
-        keydown: (event, { el, api, key }) => {
-          const handled = api.reorder.keydown(event as KeyboardEvent, key)
+        keydown: (event, { el, api, props }) => {
+          const handled = api.reorder.keydown(
+            event as KeyboardEvent,
+            props.value,
+          )
           if (!handled && el) api.roving.keydown(event as KeyboardEvent, el)
           if (handled && el) {
             // Moving the item re-inserts its node, which can blur the handle.

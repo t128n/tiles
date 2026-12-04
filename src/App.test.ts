@@ -1522,5 +1522,26 @@ describe("tiles app", () => {
     await waitFor(() => expect(refresh).toBeEnabled())
     expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
   })
+
+  test("shows validation error for invalid Orbit hostname", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(
+      within(settings).getByRole("button", { name: "Experimental" }),
+    )
+    await user.click(within(settings).getByRole("switch", { name: "Orbit" }))
+
+    const hostInput = within(settings).getByLabelText("Orbit hostname")
+    await user.type(hostInput, "not a url{Enter}")
+
+    expect(
+      within(settings).getByText("Enter a valid http:// or https:// URL."),
+    ).toBeInTheDocument()
+    expect(hostInput).toHaveValue("not a url")
+    expect(hostInput).toHaveAttribute("aria-invalid", "true")
+  })
 })
 
