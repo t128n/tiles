@@ -97,6 +97,29 @@ export function addGithubOwners(
   return { owners, added, error }
 }
 
+/** Validates an http/https origin without trailing slash; "" when unconfigured. */
+export function readOrbitHost(value: unknown): string {
+  if (typeof value !== "string") return ""
+  const trimmed = value.trim()
+  if (!trimmed) return ""
+  try {
+    const url = new URL(trimmed)
+    if (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      url.origin !== "null"
+    ) {
+      return url.origin
+    }
+  } catch {
+    // Not a valid URL.
+  }
+  return ""
+}
+
+export function readTrimmed(value: unknown): string {
+  return typeof value === "string" ? value.trim() : ""
+}
+
 export interface Settings {
   searchEngine: SearchEngine
   theme: Theme
@@ -104,6 +127,12 @@ export interface Settings {
   experiments: Partial<Record<ExperimentId, boolean>>
   /** GitHub users or organisations the tracker follows. */
   githubOwners: string[]
+  /** Orbit instance origin (http/https without trailing slash). */
+  orbitHost: string
+  /** Scoped Orbit API key stored in localStorage. */
+  orbitApiKey: string
+  /** Optional Orbit workspace ID (auto-discovered when empty). */
+  orbitWorkspaceId: string
   /** Side panel tab to reopen after a reload. */
   sidebarTab: ExperimentId | null
 }
@@ -114,6 +143,9 @@ export const DEFAULT_SETTINGS: Settings = {
   openLinksInNewTab: false,
   experiments: {},
   githubOwners: [...DEFAULT_GITHUB_OWNERS],
+  orbitHost: "",
+  orbitApiKey: "",
+  orbitWorkspaceId: "",
   sidebarTab: null,
 }
 
@@ -189,6 +221,9 @@ function read(value: unknown): Settings {
         : DEFAULT_SETTINGS.openLinksInNewTab,
     experiments: readExperiments(candidate),
     githubOwners: readOwners(candidate.githubOwners),
+    orbitHost: readOrbitHost(candidate.orbitHost),
+    orbitApiKey: readTrimmed(candidate.orbitApiKey),
+    orbitWorkspaceId: readTrimmed(candidate.orbitWorkspaceId),
     sidebarTab: EXPERIMENT_IDS.includes(candidate.sidebarTab as ExperimentId)
       ? (candidate.sidebarTab as ExperimentId)
       : null,

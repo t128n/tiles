@@ -54,12 +54,21 @@ const github: ExperimentDefinition = {
   column: true,
 }
 
+const orbit: ExperimentDefinition = {
+  id: "orbit",
+  title: "Orbit",
+  description: "Open tasks from your Orbit workspace in a side column.",
+  terms: ["orbit", "tasks", "api"],
+  column: true,
+}
+
 /** Registry order is also the order search experiments are tried. */
 export const EXPERIMENTS: ExperimentDefinition[] = [
   hn,
   calculator,
   pasteLinks,
   github,
+  orbit,
 ]
 
 /** Enabled experiments that render in the sidebar, in registry order. */

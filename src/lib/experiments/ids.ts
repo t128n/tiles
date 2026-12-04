@@ -7,6 +7,7 @@ export const EXPERIMENT_IDS = [
   "calculator",
   "paste-links",
   "github",
+  "orbit",
 ] as const
 
 export type ExperimentId = (typeof EXPERIMENT_IDS)[number]

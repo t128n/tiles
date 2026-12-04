@@ -83,8 +83,26 @@
 
   let ownerInput = $state("")
   let ownerError = $state<string | null>(null)
+  // svelte-ignore state_referenced_locally
+  let orbitHostText = $state(settings.value.orbitHost)
+  // svelte-ignore state_referenced_locally
+  let orbitApiKeyText = $state(settings.value.orbitApiKey)
+  // svelte-ignore state_referenced_locally
+  let orbitWorkspaceIdText = $state(settings.value.orbitWorkspaceId)
 
   const owners = $derived(settings.value.githubOwners)
+
+  $effect(() => {
+    orbitHostText = settings.value.orbitHost
+  })
+
+  $effect(() => {
+    orbitApiKeyText = settings.value.orbitApiKey
+  })
+
+  $effect(() => {
+    orbitWorkspaceIdText = settings.value.orbitWorkspaceId
+  })
 
   function commitAddOwners() {
     const result = addGithubOwners(owners, ownerInput)
@@ -102,6 +120,21 @@
       githubOwners: owners.filter((item) => item !== owner),
     })
     ownerError = null
+  }
+
+  function commitOrbitHost() {
+    settings.update({ orbitHost: orbitHostText })
+    orbitHostText = settings.value.orbitHost
+  }
+
+  function commitOrbitApiKey() {
+    settings.update({ orbitApiKey: orbitApiKeyText })
+    orbitApiKeyText = settings.value.orbitApiKey
+  }
+
+  function commitOrbitWorkspaceId() {
+    settings.update({ orbitWorkspaceId: orbitWorkspaceIdText })
+    orbitWorkspaceIdText = settings.value.orbitWorkspaceId
   }
 
   $effect(() => {
@@ -650,6 +683,82 @@
                       {/each}
                     </ul>
                   {/if}
+                </div>
+              {/if}
+
+              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "hostname", "host", "origin", "url", "tasks", "api")}
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Orbit hostname</span>
+                    <span class="settings-row-description">
+                      Origin of your Orbit instance, e.g. https://app.orbit.so.
+                    </span>
+                  </div>
+                  <Input
+                    class="settings-control"
+                    value={orbitHostText}
+                    onValueChange={(value) => (orbitHostText = value)}
+                    onblur={commitOrbitHost}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter") commitOrbitHost()
+                    }}
+                    type="url"
+                    autocomplete="off"
+                    spellcheck={false}
+                    aria-label="Orbit hostname"
+                    placeholder="https://app.orbit.so"
+                  />
+                </div>
+              {/if}
+
+              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "api", "key", "token", "secret", "tasks")}
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Orbit API key</span>
+                    <span class="settings-row-description">
+                      Stored in browser localStorage. Use a scoped token.
+                    </span>
+                  </div>
+                  <Input
+                    class="settings-control"
+                    value={orbitApiKeyText}
+                    onValueChange={(value) => (orbitApiKeyText = value)}
+                    onblur={commitOrbitApiKey}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter") commitOrbitApiKey()
+                    }}
+                    type="password"
+                    autocomplete="off"
+                    spellcheck={false}
+                    aria-label="Orbit API key"
+                    placeholder="API token"
+                  />
+                </div>
+              {/if}
+
+              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "workspace", "id", "tasks", "api")}
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Orbit workspace ID</span>
+                    <span class="settings-row-description">
+                      Optional. Leave blank to use the first workspace from
+                      /api/public/v1/workspaces.
+                    </span>
+                  </div>
+                  <Input
+                    class="settings-control"
+                    value={orbitWorkspaceIdText}
+                    onValueChange={(value) => (orbitWorkspaceIdText = value)}
+                    onblur={commitOrbitWorkspaceId}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter") commitOrbitWorkspaceId()
+                    }}
+                    type="text"
+                    autocomplete="off"
+                    spellcheck={false}
+                    aria-label="Orbit workspace ID"
+                    placeholder="Auto-discover"
+                  />
                 </div>
               {/if}
             </div>
