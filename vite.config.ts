@@ -1,10 +1,14 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineHastPlugin, markdownToHtml } from 'satteri'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { normalize, sep } from 'node:path'
+import { normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// The app moved under /app so the site root can serve the landing page.
+const base = '/tiles/app/'
+const appOutDir = 'dist/app'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 const buildId = process.env.TILES_BUILD_ID ?? new Date().toISOString()
@@ -52,7 +56,10 @@ function userDocs(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/tiles/',
+  build: {
+    outDir: appOutDir,
+  },
+  base,
   define: {
     __TILES_VERSION__: JSON.stringify(pkg.version),
     __TILES_BUILD__: JSON.stringify(buildId),
@@ -67,8 +74,8 @@ export default defineConfig({
         name: 'tiles',
         short_name: 'tiles',
         description: 'A local-first start page for the links you keep close.',
-        start_url: '/tiles/',
-        scope: '/tiles/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         background_color: '#f5f5f5',
         theme_color: '#1e1e1e',
@@ -84,8 +91,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,json}'],
         globIgnores: ['**/version.json'],
-        navigateFallback: '/tiles/index.html',
-        navigateFallbackDenylist: [/^\/tiles\/version\.json$/],
+        navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [new RegExp(`^${base}version\\.json`)],
         cleanupOutdatedCaches: true,
       },
       devOptions: {
@@ -96,7 +103,7 @@ export default defineConfig({
       name: 'tiles-version',
       closeBundle() {
         writeFileSync(
-          'dist/version.json',
+          resolve(appOutDir, 'version.json'),
           JSON.stringify(
             {
               version: pkg.version,
