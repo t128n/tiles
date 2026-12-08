@@ -1,0 +1,16 @@
+{
+  "name": "webreel",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "webreel": "^0.1.4"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
