@@ -76,7 +76,7 @@ describe("settings", () => {
             calculator: true,
             "paste-links": false,
             nope: true,
-            hn: "yes",
+            feed: "yes",
           },
         }),
       ),
@@ -87,33 +87,54 @@ describe("settings", () => {
     })
     expect(experimentEnabled(settings.value, "calculator")).toBe(true)
     expect(experimentEnabled(settings.value, "paste-links")).toBe(false)
-    expect(experimentEnabled(settings.value, "hn")).toBe(false)
+    expect(experimentEnabled(settings.value, "feed")).toBe(false)
   })
 
-  test("carries the old HN toggles over to the experiments map", () => {
+  test("carries the old HN toggles over to the feed", () => {
     const fromBoolean = createSettingsStore({
       storage: memory(JSON.stringify({ experimentalHn: true })),
     })
-    expect(fromBoolean.value.experiments).toEqual({ hn: true })
+    expect(fromBoolean.value.experiments).toEqual({ feed: true })
 
     const fromRss = createSettingsStore({
       storage: memory(JSON.stringify({ experimentalRss: true })),
     })
-    expect(fromRss.value.experiments).toEqual({ hn: true })
+    expect(fromRss.value.experiments).toEqual({ feed: true })
 
     const explicitFalse = createSettingsStore({
       storage: memory(
         JSON.stringify({ experimentalHn: false, experimentalRss: true }),
       ),
     })
-    expect(explicitFalse.value.experiments).toEqual({ hn: false })
+    expect(explicitFalse.value.experiments).toEqual({ feed: false })
 
     const experimentsWin = createSettingsStore({
       storage: memory(
-        JSON.stringify({ experiments: { hn: true }, experimentalHn: false }),
+        JSON.stringify({
+          experiments: { feed: true },
+          experimentalHn: false,
+        }),
       ),
     })
-    expect(experimentsWin.value.experiments).toEqual({ hn: true })
+    expect(experimentsWin.value.experiments).toEqual({ feed: true })
+  })
+
+  test("merges the old Hacker News and GitHub switches into the feed", () => {
+    for (const experiments of [
+      { hn: true },
+      { github: true },
+      { hn: false, github: true },
+    ]) {
+      const settings = createSettingsStore({
+        storage: memory(JSON.stringify({ experiments })),
+      })
+      expect(settings.value.experiments).toEqual({ feed: true })
+    }
+
+    const off = createSettingsStore({
+      storage: memory(JSON.stringify({ experiments: { hn: false } })),
+    })
+    expect(off.value.experiments).toEqual({ feed: false })
   })
 
   test("updates, persists and applies the theme", () => {
@@ -150,17 +171,26 @@ describe("settings", () => {
   })
 
   test("keeps a known sidebar tab and drops an unknown one", () => {
-    const storage = memory(JSON.stringify({ sidebarTab: "github" }))
+    const storage = memory(JSON.stringify({ sidebarTab: "orbit" }))
     const stored = createSettingsStore({ storage })
-    expect(stored.value.sidebarTab).toBe("github")
+    expect(stored.value.sidebarTab).toBe("orbit")
 
     const unknown = createSettingsStore({
       storage: memory(JSON.stringify({ sidebarTab: "nope" })),
     })
     expect(unknown.value.sidebarTab).toBeNull()
 
-    stored.update({ sidebarTab: "hn" })
-    expect(JSON.parse(storage.value ?? "{}").sidebarTab).toBe("hn")
+    stored.update({ sidebarTab: "feed" })
+    expect(JSON.parse(storage.value ?? "{}").sidebarTab).toBe("feed")
+  })
+
+  test("maps the old Hacker News and GitHub tabs to the feed", () => {
+    for (const sidebarTab of ["hn", "github"]) {
+      const settings = createSettingsStore({
+        storage: memory(JSON.stringify({ sidebarTab })),
+      })
+      expect(settings.value.sidebarTab).toBe("feed")
+    }
   })
 
   test("uses the stored key", () => {

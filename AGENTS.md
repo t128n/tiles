@@ -26,13 +26,13 @@ bun run build
 - URLs are http or https only.
 - The old `tiles_app_data` key is deliberately not imported.
 - The folder hierarchy is one level deep.
-- The dashboard has no header. Groups span the full width on a 72-column grid; the `tiles` wordmark is a fixed bottom-right watermark.
+- The dashboard has no header. Groups use a 72-column grid, full width without a side panel and one third of the workspace next to the activity feed; the `tiles` wordmark is a fixed bottom-right watermark.
 - Add link lives in the invisible ghost cell at the end of each group (`Add link to <group>`) and in the command palette. Do not reintroduce a header Add button.
 - One palette holds search and commands: typing outside a field, `/`, Ctrl/Cmd+F and Ctrl/Cmd+K open it. It lists matching tiles, a web search for the query and commands, and never filters the board behind it.
 - Site icons try `/apple-touch-icon.png`, `/favicon.ico`, `/assets/favicon.ico`, then a letter tile. No favicon resolver or third-party icon service.
-- The experimental column is the Hacker News front page, read directly from the CORS-open Algolia API (`https://hn.algolia.com/api/v1/search?tags=front_page`). Do not reintroduce feed parsing, a feed worker, a proxy or a list of user feeds.
+- The activity feed merges the Hacker News front page, read directly from the CORS-open Algolia API (`https://hn.algolia.com/api/v1/search?tags=front_page`), with the GitHub tracker into one list ordered newest first (`src/lib/feed.ts`). It is one experiment and one sidebar column; the workspace gives it two thirds and the tiles one. Do not reintroduce feed parsing, a feed worker, a proxy or a list of user feeds.
 - Experiments are modules in `src/lib/experiments/`: `ids.ts` holds the ids, `registry.ts` the descriptors (title, one-line description, `terms`, optional `column`, optional `resolveSearch`). The Experimental pane is rendered from `EXPERIMENTS`; adding an experiment touches its module, the registry and, at most, one host call site. No runtime plugin loading.
-- `Settings.experiments` maps ids to booleans and `Settings.githubOwners` holds the tracker's owners. `experimentEnabled()` is the only flag reader; the old `experimentalHn` and `experimentalRss` keys migrate into `experiments.hn`.
+- `Settings.experiments` maps ids to booleans and `Settings.githubOwners` holds the tracker's owners. `experimentEnabled()` is the only flag reader; the old `experimentalHn`, `experimentalRss`, `hn` and `github` keys migrate into `experiments.feed`.
 - Column experiments set `column: true`. `SidePanels.svelte` renders one panel, or ui-sdk tabs when two or more are enabled; the tab bar is not a switch of its own.
 - Feed links use the browser's `:visited` for their read state: the row takes a `--surface-2` background and the title drops to the dim `--read` colour. `:visited` cannot animate or dim through opacity, so the difference is colour, not weight.
 - Bulk paste and the calculator write nothing outside `BoardStore.addLinks`; that method commits once and keeps one undo snapshot for the whole batch.
@@ -65,7 +65,7 @@ bun run build
 
 - `src/lib/experiments/` - ids, registry, search routing, calculator and paste parsing.
 - `src/lib/github.ts` - ungh repository and release fetch, mapping and the ten-minute cache.
-- `src/lib/components/SidePanels.svelte` - sidebar host and tabs; `GithubPanel.svelte` and `HnPanel.svelte` are the panels.
+- `src/lib/components/SidePanels.svelte` - sidebar host and tabs; `FeedPanel.svelte` renders the merged activity feed and `OrbitPanel.svelte` the tasks.
 - The page is the only scroll container. The side column and its tabs are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.side-column`, because the two scroll levels drift apart at the bottom.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.
 - `src/lib/components/BulkAddDialog.svelte` and `BulkAddForm.svelte` - bulk paste.

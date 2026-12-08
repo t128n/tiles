@@ -194,15 +194,31 @@ function readExperiments(
       if (typeof value === "boolean") experiments[id] = value
     }
   }
-  // The panel was an RSS reader, then one boolean, before it was an experiment.
-  if (experiments.hn === undefined) {
-    if (typeof candidate.experimentalHn === "boolean") {
-      experiments.hn = candidate.experimentalHn
+  // The panel started as an RSS reader, then became the Hacker News column, and
+  // the GitHub tracker had its own switch. Both now share the activity feed.
+  if (experiments.feed === undefined) {
+    const stored = candidate.experiments as Record<string, unknown> | undefined
+    const hn = stored?.hn
+    const github = stored?.github
+    if (hn === true || github === true) {
+      experiments.feed = true
+    } else if (hn === false || github === false) {
+      experiments.feed = false
+    } else if (typeof candidate.experimentalHn === "boolean") {
+      experiments.feed = candidate.experimentalHn
     } else if (candidate.experimentalRss === true) {
-      experiments.hn = true
+      experiments.feed = true
     }
   }
   return experiments
+}
+
+/** The Hacker News and GitHub columns are one feed now. */
+function readSidebarTab(value: unknown): ExperimentId | null {
+  if (value === "hn" || value === "github") return "feed"
+  return EXPERIMENT_IDS.includes(value as ExperimentId)
+    ? (value as ExperimentId)
+    : null
 }
 
 function read(value: unknown): Settings {
@@ -224,9 +240,7 @@ function read(value: unknown): Settings {
     orbitHost: readOrbitHost(candidate.orbitHost),
     orbitApiKey: readTrimmed(candidate.orbitApiKey),
     orbitWorkspaceId: readTrimmed(candidate.orbitWorkspaceId),
-    sidebarTab: EXPERIMENT_IDS.includes(candidate.sidebarTab as ExperimentId)
-      ? (candidate.sidebarTab as ExperimentId)
-      : null,
+    sidebarTab: readSidebarTab(candidate.sidebarTab),
   }
 }
 

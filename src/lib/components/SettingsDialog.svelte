@@ -634,7 +634,7 @@
                 {/if}
               {/each}
 
-              {#if experimentEnabled(settings.value, "github") && show("owners", "github", "users", "organisations")}
+              {#if experimentEnabled(settings.value, "feed") && show("owners", "github", "users", "organisations")}
                 <div class="settings-row settings-row-owners">
                   <Field
                     class="settings-owners-field"

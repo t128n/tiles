@@ -300,7 +300,8 @@ body {
 
 .workspace.with-panel {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  /* The merged feed takes two thirds; the tiles keep one. */
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 2fr);
   align-items: start;
   gap: 16px;
 }
@@ -309,8 +310,14 @@ body {
   min-width: 0;
 }
 
+/* One third of the workspace holds two tiles per row, so the 72-track grid
+   would leave no room for its 71 gaps and the tiles would overflow. */
+.workspace.with-panel .tiles {
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+}
+
 .workspace.with-panel .groups-column {
-  --tile-span: 18;
+  --tile-span: 12;
 }
 
 /* Side panels: feeds and tabs */
@@ -423,6 +430,30 @@ body {
 .feed-item:focus-visible {
   background: var(--surface-2);
   outline: none;
+}
+
+.feed-item-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.feed-source {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.feed-item-head .feed-item-title {
+  min-width: 0;
+  flex: 1;
 }
 
 .feed-item-title {
@@ -2118,10 +2149,6 @@ body {
   :root {
     --tile-span: 12;
   }
-
-  .workspace.with-panel .groups-column {
-    --tile-span: 24;
-  }
 }
 
 @media (max-width: 1099px) {
@@ -2133,6 +2160,10 @@ body {
 @media (max-width: 999px) {
   .workspace.with-panel {
     grid-template-columns: 1fr;
+  }
+
+  .workspace.with-panel .tiles {
+    grid-template-columns: repeat(72, minmax(0, 1fr));
   }
 
   .workspace.with-panel .groups-column {

@@ -11,6 +11,7 @@ describe("Hacker News front page", () => {
           url: "https://example.com/a",
           points: 120,
           num_comments: 44,
+          created_at_i: 1_700_000_000,
           author: "pg",
         },
         {
@@ -19,6 +20,7 @@ describe("Hacker News front page", () => {
           url: null,
           points: 3,
           num_comments: null,
+          created_at_i: "yesterday",
         },
       ],
     })
@@ -30,6 +32,7 @@ describe("Hacker News front page", () => {
         url: "https://example.com/a",
         points: 120,
         comments: 44,
+        createdAt: 1_700_000_000_000,
         author: "pg",
       },
       {
@@ -38,6 +41,7 @@ describe("Hacker News front page", () => {
         url: "https://news.ycombinator.com/item?id=2",
         points: 3,
         comments: 0,
+        createdAt: null,
       },
     ])
   })

@@ -17,9 +17,9 @@ To make tiles your browser's new tab page, open **Help → Browser setup** in th
 - **Palette**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> opens the same palette for Add link, Add folder, Add links (when the paste experiment is on), New group, Settings, Help, Export/Import and group jumps.
 - **Settings**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> for the search engine, theme, link target and the experiments.
 - **Help**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd> opens the user guide with browser setup, keyboard shortcuts, data notes and the agent prompt.
-- **Experiments**: switchable extras under Settings → Advanced → Experimental. A calculator in the palette, bulk pasting of links, the Hacker News column and a GitHub release tracker.
+- **Experiments**: switchable extras under Settings → Advanced → Experimental. A calculator in the palette, bulk pasting of links and one activity feed for Hacker News and GitHub.
+- **Activity feed**: Hacker News stories and GitHub releases in one list, newest first, in a column that takes two thirds of the workspace; the tiles keep one third.
 - **Tabbed sidebars**: with more than one column experiment on, the panels share one column and switch with tabs; the tab you used last comes back after a reload.
-- **Full-width dashboard**: groups span the viewport on a 72-column grid, with the tiles wordmark fixed as a watermark in the bottom-right.
 - **Ghost add cell**: each group ends with an invisible tile that reveals Add link on hover or keyboard focus.
 - **Drag and keyboard reordering** is built with ui-sdk's `createReorder` and `createRovingFocus`: focus a grip handle, press Space, use the arrows, and press Space again.
 - **Offline app shell**: a generated service worker precaches the app. Settings compares the local build with the published `version.json`; **Update now** reloads onto the new build, reopens Settings and confirms the update there.
@@ -82,10 +82,9 @@ Every experiment is off until you turn it on in **Settings → Advanced → Expe
 
 - **Calculator**: type an expression into the palette, like `18*3` or `sqrt(144)`. The result becomes the first action; choosing it copies the number. Bare numbers are left alone, so `2026` still searches.
 - **Paste links**: paste several addresses into the URL field of Add link, or choose **Add links…** in the palette, and they become tiles in one group in a single undoable step. Duplicates and addresses already on the board are skipped.
-- **Hacker News**: the front page in the sidebar. It reads `https://hn.algolia.com/api/v1/search?tags=front_page`, the same stories hnrss.org publishes, from the Algolia API. That API is CORS-open, so the browser fetches it directly: no feed parsing, no worker, no proxy. Stories without an external URL link to their comment thread.
-- **GitHub tracker**: recent releases and new repositories for the users and organisations listed in the owners field. Only the newest release per repository is listed. It reads ungh.cc's repository and release endpoints, keeps the last 30 days, caches for ten minutes and reports failures per owner. See [ADR 0002](docs/adrs/0002-github-tracker-uses-ungh.md).
+- **Activity feed**: merges two sources into one list ordered newest first. The Hacker News part reads `https://hn.algolia.com/api/v1/search?tags=front_page`, the same stories hnrss.org publishes, from the Algolia API. That API is CORS-open, so the browser fetches it directly: no feed parsing, no worker, no proxy. Stories without an external URL link to their comment thread. The GitHub part lists recent releases and new repositories for the users and organisations in the owners field, only the newest release per repository, from ungh.cc's repository and release endpoints with the last 30 days and a ten-minute cache. See [ADR 0002](docs/adrs/0002-github-tracker-uses-ungh.md).
 
-With two column experiments on — Hacker News and GitHub — the sidebar shows one column with a tab per panel. Links you have already opened are dimmed, so unread items stand out.
+The feed column takes two thirds of the workspace and the tiles one third. With a second column experiment on, the panels share one column with a tab each. Links you have already opened are dimmed, so unread items stand out.
 
 ## Development
 
@@ -123,6 +122,7 @@ src/
     agent.ts                 agent bridge and WebMCP setup
     webmcp.ts                tiles_list and tiles_apply_suggestions tools
     suggestions.ts           preview and apply logic for suggested links
+    feed.ts                  merge and order of the Hacker News and GitHub entries
     hn.ts                    Hacker News front page fetch and mapping
     github.ts                ungh repository and release fetch, mapping and ten-minute cache
     experiments/
