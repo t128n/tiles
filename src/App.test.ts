@@ -239,8 +239,8 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { hn: true, github: true },
-        sidebarTab: "github",
+        experiments: { feed: true, orbit: true },
+        sidebarTab: "orbit",
       }),
     )
     vi.stubGlobal(
@@ -250,13 +250,13 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    const githubTab = await screen.findByRole("tab", { name: "GitHub tracker" })
-    await waitFor(() => expect(githubTab).toHaveAttribute("aria-selected", "true"))
+    const orbitTab = await screen.findByRole("tab", { name: "Orbit" })
+    await waitFor(() => expect(orbitTab).toHaveAttribute("aria-selected", "true"))
 
-    await user.click(screen.getByRole("tab", { name: "Hacker News" }))
+    await user.click(screen.getByRole("tab", { name: "Activity feed" }))
     expect(
       JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}").sidebarTab,
-    ).toBe("hn")
+    ).toBe("feed")
   })
 
   test("reopens settings after an update and confirms it", async () => {
@@ -285,7 +285,7 @@ describe("tiles app", () => {
     expect(await screen.findByRole("dialog", { name: "Help" })).toBeInTheDocument()
   })
 
-  test("shows the experimental Hacker News panel when enabled", async () => {
+  test("shows the activity feed when enabled", async () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({ experimentalHn: true }),
@@ -311,7 +311,7 @@ describe("tiles app", () => {
     render(App)
 
     expect(
-      screen.getByRole("heading", { name: "Hacker News" }),
+      screen.getByRole("heading", { name: "Activity feed" }),
     ).toBeInTheDocument()
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(
@@ -343,10 +343,10 @@ describe("tiles app", () => {
       within(settings).getByRole("button", { name: "Experimental" }),
     )
 
-    expect(within(settings).getByText("Hacker News")).toBeInTheDocument()
+    expect(within(settings).getByText("Activity feed")).toBeInTheDocument()
     expect(within(settings).getByText("Calculator")).toBeInTheDocument()
     expect(within(settings).getByText("Paste links")).toBeInTheDocument()
-    expect(within(settings).getByText("GitHub tracker")).toBeInTheDocument()
+    expect(within(settings).getByText("Orbit")).toBeInTheDocument()
 
     await user.click(within(settings).getByRole("switch", { name: "Calculator" }))
     const stored = JSON.parse(
@@ -515,7 +515,7 @@ describe("tiles app", () => {
       within(settings).getByRole("button", { name: "Experimental" }),
     )
     await user.click(
-      within(settings).getByRole("switch", { name: "GitHub tracker" }),
+      within(settings).getByRole("switch", { name: "Activity feed" }),
     )
 
     expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
@@ -559,7 +559,7 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { hn: true, github: true },
+        experiments: { feed: true, orbit: true },
         githubOwners: ["acme"],
       }),
     )
@@ -616,11 +616,11 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    expect(screen.getByRole("tab", { name: "Hacker News" })).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: /GitHub/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole("tab", { name: "Activity feed" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Orbit" })).toBeInTheDocument()
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
-
-    await user.click(screen.getByRole("tab", { name: /GitHub/ }))
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /acme\/lib/ })).toHaveAttribute(
       "href",
@@ -632,8 +632,8 @@ describe("tiles app", () => {
         String(input).includes("ungh.cc"),
       ).length
     const before = calls()
-    await user.click(screen.getByRole("tab", { name: "Hacker News" }))
-    await user.click(screen.getByRole("tab", { name: /GitHub/ }))
+    await user.click(screen.getByRole("tab", { name: "Orbit" }))
+    await user.click(screen.getByRole("tab", { name: "Activity feed" }))
     expect(calls()).toBe(before)
   })
 
@@ -641,7 +641,7 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { github: true },
+        experiments: { feed: true },
         githubOwners: ["ghost"],
       }),
     )
@@ -659,7 +659,9 @@ describe("tiles app", () => {
     expect(
       await screen.findByText("Unknown GitHub owner “ghost”."),
     ).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "GitHub" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { name: "Activity feed" }),
+    ).toBeInTheDocument()
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
@@ -667,7 +669,7 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { github: true },
+        experiments: { feed: true },
         githubOwners: ["acme"],
       }),
     )
@@ -679,7 +681,7 @@ describe("tiles app", () => {
 
     const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (holdNext) {
+      if (holdNext && url.includes("ungh.cc")) {
         return new Promise<Response>((resolve) => {
           deferred.resolve = resolve
         })
@@ -718,7 +720,9 @@ describe("tiles app", () => {
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
     expect(container.querySelector(".feed-group .group-count")).toHaveTextContent("1")
 
-    const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
+    const refresh = screen.getByRole("button", {
+      name: "Refresh activity feed",
+    })
     expect(refresh).toBeEnabled()
 
     holdNext = true
@@ -1189,7 +1193,7 @@ describe("tiles app", () => {
       within(settings).getByRole("button", { name: "Experimental" }),
     )
     await user.click(
-      within(settings).getByRole("switch", { name: "GitHub tracker" }),
+      within(settings).getByRole("switch", { name: "Activity feed" }),
     )
 
     const owners = await within(settings).findByLabelText("GitHub owners")
@@ -1203,7 +1207,7 @@ describe("tiles app", () => {
       within(settings).getByRole("button", { name: "Reset to defaults" }),
     )
     await user.click(
-      within(settings).getByRole("switch", { name: "GitHub tracker" }),
+      within(settings).getByRole("switch", { name: "Activity feed" }),
     )
 
     const resetOwners = await within(settings).findByLabelText("GitHub owners")
@@ -1245,7 +1249,7 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { github: true },
+        experiments: { feed: true },
         githubOwners: Array.from({ length: 10 }, (_, i) => `org-${i}`),
       }),
     )
@@ -1275,13 +1279,13 @@ describe("tiles app", () => {
       within(settings).getByRole("switch", { name: "Calculator" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).queryByRole("switch", { name: "Hacker News" }),
+      within(settings).queryByRole("switch", { name: "Activity feed" }),
     ).not.toBeInTheDocument()
     expect(
       within(settings).queryByRole("switch", { name: "Paste links" }),
     ).not.toBeInTheDocument()
     expect(
-      within(settings).queryByRole("switch", { name: "GitHub tracker" }),
+      within(settings).queryByRole("switch", { name: "Orbit" }),
     ).not.toBeInTheDocument()
   })
 

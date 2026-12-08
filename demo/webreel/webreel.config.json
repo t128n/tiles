@@ -1,0 +1,23 @@
+{
+  "$schema": "https://webreel.dev/schema/v1.json",
+  "outDir": "../../docs/preview",
+  "viewport": "macbook-pro",
+  "videos": {
+    "activity-feed": {
+      "url": "http://localhost:5173/tiles/seed-demo.html",
+      "waitFor": { "text": "Activity feed" },
+      "steps": [
+        { "action": "pause", "ms": 4000, "label": "Waiting for stories and releases" },
+        {
+          "action": "moveTo",
+          "text": "Frank Miller, Comic Book Titan, Dies at 69"
+        },
+        { "action": "pause", "ms": 900 },
+        { "action": "scroll", "y": 430, "label": "One feed, newest first" },
+        { "action": "pause", "ms": 1500 },
+        { "action": "scroll", "y": 620 },
+        { "action": "pause", "ms": 1500 }
+      ]
+    }
+  }
+}

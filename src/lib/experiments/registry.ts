@@ -28,12 +28,22 @@ export interface ExperimentDefinition {
   ) => SearchResolution | null
 }
 
-const hn: ExperimentDefinition = {
-  id: "hn",
-  title: "Hacker News",
+const feed: ExperimentDefinition = {
+  id: "feed",
+  title: "Activity feed",
   description:
-    "A front page column next to the tiles, read from the public Algolia HN API.",
-  terms: ["hacker news", "news", "front page", "column"],
+    "Hacker News front page stories and GitHub releases in one column, newest first.",
+  terms: [
+    "activity",
+    "feed",
+    "hacker news",
+    "news",
+    "github",
+    "releases",
+    "repositories",
+    "owners",
+    "column",
+  ],
   column: true,
 }
 
@@ -43,15 +53,6 @@ const pasteLinks: ExperimentDefinition = {
   description:
     "Add several links at once by pasting a list of URLs into Add link.",
   terms: ["paste", "bulk", "multiple", "clipboard", "links"],
-}
-
-const github: ExperimentDefinition = {
-  id: "github",
-  title: "GitHub tracker",
-  description:
-    "Recent releases and new repositories for users and organisations you follow.",
-  terms: ["github", "releases", "repositories", "orgs", "owners", "column"],
-  column: true,
 }
 
 const orbit: ExperimentDefinition = {
@@ -64,10 +65,9 @@ const orbit: ExperimentDefinition = {
 
 /** Registry order is also the order search experiments are tried. */
 export const EXPERIMENTS: ExperimentDefinition[] = [
-  hn,
+  feed,
   calculator,
   pasteLinks,
-  github,
   orbit,
 ]
 

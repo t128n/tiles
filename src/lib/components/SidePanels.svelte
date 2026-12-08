@@ -3,8 +3,7 @@
   import { getSettingsStore } from "../context"
   import { activeColumns } from "../experiments/registry"
   import type { ExperimentId } from "../experiments/ids"
-  import GithubPanel from "./GithubPanel.svelte"
-  import HnPanel from "./HnPanel.svelte"
+  import FeedPanel from "./FeedPanel.svelte"
   import OrbitPanel from "./OrbitPanel.svelte"
 
   const settings = getSettingsStore()
@@ -25,10 +24,8 @@
 </script>
 
 {#snippet panel(id: ExperimentId)}
-  {#if id === "hn"}
-    <HnPanel />
-  {:else if id === "github"}
-    <GithubPanel />
+  {#if id === "feed"}
+    <FeedPanel />
   {:else if id === "orbit"}
     <OrbitPanel />
   {/if}

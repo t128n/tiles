@@ -11,6 +11,8 @@ export interface HnStory {
   url: string
   points: number
   comments: number
+  /** When the story was posted, in epoch milliseconds. */
+  createdAt: number | null
   author?: string
 }
 
@@ -21,7 +23,15 @@ interface AlgoliaHit {
   url?: unknown
   points?: unknown
   num_comments?: unknown
+  created_at_i?: unknown
   author?: unknown
+}
+
+function timestamp(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return null
+  }
+  return Math.round(value * 1000)
 }
 
 function safeUrl(value: unknown, id: string): string {
@@ -65,6 +75,7 @@ export function parseFrontPage(payload: unknown): HnStory[] {
       url: safeUrl(hit.url, id),
       points: count(hit.points),
       comments: count(hit.num_comments),
+      createdAt: timestamp(hit.created_at_i),
       ...(typeof hit.author === "string" && hit.author
         ? { author: hit.author.slice(0, 80) }
         : {}),

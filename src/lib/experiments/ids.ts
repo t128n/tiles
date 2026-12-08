@@ -3,10 +3,9 @@
  * model can depend on them without pulling in the registry.
  */
 export const EXPERIMENT_IDS = [
-  "hn",
+  "feed",
   "calculator",
   "paste-links",
-  "github",
   "orbit",
 ] as const
 

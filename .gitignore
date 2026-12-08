@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Demo outputs and webreel scratch
+.webreel
+demo/remotion/out

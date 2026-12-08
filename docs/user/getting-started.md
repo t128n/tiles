@@ -26,10 +26,9 @@ Turn individual experiments on under Settings → Advanced → Experimental. The
 
 - **Calculator**: type an expression like `18*3` or `sqrt(144)` into the palette. The result appears as the first action, and choosing it copies the number.
 - **Paste links**: paste a list of addresses into the URL field of Add link, or choose Add links in the palette, to add them all to one group at once. Undo removes the whole batch.
-- **Hacker News**: adds a front page column next to the tiles.
-- **GitHub tracker**: adds a column with recent releases and new repositories for the owners you list. Enter users or organisations such as `vercel-labs` in the GitHub owners field; up to ten, separated by commas.
+- **Activity feed**: adds a column with Hacker News front page stories and GitHub releases and new repositories for the owners you list, merged newest first. The feed takes two thirds of the page and the tiles one. Enter users or organisations such as `vercel-labs` in the GitHub owners field; up to ten, separated by commas.
 
-When two columns are on, they share one sidebar with a tab per column.
+When more than one column is on, they share one sidebar with a tab per column.
 
 Links you have already opened are dimmed, so the unread ones stand out.
 
