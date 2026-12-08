@@ -14,7 +14,7 @@ Read `node_modules/@ui-sdk/svelte/docs/llms.txt` and the page for each component
 ## Commands
 
 ```bash
-bun run dev    # http://localhost:5173/tiles/
+bun run dev    # http://localhost:5173/tiles/app/
 bun run check
 bun run test
 bun run build
@@ -69,4 +69,7 @@ bun run build
 - The page is the only scroll container. The side column and its tabs are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.side-column`, because the two scroll levels drift apart at the bottom.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.
 - `src/lib/components/BulkAddDialog.svelte` and `BulkAddForm.svelte` - bulk paste.
+- `landing/` - plain HTML marketing page served at `/tiles/`; the app lives at `/tiles/app/`.
+- `media/` - promo film and poster, copied to `/tiles/media/`.
+- `scripts/build-site.mjs` - copies the landing page, its assets and `media/` into `dist/` after `vite build`.
 - `docs/specs/`, `docs/plans/`, `docs/adrs/`, `docs/user/`.

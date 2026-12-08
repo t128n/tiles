@@ -2,11 +2,17 @@
 
 A local-first start page for the links you keep close.
 
-**[t128n.github.io/tiles](https://t128n.github.io/tiles/)**
+**[t128n.github.io/tiles](https://t128n.github.io/tiles/)** is the landing page. The app lives at **[t128n.github.io/tiles/app](https://t128n.github.io/tiles/app/)**.
 
 tiles is a small static Svelte app. Everything you add stays in your browser: no account, no server, no sync. Groups keep related links together, folders hold a few links behind one tile, and the whole board is reordered by dragging or from the keyboard.
 
 To make tiles your browser's new tab page, open **Help → Browser setup** in the app (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd>).
+
+## Film
+
+[![tiles in 30 seconds](media/tiles-promo.jpg)](media/tiles-promo.mp4)
+
+A 30 second spot, rendered with Remotion from screenshots of the app. Open the MP4 if the embed does not play.
 
 ## What it does
 
@@ -96,21 +102,24 @@ bun install
 bun run dev
 ```
 
-The dev server runs at `http://localhost:5173/tiles/` because the production base path is `/tiles/`.
+The dev server runs at `http://localhost:5173/tiles/app/` because the app's production base path is `/tiles/app/`.
 
 ```bash
 bun run check   # svelte-check + TypeScript
 bun run test    # Vitest, jsdom and Testing Library
-bun run build   # static output in dist/
+bun run build   # app in dist/app/, landing page and media at the dist root
 ```
 
 ## Deployment
 
-`.github/workflows/ci.yml` runs the type check, the tests and a production build on every pull request and every non-`main` branch. `.github/workflows/deploy.yml` runs the same checks on every push to `main` and then publishes `dist/` to GitHub Pages. Both pin Bun to the version in development, pass the commit SHA as `TILES_BUILD_ID`, and use the Vite `base` `/tiles/`, matching the project page URL.
+`.github/workflows/ci.yml` runs the type check, the tests and a production build on every pull request and every non-`main` branch. `.github/workflows/deploy.yml` runs the same checks on every push to `main` and then publishes `dist/` to GitHub Pages. Both pin Bun to the version in development, pass the commit SHA as `TILES_BUILD_ID`, and use the Vite `base` `/tiles/app/`. The build writes the app to `dist/app/` and then copies `landing/` and `media/` to the site root, so `t128n.github.io/tiles/` is the landing page and `t128n.github.io/tiles/app/` is the app.
 
 ## Structure
 
 ```text
+landing/                     marketing page served at the site root
+media/                       promo film and poster
+scripts/build-site.mjs       copies the landing page and media next to the app build
 docs/user/                   user guide, compiled into the help dialog at build time
 src/
   App.svelte                 board, columns and shared dialogs
