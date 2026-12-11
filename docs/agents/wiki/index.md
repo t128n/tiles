@@ -3,6 +3,7 @@
 Index of architecture notes, decisions, and learnings for `t128n/tiles`.
 
 ## Architecture & Polish
+- [2026-12-11 claude.dev taste, split feed, Orbit removed](taste-2026-12-11.md) — Taste canvas from claude.dev applied app-wide; board | HN | GitHub three columns; Orbit and experiments removed; `/tiles/` landing + `/tiles/app/` app (`redesign/taste@41d88b2`).
 - [2026-12-04 v1.0.3 Polish & Bug-Fix Pass](v1-polish-2026-12-04.md) — Findings, interaction/snappiness fixes, and code-review catches on `feat/polish-v1` (`t128n/tiles@6d9ae46`, building on `6fd0398`, released as `1.0.4` at `1d30108`).
 
 ## Site & Deployment

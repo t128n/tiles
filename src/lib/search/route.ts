@@ -1,14 +1,15 @@
-import { EXPERIMENTS, type SearchResolution } from "./registry"
+import type { Settings } from "../settings.svelte"
 import { looksLikeUrl, searchTarget } from "../url"
-import { experimentEnabled, type Settings } from "../settings.svelte"
+import { resolveCalculation } from "./calculator"
+import type { SearchResolution } from "./types"
 
 /**
- * A typed address always wins, then the enabled experiments in registry order,
- * then the configured search engine.
+ * A typed address always wins, then the calculator, then the configured
+ * search engine.
  */
 export function resolveQuery(
   query: string,
-  settings: Settings,
+  settings: Pick<Settings, "searchEngine">,
 ): SearchResolution | null {
   const trimmed = query.trim()
   if (!trimmed) return null
@@ -18,11 +19,8 @@ export function resolveQuery(
     return href ? { kind: "navigate", href, hint: null } : null
   }
 
-  for (const experiment of EXPERIMENTS) {
-    if (!experimentEnabled(settings, experiment.id)) continue
-    const hit = experiment.resolveSearch?.(trimmed, { settings })
-    if (hit) return hit
-  }
+  const calculation = resolveCalculation(trimmed)
+  if (calculation) return calculation
 
   const href = searchTarget(trimmed, settings.searchEngine)
   return href ? { kind: "navigate", href, hint: null } : null

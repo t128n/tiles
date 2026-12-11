@@ -34,9 +34,8 @@
     createDialogController,
   } from "@ui-sdk/svelte/dialog"
   import { getAppActions, getBoardStore, getSettingsStore } from "../context"
-  import { resolveQuery } from "../experiments/route"
+  import { resolveQuery } from "../search/route"
   import { collectLinks } from "../palette"
-  import { experimentEnabled } from "../settings.svelte"
   import { SEARCH_ENGINES, looksLikeUrl, navigate, normalizeUrl } from "../url"
 
   const controller = createDialogController()
@@ -50,7 +49,6 @@
 
   const groups = $derived(store.board.groups)
   const links = $derived(collectLinks(store.board))
-  const bulkAdd = $derived(experimentEnabled(settings.value, "paste-links"))
   const trimmed = $derived(query.trim())
   const resolution = $derived(resolveQuery(query, settings.value))
   const address = $derived(looksLikeUrl(trimmed) && normalizeUrl(trimmed) !== null)
@@ -337,14 +335,12 @@
             </CommandItemIcon>
             <CommandItemText>Add folder</CommandItemText>
           </CommandItem>
-          {#if bulkAdd}
-            <CommandItem value="add-links">
-              <CommandItemIcon>
-                <ClipboardPasteIcon aria-hidden="true" />
-              </CommandItemIcon>
-              <CommandItemText>Add links…</CommandItemText>
-            </CommandItem>
-          {/if}
+          <CommandItem value="add-links">
+            <CommandItemIcon>
+              <ClipboardPasteIcon aria-hidden="true" />
+            </CommandItemIcon>
+            <CommandItemText>Add links…</CommandItemText>
+          </CommandItem>
           <CommandItem value="new-group">
             <CommandItemIcon>
               <FolderIcon aria-hidden="true" />

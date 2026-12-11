@@ -1,6 +1,6 @@
 import { Parser } from "expr-eval"
 import { looksLikeUrl } from "../url"
-import type { ExperimentDefinition, SearchResolution } from "./registry"
+import type { SearchResolution } from "./types"
 
 const parser = new Parser()
 
@@ -52,11 +52,7 @@ function resolve(query: string): SearchResolution | null {
   return { kind: "copy", value, hint: `= ${value} · Enter to copy` }
 }
 
-export const calculator: ExperimentDefinition = {
-  id: "calculator",
-  title: "Calculator",
-  description:
-    "Type an expression in the search field to evaluate it and copy the result.",
-  terms: ["calculator", "math", "arithmetic", "expression", "copy"],
-  resolveSearch: (query) => resolve(query),
+/** Evaluates a typed expression for the palette's copy result. */
+export function resolveCalculation(query: string): SearchResolution | null {
+  return resolve(query)
 }

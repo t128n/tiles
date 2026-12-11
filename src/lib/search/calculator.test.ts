@@ -1,14 +1,8 @@
 import { describe, expect, test } from "vitest"
-import { DEFAULT_SETTINGS, type Settings } from "../settings.svelte"
-import { calculator, formatNumber } from "./calculator"
-
-const settings: Settings = {
-  ...DEFAULT_SETTINGS,
-  experiments: { calculator: true },
-}
+import { formatNumber, resolveCalculation } from "./calculator"
 
 function resolve(query: string) {
-  return calculator.resolveSearch?.(query, { settings }) ?? null
+  return resolveCalculation(query)
 }
 
 describe("calculator", () => {

@@ -50,6 +50,14 @@ const seeded: Board = {
 
 beforeEach(() => {
   localStorage.clear()
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ hits: [], repos: [], releases: [] }),
+    })),
+  )
 })
 
 describe("tiles app", () => {
@@ -235,30 +243,6 @@ describe("tiles app", () => {
     expect(await screen.findByRole("dialog", { name: "Help" })).toBeInTheDocument()
   })
 
-  test("restores the last side panel tab and remembers a switch", async () => {
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({
-        experiments: { feed: true, orbit: true },
-        sidebarTab: "orbit",
-      }),
-    )
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ hits: [] }) })),
-    )
-    const user = userEvent.setup()
-    render(App)
-
-    const orbitTab = await screen.findByRole("tab", { name: "Orbit" })
-    await waitFor(() => expect(orbitTab).toHaveAttribute("aria-selected", "true"))
-
-    await user.click(screen.getByRole("tab", { name: "Activity feed" }))
-    expect(
-      JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}").sidebarTab,
-    ).toBe("feed")
-  })
-
   test("reopens settings after an update and confirms it", async () => {
     sessionStorage.setItem("tiles:update-from:v1", "an-older-build")
     render(App)
@@ -285,11 +269,7 @@ describe("tiles app", () => {
     expect(await screen.findByRole("dialog", { name: "Help" })).toBeInTheDocument()
   })
 
-  test("shows the activity feed when enabled", async () => {
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experimentalHn: true }),
-    )
+  test("shows the Hacker News stream", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -311,55 +291,46 @@ describe("tiles app", () => {
     render(App)
 
     expect(
-      screen.getByRole("heading", { name: "Activity feed" }),
+      screen.getByRole("heading", { name: "Hacker News" }),
     ).toBeInTheDocument()
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(
       screen.getByRole("link", { name: "7 comments" }),
     ).toHaveAttribute("href", "https://news.ycombinator.com/item?id=1")
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === "SPAN" &&
-          (element.textContent ?? "")
-            .replace(/\s+/g, " ")
-            .trim()
-            .startsWith("42 points · 7 comments"),
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText("42 points")).toBeInTheDocument()
+    expect(screen.getByText("example.com")).toBeInTheDocument()
+
+    const tldr = screen.getByRole("link", { name: "TL;DR" })
+    expect(tldr).toHaveAttribute("target", "_blank")
+    expect(tldr).toHaveAttribute("rel", "noreferrer")
+    const prompt = new URL(tldr.getAttribute("href") ?? "").searchParams.get("q")
+    expect(prompt).toContain("https://example.com/story")
+    expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  test("lists every experiment and persists a toggle", async () => {
-    const user = userEvent.setup()
+  test("shows the four settings sections without an Experimental pane", async () => {
     render(App)
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
-
-    expect(within(settings).getByText("Activity feed")).toBeInTheDocument()
-    expect(within(settings).getByText("Calculator")).toBeInTheDocument()
-    expect(within(settings).getByText("Paste links")).toBeInTheDocument()
-    expect(within(settings).getByText("Orbit")).toBeInTheDocument()
-
-    await user.click(within(settings).getByRole("switch", { name: "Calculator" }))
-    const stored = JSON.parse(
-      localStorage.getItem("tiles:settings:v1") ?? "{}",
-    )
-    expect(stored.experiments.calculator).toBe(true)
+    const nav = within(settings).getByRole("navigation", {
+      name: "Settings sections",
+    })
+    const labels = within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent?.trim())
+    expect(labels).toEqual(["General", "Appearance", "Data", "About"])
+    expect(
+      within(nav).queryByRole("button", { name: "Experimental" }),
+    ).not.toBeInTheDocument()
+    expect(within(settings).getByText("GitHub owners")).toBeInTheDocument()
   })
 
   test("evaluates an expression in the palette and copies it", async () => {
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experiments: { calculator: true } }),
-    )
     const user = userEvent.setup()
     const writeText = vi
       .spyOn(window.navigator.clipboard, "writeText")
@@ -390,10 +361,6 @@ describe("tiles app", () => {
 
   test("bulk adds pasted links in one undoable step", async () => {
     seed(seeded)
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experiments: { "paste-links": true } }),
-    )
     const user = userEvent.setup()
     render(App)
 
@@ -431,7 +398,7 @@ describe("tiles app", () => {
     )
   })
 
-  test("offers Add links only while the experiment is enabled", async () => {
+  test("offers Add links in the command palette", async () => {
     seed(seeded)
     const user = userEvent.setup()
     render(App)
@@ -440,15 +407,11 @@ describe("tiles app", () => {
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
-    expect(within(palette).queryByText("Add links…")).not.toBeInTheDocument()
+    expect(within(palette).getByText("Add links…")).toBeInTheDocument()
   })
 
   test("turns a multi-URL paste in Add link into the bulk dialog", async () => {
     seed(seeded)
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experiments: { "paste-links": true } }),
-    )
     const user = userEvent.setup()
     render(App)
 
@@ -478,10 +441,6 @@ describe("tiles app", () => {
 
   test("leaves a multi-URL paste inside a folder dialog alone", async () => {
     seed(seeded)
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experiments: { "paste-links": true } }),
-    )
     const user = userEvent.setup()
     render(App)
 
@@ -511,12 +470,6 @@ describe("tiles app", () => {
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
-    await user.click(
-      within(settings).getByRole("switch", { name: "Activity feed" }),
-    )
 
     expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
     await user.click(
@@ -555,93 +508,100 @@ describe("tiles app", () => {
     expect(stored.githubOwners).toEqual(["acme", "new-org"])
   })
 
-  test("tabs the sidebars when two columns are enabled", async () => {
+  test("renders the board, Hacker News and GitHub as three columns", async () => {
+    seed(seeded)
     localStorage.setItem(
       "tiles:settings:v1",
-      JSON.stringify({
-        experiments: { feed: true, orbit: true },
-        githubOwners: ["acme"],
+      JSON.stringify({ githubOwners: ["acme"] }),
+    )
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes("hn.algolia.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              hits: [
+                {
+                  objectID: "1",
+                  title: "A front page story",
+                  url: "https://example.com/story",
+                  points: 42,
+                  num_comments: 7,
+                },
+              ],
+            }),
+          }
+        }
+        if (url.includes("/releases")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              releases: [
+                {
+                  tag: "v2.0.0",
+                  name: "Lib 2.0",
+                  publishedAt: "2026-11-14T10:00:00Z",
+                },
+              ],
+            }),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            repos: [
+              {
+                repo: "acme/lib",
+                description: "A small library",
+                stars: 2700,
+                createdAt: "2020-01-01T00:00:00Z",
+                pushedAt: "2026-11-14T10:00:00Z",
+              },
+            ],
+          }),
+        }
       }),
     )
-    const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url.includes("hn.algolia.com")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            hits: [
-              {
-                objectID: "1",
-                title: "A front page story",
-                url: "https://example.com/story",
-                points: 42,
-                num_comments: 7,
-                author: "pg",
-              },
-            ],
-          }),
-        }
-      }
-      if (url.includes("/releases")) {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            releases: [
-              {
-                tag: "v2.0.0",
-                name: "Lib 2.0",
-                publishedAt: "2026-11-14T10:00:00Z",
-              },
-            ],
-          }),
-        }
-      }
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          repos: [
-            {
-              repo: "acme/lib",
-              createdAt: "2020-01-01T00:00:00Z",
-              pushedAt: "2026-11-14T10:00:00Z",
-            },
-          ],
-        }),
-      }
-    })
-    vi.stubGlobal("fetch", githubFetch)
-    const user = userEvent.setup()
     render(App)
 
+    const workspace = document.querySelector(".workspace")
+    const columns = Array.from(workspace?.children ?? [])
+    expect(columns).toHaveLength(3)
+    expect(columns[0]).toHaveClass("groups-column")
     expect(
-      screen.getByRole("tab", { name: "Activity feed" }),
+      within(columns[1] as HTMLElement).getByRole("heading", {
+        name: "Hacker News",
+      }),
     ).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Orbit" })).toBeInTheDocument()
+    expect(
+      within(columns[2] as HTMLElement).getByRole("heading", {
+        name: "GitHub",
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument()
+
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
+    expect(screen.getByText("A small library")).toBeInTheDocument()
+    expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /acme\/lib/ })).toHaveAttribute(
       "href",
       "https://github.com/acme/lib/releases/tag/v2.0.0",
     )
-
-    const calls = () =>
-      githubFetch.mock.calls.filter(([input]) =>
-        String(input).includes("ungh.cc"),
-      ).length
-    const before = calls()
-    await user.click(screen.getByRole("tab", { name: "Orbit" }))
-    await user.click(screen.getByRole("tab", { name: "Activity feed" }))
-    expect(calls()).toBe(before)
+    expect(
+      screen.getByRole("heading", { name: "Pinned" }),
+    ).toBeInTheDocument()
   })
 
   test("shows a GitHub failure instead of an empty panel", async () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { feed: true },
         githubOwners: ["ghost"],
       }),
     )
@@ -659,9 +619,7 @@ describe("tiles app", () => {
     expect(
       await screen.findByText("Unknown GitHub owner “ghost”."),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole("heading", { name: "Activity feed" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "GitHub" })).toBeInTheDocument()
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
@@ -669,7 +627,6 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { feed: true },
         githubOwners: ["acme"],
       }),
     )
@@ -681,7 +638,7 @@ describe("tiles app", () => {
 
     const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (holdNext && url.includes("ungh.cc")) {
+      if (holdNext) {
         return new Promise<Response>((resolve) => {
           deferred.resolve = resolve
         })
@@ -718,11 +675,13 @@ describe("tiles app", () => {
 
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
-    expect(container.querySelector(".feed-group .group-count")).toHaveTextContent("1")
+    expect(
+      container.querySelector(
+        '.feed-stream[aria-labelledby="activity-github"] .feed-count',
+      ),
+    ).toHaveTextContent("1")
 
-    const refresh = screen.getByRole("button", {
-      name: "Refresh activity feed",
-    })
+    const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
     expect(refresh).toBeEnabled()
 
     holdNext = true
@@ -1054,10 +1013,6 @@ describe("tiles app", () => {
 
   test("bulk-pastes links from Add your first link on EmptyBoard and keeps board empty on cancel", async () => {
     seed({ version: 1, groups: [] })
-    localStorage.setItem(
-      "tiles:settings:v1",
-      JSON.stringify({ experiments: { "paste-links": true } }),
-    )
     const user = userEvent.setup()
     render(App)
 
@@ -1189,12 +1144,6 @@ describe("tiles app", () => {
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
-    await user.click(
-      within(settings).getByRole("switch", { name: "Activity feed" }),
-    )
 
     const owners = await within(settings).findByLabelText("GitHub owners")
     await user.type(owners, "acme{Enter}")
@@ -1205,9 +1154,6 @@ describe("tiles app", () => {
 
     await user.click(
       within(settings).getByRole("button", { name: "Reset to defaults" }),
-    )
-    await user.click(
-      within(settings).getByRole("switch", { name: "Activity feed" }),
     )
 
     const resetOwners = await within(settings).findByLabelText("GitHub owners")
@@ -1231,9 +1177,6 @@ describe("tiles app", () => {
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const reopened = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(reopened).getByRole("button", { name: "Experimental" }),
-    )
     expect(
       await within(reopened).findByLabelText("GitHub owners"),
     ).toHaveValue("")
@@ -1249,44 +1192,30 @@ describe("tiles app", () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
-        experiments: { feed: true },
         githubOwners: Array.from({ length: 10 }, (_, i) => `org-${i}`),
       }),
     )
-    const user = userEvent.setup()
     render(App)
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
 
     expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
     expect(within(settings).getByRole("button", { name: "Add" })).toBeDisabled()
   })
 
-  test("filters experimental rows with settings search", async () => {
+  test("filters settings rows with settings search", async () => {
     const user = userEvent.setup()
     render(App)
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
     const search = within(settings).getByLabelText("Search settings")
-    await user.type(search, "calculator")
+    await user.type(search, "owners")
 
-    expect(
-      within(settings).getByRole("switch", { name: "Calculator" }),
-    ).toBeInTheDocument()
-    expect(
-      within(settings).queryByRole("switch", { name: "Activity feed" }),
-    ).not.toBeInTheDocument()
-    expect(
-      within(settings).queryByRole("switch", { name: "Paste links" }),
-    ).not.toBeInTheDocument()
-    expect(
-      within(settings).queryByRole("switch", { name: "Orbit" }),
-    ).not.toBeInTheDocument()
+    expect(within(settings).getByText("GitHub owners")).toBeInTheDocument()
+    expect(within(settings).queryByText("Theme")).not.toBeInTheDocument()
+    expect(within(settings).queryByText("Search engine")).not.toBeInTheDocument()
   })
 
   test("clears search and import state when Settings closes", async () => {
@@ -1357,195 +1286,5 @@ describe("tiles app", () => {
     }
   })
 
-  test("enables Orbit in Experimental settings and renders workspace tasks", async () => {
-    const orbitFetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      if (url === "https://app.orbit.so/api/public/v1/workspaces/ws_42/tasks") {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            tasks: [
-              {
-                id: "t1",
-                title: "Ship Orbit panel",
-                status: "open",
-                priority: "high",
-                url: "https://app.orbit.so/tasks/t1",
-                updatedAt: "2026-12-04T10:00:00Z",
-              },
-            ],
-          }),
-        } as Response
-      }
-      return { ok: false, status: 404, json: async () => ({}) } as Response
-    })
-    vi.stubGlobal("fetch", orbitFetch)
-
-    const user = userEvent.setup()
-    const { container } = render(App)
-
-    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
-    const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
-    await user.click(within(settings).getByRole("switch", { name: "Orbit" }))
-
-    const hostInput = within(settings).getByLabelText("Orbit hostname")
-    await user.type(hostInput, "https://app.orbit.so{Enter}")
-
-    const keyInput = within(settings).getByLabelText("Orbit API key")
-    await user.type(keyInput, "orb_secret_123{Enter}")
-
-    const workspaceInput = within(settings).getByLabelText("Orbit workspace ID")
-    await user.type(workspaceInput, "ws_42{Enter}")
-
-    await user.click(within(settings).getByRole("button", { name: "Done" }))
-
-    const taskLink = await screen.findByRole("link", {
-      name: /Ship Orbit panel/,
-    })
-    expect(taskLink).toHaveAttribute("href", "https://app.orbit.so/tasks/t1")
-    expect(taskLink).toHaveClass("feed-item")
-    expect(within(taskLink).getByText("open · high")).toBeInTheDocument()
-    expect(container.querySelector(".feed-group .group-count")).toHaveTextContent("1")
-  })
-
-  test("shows unconfigured prompt when Orbit host or API key is missing", () => {
-    localStorage.setItem(
-      SETTINGS_KEY,
-      JSON.stringify({
-        experiments: { orbit: true },
-        orbitHost: "https://app.orbit.so",
-      }),
-    )
-    const orbitFetch = vi.fn()
-    vi.stubGlobal("fetch", orbitFetch)
-
-    render(App)
-
-    expect(screen.getByRole("heading", { name: "Orbit" })).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        "Set your Orbit hostname and API key in Settings → Experimental.",
-      ),
-    ).toBeInTheDocument()
-    expect(orbitFetch).not.toHaveBeenCalled()
-  })
-
-  test("shows Orbit auth and CORS errors and spins refresh while loading", async () => {
-    localStorage.setItem(
-      SETTINGS_KEY,
-      JSON.stringify({
-        experiments: { orbit: true },
-        orbitHost: "https://app.orbit.so",
-        orbitApiKey: "orb_bad",
-        orbitWorkspaceId: "ws_42",
-      }),
-    )
-
-    let mode: "auth" | "cors" | "hold" | "ok" = "auth"
-    const deferred: { resolve: ((value: Response) => void) | null } = {
-      resolve: null,
-    }
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        if (mode === "auth") {
-          return { ok: false, status: 401, json: async () => ({}) } as Response
-        }
-        if (mode === "cors") {
-          throw new TypeError("Failed to fetch")
-        }
-        if (mode === "hold") {
-          return new Promise<Response>((resolve) => {
-            deferred.resolve = resolve
-          })
-        }
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            tasks: [
-              {
-                id: "t2",
-                title: "Recovered task",
-                status: "open",
-                url: "https://app.orbit.so/tasks/t2",
-                updatedAt: "2026-12-04T11:00:00Z",
-              },
-            ],
-          }),
-        } as Response
-      }),
-    )
-
-    const user = userEvent.setup()
-    render(App)
-
-    expect(
-      await screen.findByText("Invalid Orbit API key. Check your token in Settings."),
-    ).toBeInTheDocument()
-    const retry = screen.getByRole("button", { name: "Try again" })
-    expect(retry).toBeInTheDocument()
-
-    mode = "cors"
-    await user.click(retry)
-    expect(
-      await screen.findByText(/check ORBIT_PUBLIC_ORIGIN and Authorization CORS preflight headers/i),
-    ).toBeInTheDocument()
-
-    const refresh = screen.getByRole("button", { name: "Refresh Orbit" })
-    mode = "hold"
-    await user.click(refresh)
-    expect(refresh).toBeDisabled()
-    expect(refresh.querySelector("svg")).toHaveClass("feed-refresh-spin")
-
-    mode = "ok"
-    deferred.resolve?.({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        tasks: [
-          {
-            id: "t2",
-            title: "Recovered task",
-            status: "open",
-            url: "https://app.orbit.so/tasks/t2",
-            updatedAt: "2026-12-04T11:00:00Z",
-          },
-        ],
-      }),
-    } as Response)
-
-    expect(
-      await screen.findByRole("link", { name: /Recovered task/ }),
-    ).toBeInTheDocument()
-    await waitFor(() => expect(refresh).toBeEnabled())
-    expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
-  })
-
-  test("shows validation error for invalid Orbit hostname", async () => {
-    const user = userEvent.setup()
-    render(App)
-
-    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
-    const settings = await screen.findByRole("dialog", { name: "Settings" })
-    await user.click(
-      within(settings).getByRole("button", { name: "Experimental" }),
-    )
-    await user.click(within(settings).getByRole("switch", { name: "Orbit" }))
-
-    const hostInput = within(settings).getByLabelText("Orbit hostname")
-    await user.type(hostInput, "not a url{Enter}")
-
-    expect(
-      within(settings).getByText("Enter a valid http:// or https:// URL."),
-    ).toBeInTheDocument()
-    expect(hostInput).toHaveValue("not a url")
-    expect(hostInput).toHaveAttribute("aria-invalid", "true")
-  })
 })
 
