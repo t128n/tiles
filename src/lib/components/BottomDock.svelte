@@ -46,7 +46,7 @@
     <span class="brand-name">tiles</span>
   </div>
 
-  {#if updates.state === "available"}
+  {#if updates.available}
     <Button
       class="dock-update"
       aria-label="Update tiles"

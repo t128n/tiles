@@ -8,7 +8,7 @@ export interface PwaStore {
 const WAITING_TIMEOUT_MS = 5_000
 const WAITING_POLL_MS = 100
 
-async function waitForWaitingWorker(
+export async function waitForWaitingWorker(
   registration: ServiceWorkerRegistration,
   timeoutMs = WAITING_TIMEOUT_MS,
   intervalMs = WAITING_POLL_MS,
@@ -23,10 +23,34 @@ async function waitForWaitingWorker(
 }
 
 /**
+ * Activates the waiting worker and waits for the page to be controlled by it,
+ * so the caller reloads once the new build serves the navigation.
+ */
+export async function activateWaitingWorker(
+  registration: ServiceWorkerRegistration,
+  timeoutMs = WAITING_TIMEOUT_MS,
+): Promise<void> {
+  const waiting = registration.waiting
+  if (!waiting) return
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      navigator.serviceWorker.removeEventListener("controllerchange", done)
+      resolve()
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", done)
+    setTimeout(done, timeoutMs)
+    waiting.postMessage({ type: "SKIP_WAITING" })
+  })
+}
+
+/**
  * Drops the app's own service workers so the reload fetches fresh HTML.
  * Nothing in localStorage is touched.
  */
-async function unregisterAppWorkers(
+export async function unregisterAppWorkers(
   registration: ServiceWorkerRegistration | undefined,
 ): Promise<void> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
@@ -50,7 +74,6 @@ export function createPwaStore(): PwaStore {
   let needRefresh = $state(false)
   let offlineReady = $state(false)
   let registration: ServiceWorkerRegistration | undefined
-  let updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | undefined
 
   if (
     import.meta.env.PROD &&
@@ -59,7 +82,7 @@ export function createPwaStore(): PwaStore {
   ) {
     void import("virtual:pwa-register")
       .then(({ registerSW: register }) => {
-        updateServiceWorker = register({
+        register({
           immediate: true,
           onNeedRefresh() {
             needRefresh = true
@@ -96,8 +119,9 @@ export function createPwaStore(): PwaStore {
           // Offline or a failed registration check; the fallback below still runs.
         }
         const waiting = await waitForWaitingWorker(current)
-        if (waiting && updateServiceWorker) {
-          await updateServiceWorker(true)
+        if (waiting) {
+          // The new worker takes over first; one reload then serves its build.
+          await activateWaitingWorker(current)
           window.location.reload()
           return
         }

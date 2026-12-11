@@ -84,8 +84,8 @@
   const actions: AppActions = {
     openTile: (payload) => tileDialog.open({ payload }),
     openGroup: (payload) => groupDialog.open({ payload }),
-    openSettings: (section) => {
-      settingsRequest = { section: section ?? null }
+    openSettings: (section, forceCheck) => {
+      settingsRequest = { section: section ?? null, forceCheck: forceCheck === true }
       settingsDialog.open()
     },
     exportBoard: () => exportBoard(store),

@@ -2096,6 +2096,27 @@ body {
   height: 15px;
 }
 
+.dock-update {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dock-update:hover,
+.dock-update:focus-visible {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--surface);
+}
+
 /* Command palette */
 
 .command-dialog {
@@ -3043,27 +3064,6 @@ body {
 
 .settings-update-retry {
   margin-left: 4px;
-}
-
-.dock-update {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--text);
-  background: var(--text);
-  color: var(--surface);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.dock-update:hover,
-.dock-update:focus-visible {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
-  color: var(--surface);
 }
 
 @media (max-width: 720px) {

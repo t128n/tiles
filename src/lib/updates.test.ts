@@ -100,6 +100,23 @@ describe("updates store", () => {
     expect(store.state).toBe("available")
   })
 
+  test("surfaces a waiting worker before any check runs", () => {
+    const store = createUpdatesStore({
+      production: true,
+      checkRemote: async () => sameVersion(),
+      runtime: runtime({ needRefresh: true }),
+    })
+
+    expect(store.state).toBe("idle")
+    expect(store.available).toBe(true)
+
+    const quiet = createUpdatesStore({
+      production: true,
+      runtime: runtime(),
+    })
+    expect(quiet.available).toBe(false)
+  })
+
   test("reports an error and recovers on a forced retry", async () => {
     const checkRemote = vi
       .fn<() => Promise<RemoteVersion>>()

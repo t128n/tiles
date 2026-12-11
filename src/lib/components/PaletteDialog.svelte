@@ -179,7 +179,7 @@
       return
     }
     if (value === "check-updates") {
-      later(() => actions.openSettings("about"))
+      later(() => actions.openSettings("about", true))
     }
   }
 

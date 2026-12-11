@@ -48,6 +48,11 @@ export class UpdatesStore {
   updating = $state(false)
   readonly local = localVersion
 
+  /** A check found a newer build, or the browser already reports a waiting worker. */
+  get available(): boolean {
+    return this.state === "available" || this.runtime?.needRefresh === true
+  }
+
   private readonly runtime: UpdatesRuntime | undefined
   private readonly checkRemote: () => Promise<RemoteVersion | null>
   private readonly production: boolean

@@ -221,7 +221,7 @@
   $effect(() => {
     if (isOpen && current?.id === "about" && !checkedThisOpen) {
       checkedThisOpen = true
-      void updates.check()
+      void updates.check({ force: request?.forceCheck === true })
     }
   })
 
@@ -240,24 +240,21 @@
     if (!pwa.isProduction) {
       return "Development build; the service worker is not active."
     }
-    switch (updates.state) {
-      case "checking":
-        return "Checking for updates…"
-      case "available":
-        return updates.remote ? "Update available." : "A new version is ready."
-      case "error":
-        return `Couldn't check for updates: ${updates.error ?? "unknown error"}`
-      case "current":
-        return "Up to date."
-      default:
-        return "Not checked yet."
+    if (updates.state === "checking") return "Checking for updates…"
+    if (updates.available) {
+      return updates.remote ? "Update available." : "A new version is ready."
     }
+    if (updates.state === "error") {
+      return `Couldn't check for updates: ${updates.error ?? "unknown error"}`
+    }
+    if (updates.state === "current") return "Up to date."
+    return "Not checked yet."
   })
 
   const updateActionLabel = $derived.by(() => {
     if (updates.updating) return "Updating…"
     if (updates.state === "checking") return "Checking…"
-    if (updates.state === "available") return "Update now"
+    if (updates.available) return "Update now"
     if (updates.state === "error") return "Try again"
     return "Check for updates"
   })
@@ -267,7 +264,7 @@
   )
 
   function runUpdateAction() {
-    if (updates.state === "available") void updateNow()
+    if (updates.available) void updateNow()
     else void checkUpdates()
   }
 
