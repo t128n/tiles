@@ -20,10 +20,6 @@ export interface RepoMeta {
   stars: number
 }
 
-/** ungh answers the same lists, so one metadata request per owner is shared. */
-const REPO_META = new Map<string, RepoMeta>()
-const META_OWNERS = new Set<string>()
-
 function repoKey(owner: string, repo: string): string {
   return `${owner}/${repo}`.toLowerCase()
 }
@@ -34,6 +30,8 @@ export function createFeedData() {
   const settings = getSettingsStore()
   const owners = $derived(settings.value.githubOwners)
   const newTab = $derived(settings.value.openLinksInNewTab)
+  const REPO_META = new Map<string, RepoMeta>()
+  const META_OWNERS = new Set<string>()
 
   let stories = $state.raw<HnStory[]>([])
   let releases = $state.raw<GithubItem[]>([])
