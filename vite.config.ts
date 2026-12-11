@@ -11,7 +11,8 @@ const base = '/tiles/app/'
 const appOutDir = 'dist/app'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
-const buildId = process.env.TILES_BUILD_ID ?? new Date().toISOString()
+const builtAt = new Date().toISOString()
+const buildId = process.env.TILES_BUILD_ID ?? builtAt
 
 const userDocsDir = normalize(fileURLToPath(new URL('./docs/user', import.meta.url)))
 
@@ -63,6 +64,7 @@ export default defineConfig({
   define: {
     __TILES_VERSION__: JSON.stringify(pkg.version),
     __TILES_BUILD__: JSON.stringify(buildId),
+    __TILES_BUILT_AT__: JSON.stringify(builtAt),
   },
   plugins: [
     userDocs(),
@@ -108,7 +110,7 @@ export default defineConfig({
             {
               version: pkg.version,
               buildId,
-              builtAt: new Date().toISOString(),
+              builtAt,
             },
             null,
             2,

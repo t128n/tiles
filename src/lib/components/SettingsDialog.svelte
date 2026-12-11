@@ -48,24 +48,23 @@
     addGithubOwners,
   } from "../settings.svelte"
   import type { PwaStore } from "../pwa.svelte"
-  import { checkForUpdate, localVersion, type UpdateStatus } from "../version"
+  import type { UpdatesStore } from "../updates.svelte"
+  import { formatBuiltAt } from "../version"
   import { markUpdateRequested, type UpdateResult } from "../update"
 
   interface Props {
     controller: DialogController
     pwa: PwaStore
+    updates: UpdatesStore
     request?: SettingsRequest | null
     updated?: UpdateResult | null
   }
 
-  let { controller, pwa, request = null, updated = null }: Props = $props()
+  let { controller, pwa, updates, request = null, updated = null }: Props = $props()
 
   const settings = getSettingsStore()
   const store = getBoardStore()
 
-  let versionStatus = $state<UpdateStatus | null>(null)
-  let checking = $state(false)
-  let updating = $state(false)
   let showUpdated = $state(false)
   let search = $state("")
   let active = $state("general")
@@ -109,11 +108,9 @@
   })
 
   async function updateNow() {
-    if (updating) return
-    updating = true
+    if (updates.updating) return
     markUpdateRequested()
-    await pwa.update()
-    updating = false
+    await updates.update()
   }
 
   function chooseImportFile() {
@@ -224,7 +221,7 @@
   $effect(() => {
     if (isOpen && current?.id === "about" && !checkedThisOpen) {
       checkedThisOpen = true
-      void checkUpdates()
+      void updates.check()
     }
   })
 
@@ -236,23 +233,46 @@
     return !query || terms.some((term) => term.includes(query))
   }
 
-  const updateHint = $derived.by(() => {
+  const builtAtLabel = $derived(formatBuiltAt(updates.local.builtAt))
+  const remoteBuiltAt = $derived(formatBuiltAt(updates.remote?.builtAt))
+
+  const updateStatusText = $derived.by(() => {
     if (!pwa.isProduction) {
       return "Development build; the service worker is not active."
     }
-    if (pwa.needRefresh) return "A new version is ready."
-    if (versionStatus?.updateAvailable) return "A newer build is available."
-    if (checking) return "Checking for updates…"
-    if (versionStatus?.error) return "Couldn't check the remote version."
-    if (versionStatus) return "You're up to date."
-    return "Check the published build against this one."
+    switch (updates.state) {
+      case "checking":
+        return "Checking for updates…"
+      case "available":
+        return updates.remote ? "Update available." : "A new version is ready."
+      case "error":
+        return `Couldn't check for updates: ${updates.error ?? "unknown error"}`
+      case "current":
+        return "Up to date."
+      default:
+        return "Not checked yet."
+    }
   })
 
+  const updateActionLabel = $derived.by(() => {
+    if (updates.updating) return "Updating…"
+    if (updates.state === "checking") return "Checking…"
+    if (updates.state === "available") return "Update now"
+    if (updates.state === "error") return "Try again"
+    return "Check for updates"
+  })
+
+  const updateActionDisabled = $derived(
+    updates.updating || updates.state === "checking",
+  )
+
+  function runUpdateAction() {
+    if (updates.state === "available") void updateNow()
+    else void checkUpdates()
+  }
+
   async function checkUpdates() {
-    checking = true
-    versionStatus = await checkForUpdate()
-    checking = false
-    pwa.check()
+    await updates.check({ force: true })
   }
 
   const engineItems = SEARCH_ENGINES.map((engine) => ({
@@ -615,56 +635,67 @@
                   <div class="settings-row-text">
                     <span class="settings-row-label">Version</span>
                     <span class="settings-row-description">
-                      v{localVersion.version} · build {localVersion.buildId.slice(
+                      v{updates.local.version} · build {updates.local.buildId.slice(
                         0,
                         7,
-                      )}
+                      )}{#if builtAtLabel} · {builtAtLabel}{/if}
                     </span>
-                    <span class="settings-row-description">{updateHint}</span>
-                    {#if showUpdated}
-                      <span
-                        class="settings-updated"
-                        class:is-muted={!updated?.updated}
-                        role="status"
-                      >
-                        {#if updated?.updated}
+                    <span
+                      class="settings-update-status"
+                      class:is-checking={updates.state === "checking"}
+                      class:is-available={updates.state === "available"}
+                      class:is-error={updates.state === "error"}
+                      role="status"
+                    >
+                      <span class="settings-update-dot" aria-hidden="true"></span>
+                      {updateStatusText}
+                    </span>
+                    {#if updates.remote}
+                      <span class="settings-row-description">
+                        Remote v{updates.remote.version} · build {updates.remote.buildId.slice(
+                          0,
+                          7,
+                        )}{#if remoteBuiltAt} · {remoteBuiltAt}{/if}
+                      </span>
+                    {/if}
+                    {#if showUpdated && updated}
+                      {#if updated.updated}
+                        <span class="settings-updated" role="status">
                           <CheckIcon aria-hidden="true" />
-                          Updated to v{localVersion.version} · build {localVersion.buildId.slice(
+                          Updated from build {updated.previousBuildId.slice(0, 7)} to build {updates.local.buildId.slice(
                             0,
                             7,
                           )}.
-                        {:else}
-                          Reloaded. This build has not changed yet.
-                        {/if}
-                      </span>
-                    {/if}
-                    {#if versionStatus?.remote}
-                      <span class="settings-row-description">
-                        Remote v{versionStatus.remote.version} · build {versionStatus.remote.buildId.slice(
-                          0,
-                          7,
-                        )}
-                      </span>
+                        </span>
+                      {:else}
+                        <div class="settings-updated is-muted">
+                          <span role="status">
+                            Still on build {updates.local.buildId.slice(
+                              0,
+                              7,
+                            )} — the update did not take yet.
+                          </span>
+                          <Button
+                            class="text-button settings-update-retry"
+                            onclick={updateNow}
+                          >
+                            Try again
+                          </Button>
+                        </div>
+                      {/if}
                     {/if}
                   </div>
-                  <div class="settings-row-actions">
-                    <Button
-                      class="button"
-                      onclick={checkUpdates}
-                      disabled={checking}
-                    >
-                      Check for updates
-                    </Button>
-                    {#if pwa.needRefresh || versionStatus?.updateAvailable}
+                  {#if pwa.isProduction}
+                    <div class="settings-row-actions">
                       <Button
                         class="button primary"
-                        onclick={updateNow}
-                        disabled={updating}
+                        onclick={runUpdateAction}
+                        disabled={updateActionDisabled}
                       >
-                        {updating ? "Updating…" : "Update now"}
+                        {updateActionLabel}
                       </Button>
-                    {/if}
-                  </div>
+                    </div>
+                  {/if}
                 </div>
               {/if}
 

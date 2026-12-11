@@ -11,6 +11,13 @@
   } from "@ui-sdk/svelte/menu"
   import { countTiles } from "../board"
   import { getAppActions, getBoardStore } from "../context"
+  import type { UpdatesStore } from "../updates.svelte"
+
+  interface Props {
+    updates: UpdatesStore
+  }
+
+  let { updates }: Props = $props()
 
   const store = getBoardStore()
   const actions = getAppActions()
@@ -38,6 +45,16 @@
     </span>
     <span class="brand-name">tiles</span>
   </div>
+
+  {#if updates.state === "available"}
+    <Button
+      class="dock-update"
+      aria-label="Update tiles"
+      onclick={() => actions.openSettings("about")}
+    >
+      Update
+    </Button>
+  {/if}
 
   <Button
     class="dock-button"

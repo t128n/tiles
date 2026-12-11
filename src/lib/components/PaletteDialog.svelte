@@ -9,6 +9,7 @@
     FolderPlusIcon,
     LinkIcon,
     PlusIcon,
+    RefreshCwIcon,
     SearchIcon,
     SettingsIcon,
     UploadIcon,
@@ -175,6 +176,10 @@
     }
     if (value === "import-board") {
       later(() => actions.openSettings("data"))
+      return
+    }
+    if (value === "check-updates") {
+      later(() => actions.openSettings("about"))
     }
   }
 
@@ -352,6 +357,12 @@
               <SettingsIcon aria-hidden="true" />
             </CommandItemIcon>
             <CommandItemText>Settings</CommandItemText>
+          </CommandItem>
+          <CommandItem value="check-updates" keywords={["update", "version", "about"]}>
+            <CommandItemIcon>
+              <RefreshCwIcon aria-hidden="true" />
+            </CommandItemIcon>
+            <CommandItemText>Check for updates…</CommandItemText>
           </CommandItem>
           <CommandItem value="help">
             <CommandItemIcon>

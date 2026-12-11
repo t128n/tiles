@@ -251,9 +251,7 @@ describe("tiles app", () => {
     expect(
       within(settings).getByRole("heading", { name: "About" }),
     ).toBeInTheDocument()
-    expect(within(settings).getByRole("status")).toHaveTextContent(
-      /Updated to v\d+\.\d+\.\d+/,
-    )
+    expect(within(settings).getByText(/Updated from build/)).toBeInTheDocument()
   })
 
   test("opens help from the command palette", async () => {
@@ -267,6 +265,22 @@ describe("tiles app", () => {
     await user.click(within(palette).getByText("Help"))
 
     expect(await screen.findByRole("dialog", { name: "Help" })).toBeInTheDocument()
+  })
+
+  test("opens update checks in About from the command palette", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("Check for updates…"))
+
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    expect(
+      within(settings).getByRole("heading", { name: "About" }),
+    ).toBeInTheDocument()
   })
 
   test("shows the Hacker News stream", async () => {

@@ -25,6 +25,14 @@ export interface UpdateResult {
   updated: boolean
 }
 
+/** The pure decision behind the "update did not take" message. */
+export function didUpdateTake(
+  previousBuildId: string,
+  currentBuildId: string,
+): boolean {
+  return previousBuildId !== currentBuildId
+}
+
 /** Reads and clears the marker left by the page before the update. */
 export function consumeUpdateRequest(): UpdateResult | null {
   const store = session()
@@ -34,6 +42,6 @@ export function consumeUpdateRequest(): UpdateResult | null {
   store.removeItem(UPDATE_KEY)
   return {
     previousBuildId,
-    updated: previousBuildId !== localVersion.buildId,
+    updated: didUpdateTake(previousBuildId, localVersion.buildId),
   }
 }

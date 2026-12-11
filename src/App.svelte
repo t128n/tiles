@@ -13,6 +13,7 @@
   import { exportBoard } from "./lib/backup"
   import { createSettingsStore } from "./lib/settings.svelte"
   import { createPwaStore } from "./lib/pwa.svelte"
+  import { createUpdatesStore } from "./lib/updates.svelte"
   import { consumeUpdateRequest, type UpdateResult } from "./lib/update"
   import type {
     BulkAddPayload,
@@ -47,6 +48,7 @@
   const settings = createSettingsStore()
   setSettingsStore(settings)
   const pwa = createPwaStore()
+  const updates = createUpdatesStore({ runtime: pwa })
 
   const tileDialog = createDialogController<TilePayload>()
   const groupDialog = createDialogController<GroupPayload>()
@@ -60,13 +62,16 @@
   let updateResult = $state<UpdateResult | null>(null)
 
   // A reload after "Update now" comes back here: reopen Settings and say
-  // whether the build changed.
+  // whether the build changed. Passive update checks start at the same time.
   onMount(() => {
+    const detach = updates.attach()
     const result = consumeUpdateRequest()
-    if (!result) return
-    updateResult = result
-    settingsRequest = { section: "about" }
-    settingsDialog.open()
+    if (result) {
+      updateResult = result
+      settingsRequest = { section: "about" }
+      settingsDialog.open()
+    }
+    return detach
   })
 
   function openPendingBulk() {
@@ -125,7 +130,7 @@
       </div>
     {/if}
 
-    <BottomDock />
+    <BottomDock {updates} />
     <UndoToast />
   </div>
 {/if}
@@ -136,7 +141,7 @@
 <TileDialog controller={tileDialog} onCloseComplete={openPendingBulk} />
 <GroupDialog controller={groupDialog} />
 <BulkAddDialog controller={bulkAddDialog} />
-<SettingsDialog controller={settingsDialog} {pwa} request={settingsRequest} updated={updateResult} />
+<SettingsDialog controller={settingsDialog} {pwa} {updates} request={settingsRequest} updated={updateResult} />
 <HelpDialog controller={helpDialog} />
 <ConfirmDialog controller={confirmDialog} />
 
