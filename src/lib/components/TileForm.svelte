@@ -21,10 +21,8 @@
   import {
     getAppActions,
     getBoardStore,
-    getSettingsStore,
   } from "../context"
-  import { hasMultipleUrls } from "../experiments/paste"
-  import { experimentEnabled } from "../settings.svelte"
+  import { hasMultipleUrls } from "../search/paste"
   import type { FolderLink, Tile, TilePayload } from "../types"
   import { normalizeUrl } from "../url"
 
@@ -36,7 +34,6 @@
   let { payload, onclose }: Props = $props()
 
   const store = getBoardStore()
-  const settings = getSettingsStore()
   const actions = getAppActions()
 
   const group = $derived(
@@ -73,7 +70,6 @@
 
   function onUrlPaste(event: ClipboardEvent) {
     if (payload.folderId) return
-    if (!experimentEnabled(settings.value, "paste-links")) return
     const text = event.clipboardData?.getData("text") ?? ""
     if (!hasMultipleUrls(text)) return
     event.preventDefault()

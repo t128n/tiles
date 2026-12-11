@@ -4,7 +4,7 @@ Status: superseded by [0002](0002-github-tracker-uses-ungh.md) · 2026-11-14
 
 ## Context
 
-The GitHub tracker experiment lists recent releases and newly created
+The GitHub stream lists recent releases and newly created
 repositories for a configured set of users and organisations. GitHub's public
 REST API is CORS-open and works without a token, but unauthenticated requests
 are limited to 60 per hour per IP. `https://ungh.cc` was proposed as an

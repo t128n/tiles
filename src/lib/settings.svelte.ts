@@ -1,4 +1,3 @@
-import { EXPERIMENT_IDS, type ExperimentId } from "./experiments/ids"
 import { SEARCH_ENGINES, type SearchEngine } from "./url"
 
 export const SETTINGS_KEY = "tiles:settings:v1"
@@ -97,62 +96,24 @@ export function addGithubOwners(
   return { owners, added, error }
 }
 
-/** Validates an http/https origin without trailing slash; "" when unconfigured. */
-export function readOrbitHost(value: unknown): string {
-  if (typeof value !== "string") return ""
-  const trimmed = value.trim()
-  if (!trimmed) return ""
-  try {
-    const url = new URL(trimmed)
-    if (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      url.origin !== "null"
-    ) {
-      return url.origin
-    }
-  } catch {
-    // Not a valid URL.
-  }
-  return ""
-}
-
-export function readTrimmed(value: unknown): string {
-  return typeof value === "string" ? value.trim() : ""
-}
-
 export interface Settings {
   searchEngine: SearchEngine
   theme: Theme
   openLinksInNewTab: boolean
-  experiments: Partial<Record<ExperimentId, boolean>>
-  /** GitHub users or organisations the tracker follows. */
+  /** GitHub users or organisations the feed follows. */
   githubOwners: string[]
-  /** Orbit instance origin (http/https without trailing slash). */
-  orbitHost: string
-  /** Scoped Orbit API key stored in localStorage. */
-  orbitApiKey: string
-  /** Optional Orbit workspace ID (auto-discovered when empty). */
-  orbitWorkspaceId: string
-  /** Side panel tab to reopen after a reload. */
-  sidebarTab: ExperimentId | null
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: "duckduckgo",
   theme: "system",
   openLinksInNewTab: false,
-  experiments: {},
   githubOwners: [...DEFAULT_GITHUB_OWNERS],
-  orbitHost: "",
-  orbitApiKey: "",
-  orbitWorkspaceId: "",
-  sidebarTab: null,
 }
 
 function defaults(): Settings {
   return {
     ...DEFAULT_SETTINGS,
-    experiments: {},
     githubOwners: [...DEFAULT_GITHUB_OWNERS],
   }
 }
@@ -178,48 +139,7 @@ function browserStorage(): StorageLike | null {
   }
 }
 
-type StoredSettings = Partial<Settings> & {
-  experimentalHn?: unknown
-  experimentalRss?: unknown
-}
-
-function readExperiments(
-  candidate: StoredSettings,
-): Partial<Record<ExperimentId, boolean>> {
-  const experiments: Partial<Record<ExperimentId, boolean>> = {}
-  if (candidate.experiments && typeof candidate.experiments === "object") {
-    const stored = candidate.experiments as Record<string, unknown>
-    for (const id of EXPERIMENT_IDS) {
-      const value = stored[id]
-      if (typeof value === "boolean") experiments[id] = value
-    }
-  }
-  // The panel started as an RSS reader, then became the Hacker News column, and
-  // the GitHub tracker had its own switch. Both now share the activity feed.
-  if (experiments.feed === undefined) {
-    const stored = candidate.experiments as Record<string, unknown> | undefined
-    const hn = stored?.hn
-    const github = stored?.github
-    if (hn === true || github === true) {
-      experiments.feed = true
-    } else if (hn === false || github === false) {
-      experiments.feed = false
-    } else if (typeof candidate.experimentalHn === "boolean") {
-      experiments.feed = candidate.experimentalHn
-    } else if (candidate.experimentalRss === true) {
-      experiments.feed = true
-    }
-  }
-  return experiments
-}
-
-/** The Hacker News and GitHub columns are one feed now. */
-function readSidebarTab(value: unknown): ExperimentId | null {
-  if (value === "hn" || value === "github") return "feed"
-  return EXPERIMENT_IDS.includes(value as ExperimentId)
-    ? (value as ExperimentId)
-    : null
-}
+type StoredSettings = Partial<Settings>
 
 function read(value: unknown): Settings {
   if (!value || typeof value !== "object") return defaults()
@@ -235,20 +155,8 @@ function read(value: unknown): Settings {
       typeof candidate.openLinksInNewTab === "boolean"
         ? candidate.openLinksInNewTab
         : DEFAULT_SETTINGS.openLinksInNewTab,
-    experiments: readExperiments(candidate),
     githubOwners: readOwners(candidate.githubOwners),
-    orbitHost: readOrbitHost(candidate.orbitHost),
-    orbitApiKey: readTrimmed(candidate.orbitApiKey),
-    orbitWorkspaceId: readTrimmed(candidate.orbitWorkspaceId),
-    sidebarTab: readSidebarTab(candidate.sidebarTab),
   }
-}
-
-export function experimentEnabled(
-  settings: Settings,
-  id: ExperimentId,
-): boolean {
-  return settings.experiments[id] === true
 }
 
 export class SettingsStore {

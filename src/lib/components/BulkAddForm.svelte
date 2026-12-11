@@ -18,7 +18,7 @@
   import { Textarea } from "@ui-sdk/svelte/textarea"
   import { getAppActions, getBoardStore } from "../context"
   import { collectUrls } from "../suggestions"
-  import { parseUrlList } from "../experiments/paste"
+  import { parseUrlList } from "../search/paste"
   import type { BulkAddPayload } from "../types"
 
   interface Props {

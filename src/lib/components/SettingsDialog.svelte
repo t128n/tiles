@@ -2,7 +2,6 @@
   import {
     CheckIcon,
     DatabaseIcon,
-    FlaskConicalIcon,
     InfoIcon,
     PaletteIcon,
     SearchIcon,
@@ -26,7 +25,6 @@
     FieldLabel,
   } from "@ui-sdk/svelte/field"
   import { Input } from "@ui-sdk/svelte/input"
-  import { Switch, SwitchThumb } from "@ui-sdk/svelte/switch"
   import {
     Select,
     SelectContent,
@@ -37,7 +35,6 @@
   } from "@ui-sdk/svelte/select"
   import { parseBoard } from "../board"
   import { boardSummary, exportBoard } from "../backup"
-  import { EXPERIMENTS } from "../experiments/registry"
   import {
     getBoardStore,
     getSettingsStore,
@@ -49,8 +46,6 @@
   import {
     GITHUB_OWNER_LIMIT,
     addGithubOwners,
-    experimentEnabled,
-    readOrbitHost,
   } from "../settings.svelte"
   import type { PwaStore } from "../pwa.svelte"
   import { checkForUpdate, localVersion, type UpdateStatus } from "../version"
@@ -84,27 +79,8 @@
 
   let ownerInput = $state("")
   let ownerError = $state<string | null>(null)
-  let orbitHostError = $state<string | null>(null)
-  // svelte-ignore state_referenced_locally
-  let orbitHostText = $state(settings.value.orbitHost)
-  // svelte-ignore state_referenced_locally
-  let orbitApiKeyText = $state(settings.value.orbitApiKey)
-  // svelte-ignore state_referenced_locally
-  let orbitWorkspaceIdText = $state(settings.value.orbitWorkspaceId)
 
   const owners = $derived(settings.value.githubOwners)
-
-  $effect(() => {
-    orbitHostText = settings.value.orbitHost
-  })
-
-  $effect(() => {
-    orbitApiKeyText = settings.value.orbitApiKey
-  })
-
-  $effect(() => {
-    orbitWorkspaceIdText = settings.value.orbitWorkspaceId
-  })
 
   function commitAddOwners() {
     const result = addGithubOwners(owners, ownerInput)
@@ -122,34 +98,6 @@
       githubOwners: owners.filter((item) => item !== owner),
     })
     ownerError = null
-  }
-
-  function commitOrbitHost() {
-    const trimmed = orbitHostText.trim()
-    if (!trimmed) {
-      orbitHostError = null
-      settings.update({ orbitHost: "" })
-      orbitHostText = settings.value.orbitHost
-      return
-    }
-    const parsed = readOrbitHost(trimmed)
-    if (!parsed) {
-      orbitHostError = "Enter a valid http:// or https:// URL."
-      return
-    }
-    orbitHostError = null
-    settings.update({ orbitHost: parsed })
-    orbitHostText = settings.value.orbitHost
-  }
-
-  function commitOrbitApiKey() {
-    settings.update({ orbitApiKey: orbitApiKeyText })
-    orbitApiKeyText = settings.value.orbitApiKey
-  }
-
-  function commitOrbitWorkspaceId() {
-    settings.update({ orbitWorkspaceId: orbitWorkspaceIdText })
-    orbitWorkspaceIdText = settings.value.orbitWorkspaceId
   }
 
   $effect(() => {
@@ -216,7 +164,19 @@
     {
       id: "general",
       label: "General",
-      terms: ["general", "search engine", "google", "duckduckgo", "brave", "links", "new tab"],
+      terms: [
+        "general",
+        "search engine",
+        "google",
+        "duckduckgo",
+        "brave",
+        "links",
+        "new tab",
+        "github",
+        "owners",
+        "users",
+        "organisations",
+      ],
     },
     {
       id: "appearance",
@@ -227,18 +187,6 @@
       id: "data",
       label: "Data",
       terms: ["data", "export", "import", "backup", "restore", "json"],
-    },
-    {
-      id: "experimental",
-      label: "Experimental",
-      terms: [
-        "experimental",
-        ...EXPERIMENTS.flatMap((experiment) => [
-          experiment.title.toLowerCase(),
-          experiment.description.toLowerCase(),
-          ...experiment.terms,
-        ]),
-      ],
     },
     {
       id: "about",
@@ -257,8 +205,7 @@
   const visibleSections = $derived(
     sections.filter(
       (section) =>
-        (section.id !== "experimental" || EXPERIMENTS.length > 0) &&
-        (!query || section.terms.some((term) => term.includes(query))),
+        !query || section.terms.some((term) => term.includes(query)),
     ),
   )
 
@@ -342,8 +289,6 @@
       importError = ""
       ownerInput = ""
       ownerError = null
-      orbitHostError = null
-      orbitHostText = settings.value.orbitHost
       search = ""
       if (fileInput) fileInput.value = ""
     }
@@ -407,20 +352,8 @@
             </Button>
           {/if}
 
-          {#if sectionVisible("experimental") || sectionVisible("about")}
-            <p class="panel-nav-group">Advanced</p>
-          {/if}
-          {#if sectionVisible("experimental")}
-            <Button
-              class="panel-nav-item"
-              aria-current={current?.id === "experimental" ? "page" : undefined}
-              onclick={() => (active = "experimental")}
-            >
-              <FlaskConicalIcon aria-hidden="true" />
-              Experimental
-            </Button>
-          {/if}
           {#if sectionVisible("about")}
+            <p class="panel-nav-group">System</p>
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "about" ? "page" : undefined}
@@ -507,6 +440,75 @@
                       {/each}
                     </SelectContent>
                   </Select>
+                </div>
+              {/if}
+
+              {#if show("github", "owners", "users", "organisations")}
+                <div class="settings-row settings-row-owners">
+                  <Field
+                    class="settings-owners-field"
+                    invalid={ownerError ? true : undefined}
+                  >
+                    <div class="settings-owners-header">
+                      <FieldLabel class="settings-row-label">
+                        GitHub owners
+                      </FieldLabel>
+                      <FieldDescription class="settings-row-description">
+                        Users or organisations the GitHub stream follows ({owners.length}/{GITHUB_OWNER_LIMIT}).
+                      </FieldDescription>
+                    </div>
+                    <div class="settings-owners-input-row">
+                      <Input
+                        class="settings-control"
+                        value={ownerInput}
+                        onValueChange={(value) => {
+                          ownerInput = value
+                          if (ownerError) ownerError = null
+                        }}
+                        onkeydown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault()
+                            commitAddOwners()
+                          }
+                        }}
+                        type="text"
+                        autocomplete="off"
+                        spellcheck={false}
+                        placeholder="vercel-labs, anomalyco"
+                      />
+                      <Button
+                        class="button"
+                        disabled={owners.length >= GITHUB_OWNER_LIMIT}
+                        onclick={commitAddOwners}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                    {#if ownerError}
+                      <FieldError match class="settings-import-error">
+                        {ownerError}
+                      </FieldError>
+                    {/if}
+                  </Field>
+                  {#if owners.length > 0}
+                    <ul
+                      class="settings-owner-chips"
+                      aria-label="Configured GitHub owners"
+                    >
+                      {#each owners as owner (owner)}
+                        <li class="settings-owner-chip">
+                          <span>{owner}</span>
+                          <Button
+                            class="icon-button"
+                            aria-label={`Remove ${owner}`}
+                            onclick={() => removeOwner(owner)}
+                          >
+                            <XIcon aria-hidden="true" />
+                          </Button>
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -606,192 +608,6 @@
                 </div>
               {/if}
             </div>
-          {:else if current.id === "experimental"}
-            <div class="settings-card">
-              {#each EXPERIMENTS as experiment (experiment.id)}
-                {#if show(experiment.title.toLowerCase(), experiment.description.toLowerCase(), ...experiment.terms)}
-                  <div class="settings-row">
-                    <div class="settings-row-text">
-                      <span class="settings-row-label">{experiment.title}</span>
-                      <span class="settings-row-description">
-                        {experiment.description}
-                      </span>
-                    </div>
-                    <Switch
-                      aria-label={experiment.title}
-                      checked={experimentEnabled(settings.value, experiment.id)}
-                      onCheckedChange={(checked) =>
-                        settings.update({
-                          experiments: {
-                            ...settings.value.experiments,
-                            [experiment.id]: checked === true,
-                          },
-                        })}
-                    >
-                      <SwitchThumb />
-                    </Switch>
-                  </div>
-                {/if}
-              {/each}
-
-              {#if experimentEnabled(settings.value, "feed") && show("owners", "github", "users", "organisations")}
-                <div class="settings-row settings-row-owners">
-                  <Field
-                    class="settings-owners-field"
-                    invalid={ownerError ? true : undefined}
-                  >
-                    <div class="settings-owners-header">
-                      <FieldLabel class="settings-row-label">
-                        GitHub owners
-                      </FieldLabel>
-                      <FieldDescription class="settings-row-description">
-                        Users or organisations to follow ({owners.length}/{GITHUB_OWNER_LIMIT}).
-                      </FieldDescription>
-                    </div>
-                    <div class="settings-owners-input-row">
-                      <Input
-                        class="settings-control"
-                        value={ownerInput}
-                        onValueChange={(value) => {
-                          ownerInput = value
-                          if (ownerError) ownerError = null
-                        }}
-                        onkeydown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault()
-                            commitAddOwners()
-                          }
-                        }}
-                        type="text"
-                        autocomplete="off"
-                        spellcheck={false}
-                        placeholder="vercel-labs, anomalyco"
-                      />
-                      <Button
-                        class="button"
-                        disabled={owners.length >= GITHUB_OWNER_LIMIT}
-                        onclick={commitAddOwners}
-                      >
-                        Add
-                      </Button>
-                    </div>
-                    {#if ownerError}
-                      <FieldError match class="settings-import-error">
-                        {ownerError}
-                      </FieldError>
-                    {/if}
-                  </Field>
-                  {#if owners.length > 0}
-                    <ul
-                      class="settings-owner-chips"
-                      aria-label="Configured GitHub owners"
-                    >
-                      {#each owners as owner (owner)}
-                        <li class="settings-owner-chip">
-                          <span>{owner}</span>
-                          <Button
-                            class="icon-button"
-                            aria-label={`Remove ${owner}`}
-                            onclick={() => removeOwner(owner)}
-                          >
-                            <XIcon aria-hidden="true" />
-                          </Button>
-                        </li>
-                      {/each}
-                    </ul>
-                  {/if}
-                </div>
-              {/if}
-
-              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "hostname", "host", "origin", "url", "tasks", "api")}
-                <div class="settings-row">
-                  <div class="settings-row-text">
-                    <span class="settings-row-label">Orbit hostname</span>
-                    <span class="settings-row-description">
-                      Origin of your Orbit instance, e.g. https://app.orbit.so.
-                    </span>
-                  </div>
-                  <Field
-                    class="settings-row-text"
-                    invalid={orbitHostError ? true : undefined}
-                  >
-                    <Input
-                      class="settings-control"
-                      value={orbitHostText}
-                      onValueChange={(value) => {
-                        orbitHostText = value
-                        if (orbitHostError) orbitHostError = null
-                      }}
-                      onblur={commitOrbitHost}
-                      onkeydown={(event) => {
-                        if (event.key === "Enter") commitOrbitHost()
-                      }}
-                      type="url"
-                      autocomplete="off"
-                      spellcheck={false}
-                      aria-label="Orbit hostname"
-                      placeholder="https://app.orbit.so"
-                    />
-                    {#if orbitHostError}
-                      <FieldError match class="settings-import-error">
-                        {orbitHostError}
-                      </FieldError>
-                    {/if}
-                  </Field>
-                </div>
-              {/if}
-
-              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "api", "key", "token", "secret", "tasks")}
-                <div class="settings-row">
-                  <div class="settings-row-text">
-                    <span class="settings-row-label">Orbit API key</span>
-                    <span class="settings-row-description">
-                      Stored in browser localStorage. Use a scoped token.
-                    </span>
-                  </div>
-                  <Input
-                    class="settings-control"
-                    value={orbitApiKeyText}
-                    onValueChange={(value) => (orbitApiKeyText = value)}
-                    onblur={commitOrbitApiKey}
-                    onkeydown={(event) => {
-                      if (event.key === "Enter") commitOrbitApiKey()
-                    }}
-                    type="password"
-                    autocomplete="off"
-                    spellcheck={false}
-                    aria-label="Orbit API key"
-                    placeholder="API token"
-                  />
-                </div>
-              {/if}
-
-              {#if experimentEnabled(settings.value, "orbit") && show("orbit", "workspace", "id", "tasks", "api")}
-                <div class="settings-row">
-                  <div class="settings-row-text">
-                    <span class="settings-row-label">Orbit workspace ID</span>
-                    <span class="settings-row-description">
-                      Optional. Leave blank to use the first workspace from
-                      /api/public/v1/workspaces.
-                    </span>
-                  </div>
-                  <Input
-                    class="settings-control"
-                    value={orbitWorkspaceIdText}
-                    onValueChange={(value) => (orbitWorkspaceIdText = value)}
-                    onblur={commitOrbitWorkspaceId}
-                    onkeydown={(event) => {
-                      if (event.key === "Enter") commitOrbitWorkspaceId()
-                    }}
-                    type="text"
-                    autocomplete="off"
-                    spellcheck={false}
-                    aria-label="Orbit workspace ID"
-                    placeholder="Auto-discover"
-                  />
-                </div>
-              {/if}
-            </div>
           {:else if current.id === "about"}
             <div class="settings-card">
               {#if show("version", "update", "build")}
@@ -879,7 +695,6 @@
               settings.reset()
               ownerInput = ""
               ownerError = null
-              orbitHostError = null
             }}
           >
             Reset to defaults

@@ -20,12 +20,12 @@ A 30 second spot, rendered with Remotion from screenshots of the app. Open the M
 - **Links** are tiles with a site icon, title and hostname.
 - **Folders** are tiles that open their links in a popover or a sheet on touch screens.
 - **Search on type**: just start typing. One palette lists matching tiles, a web search for the query and commands; Enter runs the highlighted result. The board itself never changes.
-- **Palette**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> opens the same palette for Add link, Add folder, Add links (when the paste experiment is on), New group, Settings, Help, Export/Import and group jumps.
-- **Settings**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> for the search engine, theme, link target and the experiments.
+- **Palette**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> opens the same palette for Add link, Add folder, Add links, New group, Settings, Help, Export/Import and group jumps.
+- **Settings**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> for the search engine, theme, link target and GitHub owners.
 - **Help**: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd> opens the user guide with browser setup, keyboard shortcuts, data notes and the agent prompt.
-- **Experiments**: switchable extras under Settings → Advanced → Experimental. A calculator in the palette, bulk pasting of links and one activity feed for Hacker News and GitHub.
-- **Activity feed**: Hacker News stories and GitHub releases in one list, newest first, in a column that takes two thirds of the workspace; the tiles keep one third.
-- **Tabbed sidebars**: with more than one column experiment on, the panels share one column and switch with tabs; the tab you used last comes back after a reload.
+- **Search and paste**: the palette evaluates arithmetic (`18*3` offers to copy `54`), and a multi-address paste opens the bulk-link dialog. Both are always available.
+- **Activity feed**: Hacker News and GitHub are always-on workspace columns beside the board. The page is three equal columns; owners can be added or removed inline.
+- **Three-column workspace**: the board is the first column on a 72-column grid, with the `tiles` wordmark fixed as a watermark in the bottom-right. Below 1100px the board takes the top and streams sit below it.
 - **Ghost add cell**: each group ends with an invisible tile that reveals Add link on hover or keyboard focus.
 - **Drag and keyboard reordering** is built with ui-sdk's `createReorder` and `createRovingFocus`: focus a grip handle, press Space, use the arrows, and press Space again.
 - **Offline app shell**: a generated service worker precaches the app. Settings compares the local build with the published `version.json`; **Update now** reloads onto the new build, reopens Settings and confirms the update there.
@@ -53,7 +53,7 @@ Open **Help → Agent prompts** (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> o
 
 It asks which browser and which profiles to read before touching history, finds them with PowerShell or bash, and scans a temporary copy of the profile's `History` SQLite database with a small Node reader on the built-in `node:sqlite`, so nothing has to be installed. It ranks hosts by visits, looks at subdomains and the busiest paths, and asks you to cut the list and name the groups before any list is written. Internal links are opt-in, at most three, and only for sites you use daily; admin, status and dev-server pages are left out.
 
-The run ends with a grouped list of URLs. Turn on **Paste links** under Settings → Advanced → Experimental, then use **Add links…** in the palette once per group. Duplicates already on the board are skipped, and the agent never writes to the board itself. It reports hosts and visits, not page titles or paths, and leaves banking, health and similar private URLs out.
+The run ends with a grouped list of URLs. Use **Add links…** in the palette once per group. Duplicates already on the board are skipped, and the agent never writes to the board itself. It reports hosts and visits, not page titles or paths, and leaves banking, health and similar private URLs out.
 
 ### Keyboard
 
@@ -82,15 +82,14 @@ The board is stored as JSON in `localStorage` under `tiles:v1`.
 - The previous bits-ui version stored notes and tiles under `tiles_app_data`. This is a clean rebuild and does not import that key.
 - Settings live under `tiles:settings:v1`.
 
-## Experiments
-
-Every experiment is off until you turn it on in **Settings → Advanced → Experimental**. Each one is a module that declares its settings row and, optionally, one capability: a search resolution, a palette command or a sidebar column.
+## Search, paste and streams
 
 - **Calculator**: type an expression into the palette, like `18*3` or `sqrt(144)`. The result becomes the first action; choosing it copies the number. Bare numbers are left alone, so `2026` still searches.
 - **Paste links**: paste several addresses into the URL field of Add link, or choose **Add links…** in the palette, and they become tiles in one group in a single undoable step. Duplicates and addresses already on the board are skipped.
-- **Activity feed**: merges two sources into one list ordered newest first. The Hacker News part reads `https://hn.algolia.com/api/v1/search?tags=front_page`, the same stories hnrss.org publishes, from the Algolia API. That API is CORS-open, so the browser fetches it directly: no feed parsing, no worker, no proxy. Stories without an external URL link to their comment thread. The GitHub part lists recent releases and new repositories for the users and organisations in the owners field, only the newest release per repository, from ungh.cc's repository and release endpoints with the last 30 days and a ten-minute cache. See [ADR 0002](docs/adrs/0002-github-tracker-uses-ungh.md).
+- **Hacker News**: the front page as a workspace column. It reads `https://hn.algolia.com/api/v1/search?tags=front_page`, the same stories hnrss.org publishes, from the Algolia API. That API is CORS-open, so the browser fetches it directly: no feed parsing, no worker, no proxy. Stories without an external URL link to their comment thread.
+- **GitHub**: a second workspace column with recent releases and new repositories for the users and organisations listed in the owners field. Only the newest release per repository is listed. It reads ungh.cc's repository and release endpoints, keeps the last 30 days, caches for ten minutes and reports failures per owner. See [ADR 0002](docs/adrs/0002-github-tracker-uses-ungh.md).
 
-The feed column takes two thirds of the workspace and the tiles one third. With a second column experiment on, the panels share one column with a tab each. Links you have already opened are dimmed, so unread items stand out.
+The board and the two streams share the page as three equal columns. Links you have already opened are dimmed, so unread items stand out.
 
 ## Development
 
@@ -121,7 +120,7 @@ media/                       promo film and poster
 scripts/build-site.mjs       copies the landing page and media next to the app build
 docs/user/                   user guide, compiled into the help dialog at build time
 src/
-  App.svelte                 board, columns and shared dialogs
+  App.svelte                 board, activity-feed columns and shared dialogs
   app.css                    tokens, layout and ui-sdk styling
   lib/
     board.ts                 schema validation, URL checks, helpers
@@ -131,19 +130,19 @@ src/
     agent.ts                 agent bridge and WebMCP setup
     webmcp.ts                tiles_list and tiles_apply_suggestions tools
     suggestions.ts           preview and apply logic for suggested links
-    feed.ts                  merge and order of the Hacker News and GitHub entries
     hn.ts                    Hacker News front page fetch and mapping
     github.ts                ungh repository and release fetch, mapping and ten-minute cache
-    experiments/
-      ids.ts                 experiment ids, safe for the settings module to import
-      registry.ts            descriptors, search order, enabled columns
-      calculator.ts          expr-eval based search resolution
+    feedData.svelte.ts       independent HN and GitHub stream loaders
+    feedMeta.ts              star formatting and Duck.ai TL;DR links
+    search/
+      calculator.ts          expr-eval based calculation for the palette
       paste.ts               pasted URL list parsing
-      route.ts               URL, then experiments, then the search engine
+      route.ts               URL, then calculation, then the search engine
+      types.ts               shared SearchResolution type
     help.ts                  help topics from docs/user
     prompts/
       suggest-tiles.md       browser history to a grouped URL list
-    components/              palette, side panels, groups, tiles, folders, dock, dialogs
+    components/              activity feed, groups, tiles, folders, palette, dock, dialogs
   test/setup.ts              jsdom and ui-sdk test setup
 ```
 

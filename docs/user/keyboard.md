@@ -18,9 +18,9 @@ Most shortcuts work anywhere on the page. Shortcuts with <kbd>Ctrl</kbd>/<kbd>‚å
 
 On most keyboard layouts <kbd>?</kbd> is <kbd>Shift</kbd> + <kbd>/</kbd>, so the help shortcuts are <kbd>Ctrl</kbd>/<kbd>‚åò</kbd> + <kbd>Shift</kbd> + <kbd>/</kbd> and <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>/</kbd>.
 
-## Search and experiments
+## Search and paste
 
-The palette lists the tiles that match, the result of any enabled experiment that can act on the query, a web search for it, and the commands. With the calculator on, `18*3` offers to copy `54`; with Paste links on, pasting two or more addresses into the URL field of Add link opens the bulk dialog instead.
+The palette lists the tiles that match, a calculation when the query is arithmetic, a web search for it, and the commands. `18*3` offers to copy `54`. Pasting two or more addresses into the URL field of Add link opens the bulk dialog instead.
 
 ## Moving tiles and groups
 

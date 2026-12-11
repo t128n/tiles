@@ -20,18 +20,18 @@ Drag a group or a tile by its grip handle to reorder it. With the keyboard, focu
 
 Rename or delete a tile from its actions button. A delete, a reset and an import can be undone for ten seconds from the toast at the bottom of the page.
 
-## Experiments
+## Search, paste and streams
 
-Turn individual experiments on under Settings → Advanced → Experimental. They are optional; the app works without them.
+The palette evaluates arithmetic: type `18*3` or `sqrt(144)` and the result appears as the first action; choosing it copies the number.
 
-- **Calculator**: type an expression like `18*3` or `sqrt(144)` into the palette. The result appears as the first action, and choosing it copies the number.
-- **Paste links**: paste a list of addresses into the URL field of Add link, or choose Add links in the palette, to add them all to one group at once. Undo removes the whole batch.
-- **Activity feed**: adds a column with Hacker News front page stories and GitHub releases and new repositories for the owners you list, merged newest first. The feed takes two thirds of the page and the tiles one. Enter users or organisations such as `vercel-labs` in the GitHub owners field; up to ten, separated by commas.
+Paste a list of addresses into the URL field of Add link, or choose Add links in the palette, to add them all to one group at once. Undo removes the whole batch.
 
-When more than one column is on, they share one sidebar with a tab per column.
+Hacker News and GitHub are always on. Hacker News shows rank, domain, points, comments and a TL;DR link. GitHub shows recent releases and new repositories for the owners you follow; add or remove owners inline in the stream, or enter users or organisations such as `vercel-labs` in Settings. Up to ten owners, separated by commas.
+
+The board and the two streams share the page as three equal columns. Narrow screens put the board on top and the streams below it.
 
 Links you have already opened are dimmed, so the unread ones stand out.
 
 ## Settings
 
-<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It holds the search engine, the link target, the theme, the experiments, and export and import. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, Data and About: the search engine, link target and GitHub owners; the theme; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.

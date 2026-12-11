@@ -201,7 +201,7 @@ Done when: I approved the sites and named the headings, every excluded host has 
 
 ### 8. Tell me how to import it
 
-In tiles, turn on **Paste links** under Settings → Advanced → Experimental. Then open the palette with Ctrl/Cmd + K, choose **Add links…**, pick the group, and paste the URLs for that group. Addresses already on the board are skipped, and the dialog shows the count before saving. Repeat per group. One Add links… run is one undo step.
+In tiles, open the palette with Ctrl/Cmd + K, choose **Add links…**, pick the group, and paste the URLs for that group. Addresses already on the board are skipped, and the dialog shows the count before saving. Repeat per group. One Add links… run is one undo step.
 
 Done when: I have the steps for the list that follows, and nothing was written without me.
 

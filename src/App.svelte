@@ -11,10 +11,9 @@
     type SettingsRequest,
   } from "./lib/context"
   import { exportBoard } from "./lib/backup"
-  import { createSettingsStore, experimentEnabled } from "./lib/settings.svelte"
+  import { createSettingsStore } from "./lib/settings.svelte"
   import { createPwaStore } from "./lib/pwa.svelte"
   import { consumeUpdateRequest, type UpdateResult } from "./lib/update"
-  import { activeColumns } from "./lib/experiments/registry"
   import type {
     BulkAddPayload,
     ConfirmPayload,
@@ -28,12 +27,12 @@
   import GroupsList from "./lib/components/GroupsList.svelte"
   import GroupDialog from "./lib/components/GroupDialog.svelte"
   import PaletteDialog from "./lib/components/PaletteDialog.svelte"
-  import SidePanels from "./lib/components/SidePanels.svelte"
   import HelpDialog from "./lib/components/HelpDialog.svelte"
   import Recovery from "./lib/components/Recovery.svelte"
   import SettingsDialog from "./lib/components/SettingsDialog.svelte"
   import TileDialog from "./lib/components/TileDialog.svelte"
   import UndoToast from "./lib/components/UndoToast.svelte"
+  import ActivityFeed from "./lib/components/ActivityFeed.svelte"
 
   interface Props {
     store?: BoardStore
@@ -88,7 +87,6 @@
     openHelp: () => helpDialog.open(),
     openBulkAdd: (seed, groupId) => {
       if (store.loadError) return
-      if (!experimentEnabled(settings.value, "paste-links")) return
       if (tileDialog.isOpen()) {
         pendingBulk = { seed, groupId }
         return
@@ -99,11 +97,6 @@
     ensureGroup: () => store.ensureGroup(),
   }
   setAppActions(actions)
-
-  const columns = $derived(activeColumns(settings.value))
-  const bulkAddEnabled = $derived(
-    experimentEnabled(settings.value, "paste-links"),
-  )
 </script>
 
 {#if store.loadError}
@@ -113,7 +106,7 @@
     <h1 class="visually-hidden">tiles</h1>
 
     <main class="page">
-      <div class="workspace" class:with-panel={columns.length > 0}>
+      <div class="workspace">
         <div class="groups-column">
           {#if store.board.groups.length === 0}
             <EmptyBoard />
@@ -122,9 +115,7 @@
           {/if}
         </div>
 
-        {#if columns.length > 0}
-          <SidePanels />
-        {/if}
+        <ActivityFeed />
       </div>
     </main>
 
@@ -144,9 +135,7 @@
 {/if}
 <TileDialog controller={tileDialog} onCloseComplete={openPendingBulk} />
 <GroupDialog controller={groupDialog} />
-{#if bulkAddEnabled}
-  <BulkAddDialog controller={bulkAddDialog} />
-{/if}
+<BulkAddDialog controller={bulkAddDialog} />
 <SettingsDialog controller={settingsDialog} {pwa} request={settingsRequest} updated={updateResult} />
 <HelpDialog controller={helpDialog} />
 <ConfirmDialog controller={confirmDialog} />
