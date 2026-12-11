@@ -1,9 +1,20 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import { consumeUpdateRequest, markUpdateRequested } from "./update"
+import {
+  consumeUpdateRequest,
+  didUpdateTake,
+  markUpdateRequested,
+} from "./update"
 import { localVersion } from "./version"
 
 beforeEach(() => {
   sessionStorage.clear()
+})
+
+describe("didUpdateTake", () => {
+  test("is true only when the build changed", () => {
+    expect(didUpdateTake("abc1234", "def5678")).toBe(true)
+    expect(didUpdateTake("abc1234", "abc1234")).toBe(false)
+  })
 })
 
 describe("update marker", () => {

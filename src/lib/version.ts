@@ -1,6 +1,7 @@
 export const localVersion = {
   version: __TILES_VERSION__,
   buildId: __TILES_BUILD__,
+  builtAt: __TILES_BUILT_AT__,
 }
 
 export interface RemoteVersion {
@@ -9,11 +10,21 @@ export interface RemoteVersion {
   builtAt?: string
 }
 
-export interface UpdateStatus {
-  local: typeof localVersion
-  remote: RemoteVersion | null
-  updateAvailable: boolean
-  error: string | null
+const builtAtFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+/** "11 Dec 2026 at 14:32", or null when an older build has no date. */
+export function formatBuiltAt(value?: string | null): string | null {
+  if (!value) return null
+  const time = Date.parse(value)
+  if (!Number.isFinite(time)) return null
+  return builtAtFormatter.format(time).replace(",", " at")
 }
 
 export async function fetchRemoteVersion(): Promise<RemoteVersion | null> {
@@ -34,23 +45,4 @@ export async function fetchRemoteVersion(): Promise<RemoteVersion | null> {
     throw new Error("The remote version file is invalid.")
   }
   return value as RemoteVersion
-}
-
-export async function checkForUpdate(): Promise<UpdateStatus> {
-  try {
-    const remote = await fetchRemoteVersion()
-    return {
-      local: localVersion,
-      remote,
-      updateAvailable: Boolean(remote && remote.buildId !== localVersion.buildId),
-      error: null,
-    }
-  } catch (error) {
-    return {
-      local: localVersion,
-      remote: null,
-      updateAvailable: false,
-      error: error instanceof Error ? error.message : String(error),
-    }
-  }
 }

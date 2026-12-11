@@ -9,12 +9,14 @@ const SETTINGS_KEY = Symbol("tiles:settings")
 
 export interface SettingsRequest {
   section: string | null
+  /** A manual "Check for updates" must not be throttled. */
+  forceCheck?: boolean
 }
 
 export interface AppActions {
   openTile: (payload: TilePayload) => void
   openGroup: (payload: GroupPayload) => void
-  openSettings: (section?: string) => void
+  openSettings: (section?: string, forceCheck?: boolean) => void
   exportBoard: () => void
   openHelp: () => void
   openBulkAdd: (seed?: string, groupId?: string) => void

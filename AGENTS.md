@@ -51,7 +51,7 @@ bun run build
 - Help opens with Ctrl/Cmd + ? (`mod+?` and `mod+shift+?`) and with Alt + ? (`alt+?` and `alt+shift+?`), from the dock menu and from the command palette.
 - Deletes, reset and import keep one undo snapshot for ten seconds (`rememberUndo`, `clearUndo`, `undo`). Import validates with `parseBoard`, previews the counts, and replaces only after confirmation in Settings → Data; it stays undoable. The command palette offers **Export board** and **Import board** (the latter opens Settings → Data).
 - Dialogs use a light backdrop without blur.
-- Settings → About offers **Update now** for a new service worker or a newer `version.json`. The click marks the current build in `sessionStorage`, reloads, and the next page opens Settings → About with a green confirmation from `consumeUpdateRequest`. Do not go back to a bare "Reload" button.
+- Settings → About shows the running version, build and build date, and checks `version.json` automatically shortly after launch, when the tab becomes visible (at most once every 30 minutes) and when the connection returns; production only. An available update shows an **Update** pill in the dock and a **Check for updates…** palette command. **Update now** runs `registration.update()`, waits briefly for a waiting worker and activates it with `updateServiceWorker(true)`; when none appears it unregisters the app's service workers and reloads for fresh HTML, never clearing `localStorage`. The reload reopens About with "Updated from build …" or an honest same-build line and **Try again** via `markUpdateRequested`/`consumeUpdateRequest`. Do not go back to a bare "Reload" button, and never skip the automatic check or clear saved data during an update.
 
 ## WebMCP and prompts
 
