@@ -67,7 +67,7 @@ bun run build
 
 - `src/lib/search/` - calculator, pasted URL parsing, query routing and their shared `SearchResolution` type.
 - `src/lib/github.ts` - ungh repository and release fetch, mapping and the ten-minute cache.
-- `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedOwnerEditor.svelte` the inline owners, `FeedRefresh.svelte` the refresh control.
+- `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedRefresh.svelte` the refresh control.
 - `src/lib/feedData.svelte.ts` - the feed's independent HN and GitHub loaders, owner changes and ungh repository metadata. `src/lib/feedMeta.ts` - star formatting and the Duck.ai TL;DR links.
 - The page is the only scroll container. The board and feed columns are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.feed-stream`, because the scroll levels drift apart at the bottom.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.
