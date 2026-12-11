@@ -22,6 +22,8 @@ export interface GithubItem {
   title: string
   url: string
   createdAt: string
+  /** The release before this one, so the prompt can pin the compare range. */
+  previousTag?: string
 }
 
 export interface GithubError {
@@ -142,7 +144,10 @@ export function repoItems(repos: RepoRef[], now: number): GithubItem[] {
     })
 }
 
-/** Releases published within the window, newest first. */
+/**
+ * Releases published within the window, newest first. The previous tag is kept
+ * even when it falls outside the window: it is the base of the changelog.
+ */
 export function parseReleases(
   repo: string,
   payload: unknown,
@@ -151,24 +156,34 @@ export function parseReleases(
   const releases = record(payload).releases
   if (!Array.isArray(releases)) return []
   const [owner, name] = repo.split("/")
-  const items: GithubItem[] = []
+
+  const parsed: { tag: string; title: string; createdAt: string }[] = []
   for (const entry of releases) {
     const release = record(entry)
     const tag = readString(release.tag)
     if (!tag) continue
-    const createdAt = readString(release.publishedAt) || readString(release.createdAt)
-    if (!recent(createdAt, now)) continue
-    items.push({
-      id: `release:${repo}:${tag}`,
-      kind: "release",
-      owner: owner || repo,
-      repo: name || repo,
+    parsed.push({
+      tag,
       title: (readString(release.name) || tag).slice(0, 240),
-      url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
-      createdAt,
+      createdAt: readString(release.publishedAt) || readString(release.createdAt),
     })
   }
-  return items
+
+  return parsed
+    .map((release, index) => {
+      const previousTag = parsed[index + 1]?.tag
+      return {
+        id: `release:${repo}:${release.tag}`,
+        kind: "release" as const,
+        owner: owner || repo,
+        repo: name || repo,
+        title: release.title,
+        url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(release.tag)}`,
+        createdAt: release.createdAt,
+        ...(previousTag ? { previousTag } : {}),
+      }
+    })
+    .filter((item) => recent(item.createdAt, now))
 }
 
 export function relativeTime(iso: string, now = Date.now()): string {

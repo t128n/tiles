@@ -133,7 +133,8 @@ src/
     hn.ts                    Hacker News front page fetch and mapping
     github.ts                ungh repository and release fetch, mapping and ten-minute cache
     feedData.svelte.ts       independent HN and GitHub stream loaders
-    feedMeta.ts              star formatting and Duck.ai TL;DR links
+    feedMeta.ts              star formatting
+    ai.ts                    provider deep links, knap prompts, prompt variables
     search/
       calculator.ts          expr-eval based calculation for the palette
       paste.ts               pasted URL list parsing

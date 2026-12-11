@@ -7,6 +7,7 @@ import {
   parseOwnerInput,
   type StorageLike,
 } from "./settings.svelte"
+import { DEFAULT_AI_PROMPTS } from "./ai"
 
 function memory(initial?: string): StorageLike & { value: string | null } {
   let value = initial ?? null
@@ -46,10 +47,10 @@ describe("settings", () => {
       ),
     })
     expect(settings.value).toEqual({
+      ...DEFAULT_SETTINGS,
       searchEngine: "google",
       theme: "dark",
       openLinksInNewTab: true,
-      githubOwners: ["vercel-labs", "anomalyco"],
     })
     expect(document.documentElement.dataset.theme).toBe("dark")
 
@@ -113,6 +114,37 @@ describe("settings", () => {
       storage: memory(JSON.stringify({ githubOwners: [] })),
     })
     expect(empty.value.githubOwners).toEqual([])
+  })
+
+  test("defaults the AI provider and validates stored ones", () => {
+    const fresh = createSettingsStore({ storage: memory() })
+    expect(fresh.value.aiProvider).toBe("duck")
+    expect(fresh.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
+
+    const stored = createSettingsStore({
+      storage: memory(
+        JSON.stringify({
+          aiProvider: "claude",
+          aiCustomUrl: "https://example.com/?q={{ prompt }}",
+          aiPrompts: { hn: "Custom {{ title }}" },
+        }),
+      ),
+    })
+    expect(stored.value.aiProvider).toBe("claude")
+    expect(stored.value.aiCustomUrl).toBe("https://example.com/?q={{ prompt }}")
+    expect(stored.value.aiPrompts.hn).toBe("Custom {{ title }}")
+    expect(stored.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+
+    const invalid = createSettingsStore({
+      storage: memory(
+        JSON.stringify({
+          aiProvider: "nope",
+          aiPrompts: { hn: "   ", repo: 7, release: "" },
+        }),
+      ),
+    })
+    expect(invalid.value.aiProvider).toBe("duck")
+    expect(invalid.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
   })
 
   test("parses the owners field and caps it at ten", () => {
