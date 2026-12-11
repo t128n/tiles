@@ -1,0 +1,168 @@
+import { describe, expect, test } from "vitest"
+import {
+  AI_PROVIDERS,
+  DEFAULT_AI_PROMPTS,
+  buildAiLink,
+  githubVariables,
+  hnVariables,
+  releaseTag,
+  validCustomUrl,
+} from "./ai"
+import type { GithubItem } from "./github"
+
+const story = {
+  id: "1",
+  title: 'Show HN: A "tiny" SQLite wrapper',
+  url: "https://example.com/story",
+  points: 120,
+  comments: 44,
+  createdAt: 0,
+}
+
+const release: GithubItem = {
+  id: "release:acme/lib:v2.0.0",
+  kind: "release",
+  owner: "acme",
+  repo: "lib",
+  title: "Lib 2.0",
+  url: "https://github.com/acme/lib/releases/tag/v2.0.0",
+  createdAt: "2026-11-13T00:00:00Z",
+  previousTag: "v1.9.0",
+}
+
+function promptOf(href: string): string {
+  return new URL(href).searchParams.get("q") ?? ""
+}
+
+describe("AI deep links", () => {
+  test("every preset points at an http(s) host", () => {
+    for (const provider of AI_PROVIDERS) {
+      if (!provider.url) continue
+      expect(new URL(provider.url.replace("{{ prompt }}", "x")).protocol).toBe(
+        "https:",
+      )
+    }
+  })
+
+  test("renders the Hacker News prompt into the Duck.ai link", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.hn,
+      variables: hnVariables(story),
+    })
+    expect(link.error).toBeNull()
+    expect(link.href).toContain("https://duckduckgo.com/?q=")
+    expect(link.href).toContain("&ia=chat")
+    const prompt = promptOf(link.href)
+    expect(prompt).toContain("Read \"Show HN: A 'tiny' SQLite wrapper\"")
+    expect(prompt).toContain("(https://example.com/story)")
+    expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
+    expect(prompt).toContain("**Bottom line**")
+    expect(prompt).toContain("**Skeptic**")
+    expect(link.copyPrompt).toBe(false)
+  })
+
+  test("uses the chosen provider's deep link", async () => {
+    const link = await buildAiLink({
+      providerId: "chatgpt",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables(release),
+    })
+    expect(link.href.startsWith("https://chatgpt.com/?q=")).toBe(true)
+    expect(promptOf(link.href)).toContain("https://github.com/acme/lib")
+  })
+
+  test("pins the release prompt to the compare range", async () => {
+    const link = await buildAiLink({
+      providerId: "claude",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.release,
+      variables: githubVariables(release),
+    })
+    const prompt = promptOf(link.href)
+    expect(prompt).toContain("changes since v1.9.0")
+    expect(prompt).toContain(
+      "https://github.com/acme/lib/compare/v1.9.0...v2.0.0",
+    )
+    expect(prompt).toContain("**Since last version**")
+    expect(prompt).toContain("**Action**")
+  })
+
+  test("drops the compare sentence when the previous tag is unknown", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.release,
+      variables: githubVariables({ ...release, previousTag: undefined }),
+    })
+    const prompt = promptOf(link.href)
+    expect(prompt).not.toContain("/compare/")
+    expect(prompt).toContain("previous release of the same repository")
+  })
+
+  test("fills a custom deep link and requires the prompt token", async () => {
+    const link = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://example.com/ask?text={{ prompt }}",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables({ ...release, kind: "repository" }),
+    })
+    expect(link.error).toBeNull()
+    expect(link.href.startsWith("https://example.com/ask?text=")).toBe(true)
+    const prompt = new URL(link.href).searchParams.get("text") ?? ""
+    expect(prompt).toContain("**Bottom line**")
+
+    const missing = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://example.com/ask",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables(release),
+    })
+    expect(missing.copyPrompt).toBe(true)
+    expect(missing.href).toBe("https://example.com/ask")
+  })
+
+  test("copies the prompt for providers without prefill", async () => {
+    const link = await buildAiLink({
+      providerId: "gemini",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.hn,
+      variables: hnVariables(story),
+    })
+    expect(link.href).toBe("https://gemini.google.com/app")
+    expect(link.copyPrompt).toBe(true)
+    expect(link.prompt.length).toBeGreaterThan(100)
+  })
+
+  test("reports a broken template instead of guessing", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: "{% if %}",
+      variables: {},
+    })
+    expect(link.error).not.toBeNull()
+    expect(link.href).toBe("")
+  })
+
+  test("validates a custom deep link", () => {
+    expect(validCustomUrl("https://example.com/?q={{ prompt }}")).toBeNull()
+    expect(validCustomUrl("")).not.toBeNull()
+    expect(validCustomUrl("https://example.com/?q=hardcoded")).not.toBeNull()
+    expect(validCustomUrl("javascript:alert(1){{ prompt }}")).not.toBeNull()
+  })
+
+  test("reads the release tag and compares only for releases", () => {
+    expect(releaseTag("https://github.com/acme/lib/releases/tag/v2.0.0")).toBe(
+      "v2.0.0",
+    )
+    expect(releaseTag("https://github.com/acme/lib")).toBe("")
+
+    const repo = githubVariables({ ...release, kind: "repository" })
+    expect(repo.tag).toBe("")
+    expect(repo.compare).toBe("")
+    expect(repo.kind).toBe("repo")
+  })
+})
