@@ -591,7 +591,7 @@ describe("tiles app", () => {
 
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
-    expect(screen.getByText("A small library")).toBeInTheDocument()
+    expect(await screen.findByText("A small library")).toBeInTheDocument()
     expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: /acme\/lib/ })).toHaveAttribute(
       "href",

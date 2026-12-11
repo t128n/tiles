@@ -6,7 +6,6 @@
   import { formatStars } from "../feedMeta"
   import { relativeTime } from "../github"
   import AiLink from "./AiLink.svelte"
-  import FeedOwnerEditor from "./FeedOwnerEditor.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
   interface Props {
@@ -37,20 +36,8 @@
     />
   </header>
 
-  <div class="feed-accounts">
-    <div class="feed-accounts-head">
-      <span class="feed-accounts-label">Following</span>
-      <span class="feed-accounts-count">{feed.owners.length}</span>
-    </div>
-    <FeedOwnerEditor
-      {feed}
-      label="GitHub account to follow"
-      placeholder="Add owner…"
-    />
-  </div>
-
   {#if feed.owners.length === 0}
-    <p class="feed-empty">No GitHub accounts yet. Add one above.</p>
+    <p class="feed-empty">No GitHub accounts yet. Add one in Settings → General.</p>
   {:else if feed.githubItems.length > 0}
     <ol class="feed-rows">
       {#each feed.githubItems as item (item.id)}
@@ -101,7 +88,7 @@
   {:else if feed.githubStatus === "loading"}
     <p class="feed-empty">Loading activity…</p>
   {:else if feed.githubErrors.length === 0}
-    <p class="feed-empty">Nothing recent. Follow an account above.</p>
+    <p class="feed-empty">Nothing recent. Follow an account in Settings → General.</p>
   {/if}
 
   {#if feed.githubErrors.length > 0}

@@ -33,7 +33,7 @@ bun run build
 - One palette holds search and commands: typing outside a field, `/`, Ctrl/Cmd+F and Ctrl/Cmd+K open it. It lists matching tiles, a web search for the query and commands, and never filters the board behind it.
 - Site icons try `/apple-touch-icon.png`, `/favicon.ico`, `/assets/favicon.ico`, then a letter tile. No favicon resolver or third-party icon service.
 - The activity feed's Hacker News stream is the front page, read directly from the CORS-open Algolia API (`https://hn.algolia.com/api/v1/search?tags=front_page`). Do not reintroduce feed parsing, a feed worker, a proxy or a list of user feeds.
-- Hacker News and GitHub are always on: there are no experiment ids, toggles or gating for either stream. `Settings.githubOwners` holds the owners; an empty list shows the stream's owner-add state. Search helpers live in `src/lib/search/` (calculator, paste parsing, routing); there is no experiments registry and no `Settings.experiments`.
+- Hacker News and GitHub are always on: there are no experiment ids, toggles or gating for either stream. `Settings.githubOwners` holds the owners; an empty list points the stream at Settings → General. Search helpers live in `src/lib/search/` (calculator, paste parsing, routing); there is no experiments registry and no `Settings.experiments`.
 - The workspace is three equal columns on desktop: tiles board | Hacker News | GitHub (`repeat(3, minmax(0, 1fr))`, gap 28px). Below 1100px the board spans the top and streams sit side by side below it; below 700px they stack. One page scroll only.
 - The empty board is a left-aligned editorial landing in the board column: mono kicker, display headline, one sentence, an ink primary action, a text link and a square ink-and-paper pixel mark. It never duplicates the stream headers.
 - Feed links use the browser's `:visited` for their read state: the row takes a `--surface-2` background and the title drops to the dim `--read` colour. `:visited` cannot animate or dim through opacity, so the difference is colour, not weight.
@@ -68,7 +68,7 @@ bun run build
 
 - `src/lib/search/` - calculator, pasted URL parsing, query routing and their shared `SearchResolution` type.
 - `src/lib/github.ts` - ungh repository and release fetch, mapping and the ten-minute cache.
-- `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedOwnerEditor.svelte` the inline owners, `FeedRefresh.svelte` the refresh control.
+- `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedRefresh.svelte` the refresh control.
 - `src/lib/feedData.svelte.ts` - the feed's independent HN and GitHub loaders, owner changes and ungh repository metadata. `src/lib/feedMeta.ts` - star formatting. `src/lib/ai.ts` - provider deep links, the default knap prompts and the variables each stream offers; `components/AiLink.svelte` renders one TL;DR link.
 - The page is the only scroll container. The board and feed columns are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.feed-stream`, because the scroll levels drift apart at the bottom.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.

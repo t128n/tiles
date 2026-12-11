@@ -12,10 +12,6 @@ import {
   UNGH_BASE,
 } from "./github"
 import { fetchFrontPage, type HnStory } from "./hn"
-import {
-  addGithubOwners,
-  type AddGithubOwnersResult,
-} from "./settings.svelte"
 
 export type FeedStatus = "loading" | "ready" | "error"
 
@@ -23,10 +19,6 @@ export interface RepoMeta {
   description: string
   stars: number
 }
-
-/** ungh answers the same lists, so one metadata request per owner is shared. */
-const REPO_META = new Map<string, RepoMeta>()
-const META_OWNERS = new Set<string>()
 
 function repoKey(owner: string, repo: string): string {
   return `${owner}/${repo}`.toLowerCase()
@@ -38,6 +30,8 @@ export function createFeedData() {
   const settings = getSettingsStore()
   const owners = $derived(settings.value.githubOwners)
   const newTab = $derived(settings.value.openLinksInNewTab)
+  const REPO_META = new Map<string, RepoMeta>()
+  const META_OWNERS = new Set<string>()
 
   let stories = $state.raw<HnStory[]>([])
   let releases = $state.raw<GithubItem[]>([])
@@ -53,6 +47,7 @@ export function createFeedData() {
   let metaController: AbortController | null = null
   let hnStarted = false
   let githubStarted = false
+  let loadedOwners: string | null = null
 
   async function loadHn() {
     hnController?.abort()
@@ -170,9 +165,19 @@ export function createFeedData() {
   function startGithub() {
     if (githubStarted) return
     githubStarted = true
+    loadedOwners = owners.join(",")
     void loadGithub()
     void loadRepoMeta()
   }
+
+  // Owners live in Settings; adding or removing one refreshes the stream.
+  $effect(() => {
+    const key = owners.join(",")
+    if (!githubStarted || loadedOwners === null || loadedOwners === key) return
+    loadedOwners = key
+    void loadGithub(true)
+    void loadRepoMeta()
+  })
 
   function stopHn() {
     hnController?.abort()
@@ -188,23 +193,6 @@ export function createFeedData() {
   function stop() {
     stopHn()
     stopGithub()
-  }
-
-  function addOwner(input: string): AddGithubOwnersResult {
-    const result = addGithubOwners(owners, input)
-    if (result.added.length > 0) {
-      settings.update({ githubOwners: result.owners })
-      void loadGithub(true)
-      void loadRepoMeta()
-    }
-    return result
-  }
-
-  function removeOwner(owner: string) {
-    settings.update({
-      githubOwners: owners.filter((entry) => entry !== owner),
-    })
-    void loadGithub(true)
   }
 
   return {
@@ -238,7 +226,5 @@ export function createFeedData() {
     stop,
     refreshHn: loadHn,
     refreshGithub: () => loadGithub(true),
-    addOwner,
-    removeOwner,
   }
 }
