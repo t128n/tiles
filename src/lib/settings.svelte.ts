@@ -1,4 +1,10 @@
 import { SEARCH_ENGINES, type SearchEngine } from "./url"
+import {
+  AI_PROVIDERS,
+  DEFAULT_AI_PROMPTS,
+  DEFAULT_AI_PROVIDER,
+  type AiPrompts,
+} from "./ai"
 
 export const SETTINGS_KEY = "tiles:settings:v1"
 
@@ -102,6 +108,12 @@ export interface Settings {
   openLinksInNewTab: boolean
   /** GitHub users or organisations the feed follows. */
   githubOwners: string[]
+  /** Which chat provider the feed's TL;DR links open. */
+  aiProvider: string
+  /** Deep link for the custom provider; ignored by the presets. */
+  aiCustomUrl: string
+  /** knap templates for the three feed prompts. */
+  aiPrompts: AiPrompts
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -109,17 +121,37 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   openLinksInNewTab: false,
   githubOwners: [...DEFAULT_GITHUB_OWNERS],
+  aiProvider: DEFAULT_AI_PROVIDER,
+  aiCustomUrl: "",
+  aiPrompts: { ...DEFAULT_AI_PROMPTS },
 }
 
 function defaults(): Settings {
   return {
     ...DEFAULT_SETTINGS,
     githubOwners: [...DEFAULT_GITHUB_OWNERS],
+    aiPrompts: { ...DEFAULT_AI_PROMPTS },
   }
 }
 
 const THEMES: Theme[] = ["system", "light", "dark"]
 const ENGINES = new Set(SEARCH_ENGINES.map((engine) => engine.value))
+const PROVIDERS = new Set(AI_PROVIDERS.map((provider) => provider.id))
+
+/** Keeps a template, falling back to the default when it is unusable. */
+function readTemplate(value: unknown, fallback: string): string {
+  if (typeof value !== "string") return fallback
+  return value.trim() ? value : fallback
+}
+
+function readPrompts(value: unknown): AiPrompts {
+  const stored = (value ?? {}) as Partial<AiPrompts>
+  return {
+    hn: readTemplate(stored.hn, DEFAULT_AI_PROMPTS.hn),
+    repo: readTemplate(stored.repo, DEFAULT_AI_PROMPTS.repo),
+    release: readTemplate(stored.release, DEFAULT_AI_PROMPTS.release),
+  }
+}
 
 export interface StorageLike {
   getItem(key: string): string | null
@@ -156,6 +188,14 @@ function read(value: unknown): Settings {
         ? candidate.openLinksInNewTab
         : DEFAULT_SETTINGS.openLinksInNewTab,
     githubOwners: readOwners(candidate.githubOwners),
+    aiProvider: PROVIDERS.has(candidate.aiProvider ?? "")
+      ? (candidate.aiProvider as string)
+      : DEFAULT_SETTINGS.aiProvider,
+    aiCustomUrl:
+      typeof candidate.aiCustomUrl === "string"
+        ? candidate.aiCustomUrl
+        : DEFAULT_SETTINGS.aiCustomUrl,
+    aiPrompts: readPrompts(candidate.aiPrompts),
   }
 }
 

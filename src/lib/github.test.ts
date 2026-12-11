@@ -141,9 +141,25 @@ describe("GitHub repositories and releases", () => {
         title: "Lib 2.0",
         url: "https://github.com/acme/lib/releases/tag/v2.0.0",
         createdAt: "2026-11-13T00:00:00Z",
+        previousTag: "v0.1.0",
       },
     ])
     expect(parseReleases("acme/lib", { releases: [] }, now)).toEqual([])
+  })
+
+  test("keeps the previous tag even when that release is outside the window", () => {
+    const items = parseReleases(
+      "acme/lib",
+      {
+        releases: [
+          { tag: "v3.0.0", publishedAt: "2026-11-13T00:00:00Z" },
+          { tag: "v2.0.0", publishedAt: "2024-01-01T00:00:00Z" },
+        ],
+      },
+      now,
+    )
+    expect(items).toHaveLength(1)
+    expect(items[0].previousTag).toBe("v2.0.0")
   })
 
   test("falls back from the org endpoint to the user endpoint", async () => {

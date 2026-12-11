@@ -300,19 +300,23 @@ describe("tiles app", () => {
     expect(screen.getByText("42 points")).toBeInTheDocument()
     expect(screen.getByText("example.com")).toBeInTheDocument()
 
-    const tldr = screen.getByRole("link", { name: "TL;DR" })
+    const tldr = await screen.findByRole("link", { name: "TL;DR" })
     expect(tldr).toHaveAttribute("target", "_blank")
     expect(tldr).toHaveAttribute("rel", "noreferrer")
-    const prompt = new URL(tldr.getAttribute("href") ?? "").searchParams.get("q")
-    expect(prompt).toContain("https://example.com/story")
-    expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
+    await waitFor(() => {
+      const prompt = new URL(tldr.getAttribute("href") ?? "").searchParams.get(
+        "q",
+      )
+      expect(prompt).toContain("https://example.com/story")
+      expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
+    })
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  test("shows the four settings sections without an Experimental pane", async () => {
+  test("shows the five settings sections without an Experimental pane", async () => {
     render(App)
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
@@ -323,7 +327,7 @@ describe("tiles app", () => {
     const labels = within(nav)
       .getAllByRole("button")
       .map((button) => button.textContent?.trim())
-    expect(labels).toEqual(["General", "Appearance", "Data", "About"])
+    expect(labels).toEqual(["General", "Appearance", "AI", "Data", "About"])
     expect(
       within(nav).queryByRole("button", { name: "Experimental" }),
     ).not.toBeInTheDocument()

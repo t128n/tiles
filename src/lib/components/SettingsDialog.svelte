@@ -6,6 +6,7 @@
     PaletteIcon,
     SearchIcon,
     SlidersHorizontalIcon,
+    SparklesIcon,
     XIcon,
   } from "@lucide/svelte"
   import { useShortcut } from "@ui-sdk/svelte/shortcuts"
@@ -25,6 +26,7 @@
     FieldLabel,
   } from "@ui-sdk/svelte/field"
   import { Input } from "@ui-sdk/svelte/input"
+  import { Textarea } from "@ui-sdk/svelte/textarea"
   import {
     Select,
     SelectContent,
@@ -47,6 +49,14 @@
     GITHUB_OWNER_LIMIT,
     addGithubOwners,
   } from "../settings.svelte"
+  import {
+    AI_PROVIDERS,
+    DEFAULT_AI_PROMPTS,
+    PROMPT_VARIABLES,
+    aiProvider,
+    validCustomUrl,
+    type AiPrompts,
+  } from "../ai"
   import type { PwaStore } from "../pwa.svelte"
   import { checkForUpdate, localVersion, type UpdateStatus } from "../version"
   import { markUpdateRequested, type UpdateResult } from "../update"
@@ -81,6 +91,28 @@
   let ownerError = $state<string | null>(null)
 
   const owners = $derived(settings.value.githubOwners)
+  const provider = $derived(aiProvider(settings.value.aiProvider))
+  const customUrlError = $derived(
+    settings.value.aiProvider === "custom" && settings.value.aiCustomUrl
+      ? validCustomUrl(settings.value.aiCustomUrl)
+      : null,
+  )
+
+  const promptRows: { key: keyof AiPrompts; label: string }[] = [
+    { key: "hn", label: "Hacker News" },
+    { key: "repo", label: "New repository" },
+    { key: "release", label: "Release" },
+  ]
+
+  function updatePrompt(key: keyof AiPrompts, value: string) {
+    settings.update({
+      aiPrompts: { ...settings.value.aiPrompts, [key]: value },
+    })
+  }
+
+  function resetPrompts() {
+    settings.update({ aiPrompts: { ...DEFAULT_AI_PROMPTS } })
+  }
 
   function commitAddOwners() {
     const result = addGithubOwners(owners, ownerInput)
@@ -182,6 +214,29 @@
       id: "appearance",
       label: "Appearance",
       terms: ["appearance", "theme", "light", "dark", "system"],
+    },
+    {
+      id: "ai",
+      label: "AI",
+      terms: [
+        "ai",
+        "tldr",
+        "summary",
+        "prompt",
+        "provider",
+        "duck.ai",
+        "chatgpt",
+        "claude",
+        "gemini",
+        "mistral",
+        "perplexity",
+        "grok",
+        "copilot",
+        "deep link",
+        "knap",
+        "template",
+        "variables",
+      ],
     },
     {
       id: "data",
@@ -318,7 +373,7 @@
         </div>
 
         <nav class="panel-nav-list" aria-label="Settings sections">
-          {#if sectionVisible("general") || sectionVisible("appearance") || sectionVisible("data")}
+          {#if sectionVisible("general") || sectionVisible("appearance") || sectionVisible("ai") || sectionVisible("data")}
             <p class="panel-nav-group">Options</p>
           {/if}
           {#if sectionVisible("general")}
@@ -339,6 +394,16 @@
             >
               <PaletteIcon aria-hidden="true" />
               Appearance
+            </Button>
+          {/if}
+          {#if sectionVisible("ai")}
+            <Button
+              class="panel-nav-item"
+              aria-current={current?.id === "ai" ? "page" : undefined}
+              onclick={() => (active = "ai")}
+            >
+              <SparklesIcon aria-hidden="true" />
+              AI
             </Button>
           {/if}
           {#if sectionVisible("data")}
@@ -542,6 +607,115 @@
                       {/each}
                     </SelectContent>
                   </Select>
+                </div>
+              {/if}
+            </div>
+          {:else if current.id === "ai"}
+            <div class="settings-card">
+              {#if show("provider", "duck.ai", "chatgpt", "claude", "gemini", "mistral", "perplexity", "grok", "copilot")}
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Provider</span>
+                    <span class="settings-row-description">{provider.note}</span>
+                  </div>
+                  <Select
+                    items={AI_PROVIDERS.map((item) => ({
+                      value: item.id,
+                      label: item.label,
+                    }))}
+                    value={settings.value.aiProvider}
+                    onValueChange={(value) =>
+                      value && settings.update({ aiProvider: value })}
+                  >
+                    <SelectTrigger aria-label="AI provider" class="settings-control">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent class="menu">
+                      {#each AI_PROVIDERS as item (item.id)}
+                        <SelectItem value={item.id}>
+                          {item.label}
+                          <SelectItemIndicator>
+                            <CheckIcon aria-hidden="true" />
+                          </SelectItemIndicator>
+                        </SelectItem>
+                      {/each}
+                    </SelectContent>
+                  </Select>
+                </div>
+              {/if}
+
+              {#if settings.value.aiProvider === "custom" && show("deep link", "custom", "url")}
+                <Field
+                  class="settings-row settings-row-prompt"
+                  invalid={customUrlError ? true : undefined}
+                >
+                  <div class="settings-row-text">
+                    <FieldLabel class="settings-row-label">
+                      Custom deep link
+                    </FieldLabel>
+                    <FieldDescription class="settings-row-description">
+                      Put <code>{"{{ prompt }}"}</code> where the encoded prompt
+                      goes, for example
+                      <code>https://example.com/?q={"{{ prompt }}"}</code>.
+                    </FieldDescription>
+                  </div>
+                  <Input
+                    class="settings-control settings-prompt-input"
+                    value={settings.value.aiCustomUrl}
+                    onValueChange={(value) =>
+                      settings.update({ aiCustomUrl: value })}
+                    type="text"
+                    autocomplete="off"
+                    spellcheck={false}
+                    placeholder="https://example.com/?q={{ prompt }}"
+                    aria-label="Custom deep link"
+                  />
+                  {#if customUrlError}
+                    <FieldError match class="settings-import-error">
+                      {customUrlError}
+                    </FieldError>
+                  {/if}
+                </Field>
+              {/if}
+
+              {#each promptRows as row (row.key)}
+                {#if show("prompt", "template", "variables", "knap", "structured")}
+                  <Field class="settings-row settings-row-prompt">
+                    <div class="settings-row-text">
+                      <FieldLabel class="settings-row-label">
+                        {row.label} prompt
+                      </FieldLabel>
+                      <FieldDescription class="settings-row-description">
+                        knap template for the TL;DR link.
+                      </FieldDescription>
+                    </div>
+                    <Textarea
+                      class="settings-prompt-input"
+                      value={settings.value.aiPrompts[row.key]}
+                      onValueChange={(value) => updatePrompt(row.key, value)}
+                      rows={8}
+                      spellcheck={false}
+                      aria-label={`${row.label} prompt`}
+                    />
+                  </Field>
+                {/if}
+              {/each}
+
+              {#if show("variables", "template", "knap")}
+                <div class="settings-row settings-row-prompt">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Variables</span>
+                    <span class="settings-row-description">
+                      {PROMPT_VARIABLES.map((variable) => variable.name).join(
+                        ", ",
+                      )}
+                    </span>
+                  </div>
+                  <div class="settings-row-actions">
+                    <Button class="button" onclick={resetPrompts}>
+                      Reset prompts
+                    </Button>
+                  </div>
                 </div>
               {/if}
             </div>

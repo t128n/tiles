@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { SparklesIcon } from "@lucide/svelte"
   import { Button } from "@ui-sdk/svelte/button"
+  import { githubVariables } from "../ai"
+  import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
-  import { formatStars, explainRepoHref } from "../feedMeta"
+  import { formatStars } from "../feedMeta"
   import { relativeTime } from "../github"
+  import AiLink from "./AiLink.svelte"
   import FeedOwnerEditor from "./FeedOwnerEditor.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
@@ -12,6 +14,15 @@
   }
 
   let { feed }: Props = $props()
+
+  const settings = getSettingsStore()
+
+  function templateFor(item: FeedData["githubItems"][number]): string {
+    return item.kind === "release"
+      ? settings.value.aiPrompts.release
+      : settings.value.aiPrompts.repo
+  }
+
 </script>
 
 <section class="feed-stream" aria-labelledby="activity-github">
@@ -76,15 +87,10 @@
                 </span>
               {/if}
               <span class="feed-sep" aria-hidden="true">·</span>
-              <a
-                class="feed-meta-link feed-tldr"
-                href={explainRepoHref(item.url)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <SparklesIcon aria-hidden="true" />
-                TL;DR
-              </a>
+              <AiLink
+                template={templateFor(item)}
+                variables={githubVariables(item)}
+              />
             </p>
           </div>
         </li>

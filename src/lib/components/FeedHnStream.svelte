@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { SparklesIcon } from "@lucide/svelte"
   import { Button } from "@ui-sdk/svelte/button"
+  import { hnVariables } from "../ai"
+  import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
-  import { tldrHref } from "../feedMeta"
   import { hostnameOf } from "../url"
+  import AiLink from "./AiLink.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
   interface Props {
@@ -11,6 +12,8 @@
   }
 
   let { feed }: Props = $props()
+
+  const settings = getSettingsStore()
 </script>
 
 <section class="feed-stream" aria-labelledby="activity-hn">
@@ -55,18 +58,10 @@
                 {story.comments === 0 ? "discuss" : `${story.comments} comments`}
               </a>
               <span class="feed-sep" aria-hidden="true">·</span>
-              <a
-                class="feed-meta-link feed-tldr"
-                href={tldrHref(
-                  story.url,
-                  `https://news.ycombinator.com/item?id=${story.id}`,
-                )}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <SparklesIcon aria-hidden="true" />
-                TL;DR
-              </a>
+              <AiLink
+                template={settings.value.aiPrompts.hn}
+                variables={hnVariables(story)}
+              />
             </p>
           </div>
         </li>

@@ -45,7 +45,8 @@ bun run build
   `docs/adrs/0002-github-tracker-uses-ungh.md`. Do not go back to the public
   events feed; it is too sparse to fill the panel.
 - `--accent`, `--accent-hover`, `--focus` and `--ring-soft` are ink-derived; `--danger` is the only red. Primary and destructive actions are ink fill with paper text; do not use rust for links, marks, underlines or focus.
-- The settings dialog is a two-pane modal (search, sidebar sections, card rows) with General, Appearance, Data and About. Keep new settings as rows with a label and a one-line description; no experimental or feature-toggle rows. Settings and help share the `.panel-*` layout classes; settings-only parts stay in `.settings-*`.
+- The feed's TL;DR links open the provider chosen in Settings → AI, Duck.ai by default, with a prompt rendered by knap. A provider is a deep link with `{{ prompt }}`; ChatGPT, Claude, Mistral and Perplexity prefill their composer, Gemini, Copilot, Grok and a custom link without the placeholder get the prompt copied instead. All three prompts share one bottom-line-first skeleton and stay editable in Settings → AI, so keep their defaults aligned.
+- The settings dialog is a two-pane modal (search, sidebar sections, card rows) with General, Appearance, AI, Data and About. Keep new settings as rows with a label and a one-line description; no experimental or feature-toggle rows. Settings and help share the `.panel-*` layout classes; settings-only parts stay in `.settings-*`.
 - User documentation is `docs/user/*.md`, imported with `?help`. The `tiles-user-docs` Vite plugin compiles it to HTML at build time with satteri, so no Markdown parser or raw Markdown ships to the browser. Help is the only home for browser setup instructions; the README links to it.
 - Help opens with Ctrl/Cmd + ? (`mod+?` and `mod+shift+?`) and with Alt + ? (`alt+?` and `alt+shift+?`), from the dock menu and from the command palette.
 - Deletes, reset and import keep one undo snapshot for ten seconds (`rememberUndo`, `clearUndo`, `undo`). Import validates with `parseBoard`, previews the counts, and replaces only after confirmation in Settings → Data; it stays undoable. The command palette offers **Export board** and **Import board** (the latter opens Settings → Data).
@@ -68,7 +69,7 @@ bun run build
 - `src/lib/search/` - calculator, pasted URL parsing, query routing and their shared `SearchResolution` type.
 - `src/lib/github.ts` - ungh repository and release fetch, mapping and the ten-minute cache.
 - `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedOwnerEditor.svelte` the inline owners, `FeedRefresh.svelte` the refresh control.
-- `src/lib/feedData.svelte.ts` - the feed's independent HN and GitHub loaders, owner changes and ungh repository metadata. `src/lib/feedMeta.ts` - star formatting and the Duck.ai TL;DR links.
+- `src/lib/feedData.svelte.ts` - the feed's independent HN and GitHub loaders, owner changes and ungh repository metadata. `src/lib/feedMeta.ts` - star formatting. `src/lib/ai.ts` - provider deep links, the default knap prompts and the variables each stream offers; `components/AiLink.svelte` renders one TL;DR link.
 - The page is the only scroll container. The board and feed columns are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.feed-stream`, because the scroll levels drift apart at the bottom.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.
 - `src/lib/components/BulkAddDialog.svelte` and `BulkAddForm.svelte` - bulk paste.

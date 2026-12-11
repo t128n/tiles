@@ -28,10 +28,12 @@ Paste a list of addresses into the URL field of Add link, or choose Add links in
 
 Hacker News and GitHub are always on. Hacker News shows rank, domain, points, comments and a TL;DR link. GitHub shows recent releases and new repositories for the owners you follow; add or remove owners inline in the stream, or enter users or organisations such as `vercel-labs` in Settings. Up to ten owners, separated by commas.
 
+Every TL;DR link asks a chat provider for the same five-part answer: bottom line first, then facts, context, risk and a decision. Choose the provider in Settings → AI: Duck.ai, ChatGPT, Claude, Mistral, Perplexity, Gemini, Copilot, Grok, or a custom deep link. Providers that cannot prefill a chat (Gemini, Copilot, Grok, or a custom link without the prompt placeholder) get the prompt copied to the clipboard instead. The three prompts are knap templates; edit them with variables such as `{{ url }}`, `{{ title }}` and `{{ compare }}`, then use Reset prompts to return to the defaults.
+
 The board and the two streams share the page as three equal columns. Narrow screens put the board on top and the streams below it.
 
 Links you have already opened are dimmed, so the unread ones stand out.
 
 ## Settings
 
-<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, Data and About: the search engine, link target and GitHub owners; the theme; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, AI, Data and About: the search engine, link target and GitHub owners; the theme; the chat provider and the TL;DR prompts; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
