@@ -34,7 +34,7 @@
   --font-mono:
     "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* claude.dev taste: paper, ink, one rust, square, hairlines only. */
+  /* paper, ink, hairlines: ink is the only accent; rust stays in the taste canvas. */
   --bg: light-dark(#faf9f5, #141413);
   --surface: light-dark(#faf9f5, #1a1a18);
   --surface-raised: light-dark(#f1efe8, #262522);
@@ -44,13 +44,13 @@
   --text: light-dark(#141413, #faf9f5);
   --muted: light-dark(#6b6a63, #b0aea5);
   --read: light-dark(#6b6a63, #a5a49b);
-  --accent: light-dark(#c15f3c, #d97757);
-  --accent-hover: light-dark(#a94e2f, #e58a6b);
-  --accent-text: light-dark(#a94e2f, #e58a6b);
-  --accent-text-hover: light-dark(#8f3f26, #f0a48c);
-  --accent-soft: light-dark(#f1efe8, #2a2927);
-  --accent-contrast: light-dark(#faf9f5, #141413);
-  --focus: light-dark(#c15f3c, #d97757);
+  --accent: var(--text);
+  --accent-hover: light-dark(#4c4b45, #d8d5cc);
+  --accent-text: var(--text);
+  --accent-text-hover: light-dark(#4c4b45, #d8d5cc);
+  --accent-soft: color-mix(in srgb, var(--text) 14%, transparent);
+  --accent-contrast: var(--bg);
+  --focus: var(--text);
   --danger: light-dark(#a94e2f, #e58a6b);
   --danger-hover: light-dark(#8f3f26, #f0a48c);
   --danger-contrast: light-dark(#faf9f5, #141413);
@@ -59,7 +59,7 @@
   --warning-text: light-dark(#4c4b45, #e3dacc);
   --warning-border: light-dark(rgb(20 20 19 / 0.3), rgb(250 249 245 / 0.3));
   --overlay: light-dark(rgb(20 20 19 / 0.18), rgb(0 0 0 / 0.5));
-  --ring-soft: light-dark(rgb(193 95 60 / 0.16), rgb(217 119 87 / 0.22));
+  --ring-soft: color-mix(in srgb, var(--text) 18%, transparent);
   --shadow-card: none;
   --shadow-popup: none;
   --shadow-dialog: none;
@@ -373,8 +373,8 @@ body {
 }
 
 .feed-mark-hn {
-  background: var(--accent);
-  color: #141413;
+  background: #141413;
+  color: #faf9f5;
 }
 
 .feed-mark-gh {
@@ -2490,7 +2490,7 @@ body {
 
 
 
-/* claude.dev taste: square, paper, ink, one rust; mono chrome */
+/* claude.dev taste, ink-only accent: square, paper, hairlines; mono chrome */
 
 body {
   font-size: 13.5px;

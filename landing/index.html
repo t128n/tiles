@@ -11,7 +11,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="tiles: a start page without the noise" />
 <meta property="og:description" content="One board for the links you keep. Groups, folders, and a palette that opens as you type. Everything stays in your browser." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c15f3c'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23141413'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23141413'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23141413'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%23141413'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23141413'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23faf9f5'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23faf9f5'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23faf9f5'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%23faf9f5'/%3E%3C/svg%3E" />
 <style>
   @font-face {
     font-family: "Instrument Sans";
@@ -47,9 +47,9 @@
     --ink-2: #4c4b45;
     --muted: #6b6a63;
     --ghost: #7b7a72;
-    --rust: #c15f3c;
-    --rust-bright: #d97757;
-    --rust-text: #a94e2f;
+    --mark: #141413;
+    --mark-bright: #4c4b45;
+    --mark-text: #141413;
     --line: rgb(20 20 19 / 0.11);
     --line-strong: rgb(20 20 19 / 0.5);
     --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -66,9 +66,9 @@
       --ink-2: #d8d5cc;
       --muted: #b0aea5;
       --ghost: #87867f;
-      --rust: #d97757;
-      --rust-bright: #d97757;
-      --rust-text: #e58a6b;
+      --mark: #faf9f5;
+      --mark-bright: #4c4b45;
+      --mark-text: #faf9f5;
       --line: rgb(250 249 245 / 0.14);
       --line-strong: rgb(250 249 245 / 0.48);
     }
@@ -77,13 +77,13 @@
   [data-theme="light"] {
     --paper: #faf9f5; --raised: #f1efe8; --panel: #ece9e0;
     --ink: #141413; --ink-2: #4c4b45; --muted: #6b6a63; --ghost: #7b7a72;
-    --rust: #c15f3c; --rust-bright: #d97757; --rust-text: #a94e2f;
+    --mark: #141413; --mark-bright: #4c4b45; --mark-text: #141413;
     --line: rgb(20 20 19 / 0.11); --line-strong: rgb(20 20 19 / 0.5);
   }
   [data-theme="dark"] {
     --paper: #141413; --raised: #1a1a18; --panel: #262522;
     --ink: #faf9f5; --ink-2: #d8d5cc; --muted: #b0aea5; --ghost: #87867f;
-    --rust: #d97757; --rust-bright: #d97757; --rust-text: #e58a6b;
+    --mark: #faf9f5; --mark-bright: #4c4b45; --mark-text: #faf9f5;
     --line: rgb(250 249 245 / 0.14); --line-strong: rgb(250 249 245 / 0.48);
   }
 
@@ -100,8 +100,8 @@
   }
   img { display: block; max-width: 100%; }
   a { color: inherit; }
-  ::selection { background: color-mix(in srgb, var(--rust) 22%, transparent); color: var(--ink); }
-  :focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--mark) 22%, transparent); color: var(--ink); }
+  :focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
   .wrap { width: min(1180px, calc(100% - 56px)); margin: 0 auto; }
   @media (max-width: 720px) { .wrap { width: calc(100% - 36px); } }
@@ -127,7 +127,7 @@
   .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; white-space: nowrap; }
   .brand .glyph { display: grid; grid-template-columns: 7px 7px; gap: 2px; }
   .brand .glyph i { width: 7px; height: 7px; background: var(--ink); }
-  .brand .glyph i:first-child { background: var(--rust); }
+  .brand .glyph i:first-child { background: var(--mark); }
   .brand .name { font-family: var(--mono); font-size: 14px; letter-spacing: .02em; }
   .site-head nav { display: flex; align-items: center; gap: 22px; }
   .nav-link {
@@ -180,12 +180,12 @@
   .hero .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 4px; }
   .hero .film { margin-top: 2px; }
   .hero .film a {
-    color: var(--rust-text); text-decoration: none;
+    color: var(--mark-text); text-decoration: none;
     font-family: var(--mono); font-size: 12px; letter-spacing: .02em;
-    border-bottom: 1px solid color-mix(in srgb, var(--rust-text) 45%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--mark-text) 45%, transparent);
     padding-bottom: 2px;
   }
-  .hero .film a:hover { color: var(--rust); border-color: var(--rust); }
+  .hero .film a:hover { color: var(--mark); border-color: var(--mark); }
 
   /* board */
   .board { border-top: 1px solid var(--line); padding: 40px 0 48px; }
@@ -280,7 +280,7 @@
     border: 1px solid var(--line); font-family: var(--mono); font-size: 9px; color: var(--muted);
   }
   .folder-row .right { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--muted); }
-  .folder-foot { border-top: 1px solid var(--line); padding: 10px 14px 13px; color: var(--rust-text); font-family: var(--mono); font-size: 11.5px; }
+  .folder-foot { border-top: 1px solid var(--line); padding: 10px 14px 13px; color: var(--mark-text); font-family: var(--mono); font-size: 11.5px; }
 
   /* settings rows */
   .settings { border: 1px solid var(--line); background: var(--panel); }
@@ -321,7 +321,7 @@
   .site-foot .mark { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
   .site-foot .mark .glyph { display: grid; grid-template-columns: 5px 5px; gap: 2px; }
   .site-foot .mark .glyph i { width: 5px; height: 5px; background: currentColor; }
-  .site-foot .mark .glyph i:first-child { background: var(--rust); }
+  .site-foot .mark .glyph i:first-child { background: var(--mark); }
   .site-foot .mark span { font-family: var(--mono); font-size: 10.5px; letter-spacing: .02em; }
 
   @media (max-width: 860px) {
@@ -376,13 +376,13 @@
 
 <main class="wrap">
   <section class="hero">
-    <div class="mark" role="img" aria-label="A grid of pixels in ink and rust">
+    <div class="mark" role="img" aria-label="A grid of pixels in ink and paper">
       <svg viewBox="0 0 16 16" width="56" height="56" shape-rendering="crispEdges" aria-hidden="true">
-        <rect width="16" height="16" fill="var(--rust)" />
-        <rect x="3" y="3" width="4" height="4" fill="var(--ink)" />
-        <rect x="9" y="3" width="4" height="4" fill="var(--ink)" />
-        <rect x="3" y="9" width="4" height="4" fill="var(--ink)" />
-        <rect x="9" y="9" width="4" height="4" fill="var(--ink)" />
+        <rect width="16" height="16" fill="var(--mark)" />
+        <rect x="3" y="3" width="4" height="4" fill="var(--paper)" />
+        <rect x="9" y="3" width="4" height="4" fill="var(--paper)" />
+        <rect x="3" y="9" width="4" height="4" fill="var(--paper)" />
+        <rect x="9" y="9" width="4" height="4" fill="var(--paper)" />
       </svg>
     </div>
     <p class="kicker label">Local-first start page</p>

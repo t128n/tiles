@@ -6,7 +6,7 @@ A local-first start page built with Svelte 5, Vite and ui-sdk.
 
 Read `node_modules/@ui-sdk/svelte/docs/llms.txt` and the page for each component you use. For a custom behavior, read `docs/core.md` by heading and `docs/rendering.md` next to it. Follow the installed `ui-sdk` skill if it is available.
 
-Read the canvas in `taste/claude-dev` first: its `:root` values, its header rules, and the pieces of the kind the work needs.
+Read the canvas in `taste/claude-dev` first: its `:root` values, its header rules, and the pieces of the kind the work needs. The canvas documents claude.dev's rust; this app deliberately uses ink as its only accent. Do not add rust to the app or landing page.
 
 - Import each component from its own entry: `@ui-sdk/svelte/dialog`, not a root import.
 - Use `Field`, `Input`, `Select`, `Button`, `Menu` and `Dialog` parts instead of bare controls where an agent should see them.
@@ -35,7 +35,7 @@ bun run build
 - The activity feed's Hacker News stream is the front page, read directly from the CORS-open Algolia API (`https://hn.algolia.com/api/v1/search?tags=front_page`). Do not reintroduce feed parsing, a feed worker, a proxy or a list of user feeds.
 - Hacker News and GitHub are always on: there are no experiment ids, toggles or gating for either stream. `Settings.githubOwners` holds the owners; an empty list shows the stream's owner-add state. Search helpers live in `src/lib/search/` (calculator, paste parsing, routing); there is no experiments registry and no `Settings.experiments`.
 - The workspace is three equal columns on desktop: tiles board | Hacker News | GitHub (`repeat(3, minmax(0, 1fr))`, gap 28px). Below 1100px the board spans the top and streams sit side by side below it; below 700px they stack. One page scroll only.
-- The empty board is a left-aligned editorial landing in the board column: mono kicker, display headline, one sentence, an ink primary action, a text link and a square rust-and-ink pixel mark. It never duplicates the stream headers.
+- The empty board is a left-aligned editorial landing in the board column: mono kicker, display headline, one sentence, an ink primary action, a text link and a square ink-and-paper pixel mark. It never duplicates the stream headers.
 - Feed links use the browser's `:visited` for their read state: the row takes a `--surface-2` background and the title drops to the dim `--read` colour. `:visited` cannot animate or dim through opacity, so the difference is colour, not weight.
 - Bulk paste and the calculator write nothing outside `BoardStore.addLinks`; that method commits once and keeps one undo snapshot for the whole batch.
 - The GitHub tracker reads ungh.cc: one repository list per owner plus releases
@@ -44,6 +44,7 @@ bun run build
   each repository is listed (`latestPerRepo`). See
   `docs/adrs/0002-github-tracker-uses-ungh.md`. Do not go back to the public
   events feed; it is too sparse to fill the panel.
+- `--accent`, `--accent-hover`, `--focus` and `--ring-soft` are ink-derived; `--danger` is the only red. Primary and destructive actions are ink fill with paper text; do not use rust for links, marks, underlines or focus.
 - The settings dialog is a two-pane modal (search, sidebar sections, card rows) with General, Appearance, Data and About. Keep new settings as rows with a label and a one-line description; no experimental or feature-toggle rows. Settings and help share the `.panel-*` layout classes; settings-only parts stay in `.settings-*`.
 - User documentation is `docs/user/*.md`, imported with `?help`. The `tiles-user-docs` Vite plugin compiles it to HTML at build time with satteri, so no Markdown parser or raw Markdown ships to the browser. Help is the only home for browser setup instructions; the README links to it.
 - Help opens with Ctrl/Cmd + ? (`mod+?` and `mod+shift+?`) and with Alt + ? (`alt+?` and `alt+shift+?`), from the dock menu and from the command palette.
