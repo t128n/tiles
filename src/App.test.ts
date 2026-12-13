@@ -148,6 +148,116 @@ describe("tiles app", () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
+  test("shows the custom error for an empty URL and focuses the field", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.click(await screen.findByRole("dialog", { name: "New link" }))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByText("Enter an address like example.com.")).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "New link" })).toBeInTheDocument()
+    expect(document.activeElement).toBe(screen.getByLabelText("URL"))
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("rejects a whitespace-only folder name with an inline error", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Actions for Pinned" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Add folder" }))
+    await user.type(await screen.findByLabelText("Folder name"), "   ")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByText("Enter a folder name.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Folder name")).toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("rejects a whitespace-only group name with an inline error", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await openPalette(user)
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("New group"))
+
+    await user.type(await screen.findByLabelText("Group name"), "   ")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByText("Enter a group name.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Group name")).toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("rejects an over-long title instead of silently truncating it", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.type(await screen.findByLabelText("URL"), "github.com")
+    await user.type(screen.getByLabelText("Title"), "x".repeat(121))
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByText("Keep it to 120 characters or fewer."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "New link" })).toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  test("uses the site name for a whitespace-only link title", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.type(await screen.findByLabelText("URL"), "example.com/docs")
+    await user.type(screen.getByLabelText("Title"), "   ")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(await screen.findByRole("link", { name: "Open example.com" })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New link" })).not.toBeInTheDocument(),
+    )
+  })
+
+  test("distinguishes exact-duplicate tiles in accessible labels", async () => {
+    seed({
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            { id: "l1", kind: "link", title: "GitHub", url: "https://github.com/" },
+            { id: "l2", kind: "link", title: "GitHub", url: "https://github.com/" },
+          ],
+        },
+      ],
+    })
+    render(App)
+
+    expect(
+      screen.getByRole("button", {
+        name: "Actions for GitHub, github.com in Pinned, duplicate 1 of 2",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", {
+        name: "Actions for GitHub, github.com in Pinned, duplicate 2 of 2",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", {
+        name: "Reorder GitHub, github.com in Pinned, duplicate 1 of 2",
+      }),
+    ).toBeInTheDocument()
+  })
+
   test("opens the command palette and runs a command", async () => {
     seed(seeded)
     const user = userEvent.setup()
@@ -1013,7 +1123,9 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Actions for GitHub" }))
+    await user.click(
+      screen.getByRole("button", { name: "Actions for GitHub, github.com in Pinned" }),
+    )
     await user.click(await screen.findByRole("menuitem", { name: "Delete link…" }))
 
     expect(
@@ -1022,7 +1134,9 @@ describe("tiles app", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(screen.getByRole("link", { name: "Open GitHub" })).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Actions for GitHub" }))
+    await user.click(
+      screen.getByRole("button", { name: "Actions for GitHub, github.com in Pinned" }),
+    )
     await user.click(await screen.findByRole("menuitem", { name: "Delete link…" }))
     await user.click(await screen.findByRole("button", { name: "Delete GitHub" }))
 
@@ -1164,7 +1278,9 @@ describe("tiles app", () => {
       "Open Linear",
     ])
 
-    const handle = screen.getByRole("button", { name: "Reorder GitHub" })
+    const handle = screen.getByRole("button", {
+      name: "Reorder GitHub, github.com in Pinned",
+    })
     handle.focus()
     await fireEvent.keyDown(handle, { key: " " })
     await fireEvent.keyDown(handle, { key: "ArrowRight" })

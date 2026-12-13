@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Button } from "@ui-sdk/svelte/button"
   import { DialogClose } from "@ui-sdk/svelte/dialog"
-  import { Field, FieldLabel } from "@ui-sdk/svelte/field"
-  import { Input } from "@ui-sdk/svelte/input"
+  import { Field, FieldError, FieldLabel } from "@ui-sdk/svelte/field"
+  import { Input, createInputController } from "@ui-sdk/svelte/input"
+  import { MAX_TITLE } from "../board"
   import { getBoardStore } from "../context"
   import type { GroupPayload } from "../types"
 
@@ -22,9 +23,23 @@
 
   // svelte-ignore state_referenced_locally
   let title = $state(existing?.title ?? "")
+  let nameError = $state("")
+
+  const nameInput = createInputController()
 
   function save(event: SubmitEvent) {
     event.preventDefault()
+    nameError = ""
+    if (!title.trim()) {
+      nameError = "Enter a group name."
+      nameInput.focus()
+      return
+    }
+    if (title.trim().length > MAX_TITLE) {
+      nameError = `Keep it to ${MAX_TITLE} characters or fewer.`
+      nameInput.focus()
+      return
+    }
     if (payload.groupId) {
       store.renameGroup(payload.groupId, title)
     } else {
@@ -34,17 +49,22 @@
   }
 </script>
 
-<form class="dialog-form" onsubmit={save}>
-  <Field>
+<form class="dialog-form" novalidate onsubmit={save}>
+  <Field invalid={nameError ? true : undefined}>
     <FieldLabel>Group name</FieldLabel>
     <Input
+      controller={nameInput}
       value={title}
-      onValueChange={(value) => (title = value)}
-      required
-      maxlength={120}
+      onValueChange={(value) => {
+        title = value
+        nameError = ""
+      }}
       autocomplete="off"
       placeholder="Work"
     />
+    {#if nameError}
+      <FieldError match>{nameError}</FieldError>
+    {/if}
   </Field>
 
   <div class="dialog-footer">

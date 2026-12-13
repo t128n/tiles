@@ -17,7 +17,7 @@
     SelectTrigger,
     SelectValue,
   } from "@ui-sdk/svelte/select"
-  import { findFolder } from "../board"
+  import { MAX_TITLE, findFolder } from "../board"
   import {
     getAppActions,
     getBoardStore,
@@ -57,8 +57,10 @@
   // svelte-ignore state_referenced_locally
   let groupId = $state(payload.groupId ?? store.board.groups[0]?.id ?? "")
   let urlError = $state("")
+  let titleError = $state("")
 
   const urlInput = createInputController()
+  const titleInput = createInputController()
 
   const groupItems = $derived(
     store.board.groups.map((entry) => ({
@@ -82,8 +84,19 @@
   function save(event: SubmitEvent) {
     event.preventDefault()
     urlError = ""
+    titleError = ""
 
     if (payload.kind === "folder") {
+      if (!title.trim()) {
+        titleError = "Enter a folder name."
+        titleInput.focus()
+        return
+      }
+      if (title.trim().length > MAX_TITLE) {
+        titleError = `Keep it to ${MAX_TITLE} characters or fewer.`
+        titleInput.focus()
+        return
+      }
       if (payload.tileId && payload.groupId) {
         store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
@@ -99,6 +112,14 @@
     if (!normalized) {
       urlError = "Enter an address like example.com."
       urlInput.focus()
+      return
+    }
+
+    // A whitespace-only link title is fine: it falls back to the site name.
+    // Over-long titles are an error, never a silent truncation.
+    if (title.trim().length > MAX_TITLE) {
+      titleError = `Keep it to ${MAX_TITLE} characters or fewer.`
+      titleInput.focus()
       return
     }
 
@@ -128,19 +149,25 @@
   }
 </script>
 
-<form class="dialog-form" onsubmit={save}>
+<form class="dialog-form" novalidate onsubmit={save}>
   {#if isFolder}
-    <Field>
+    <Field invalid={titleError ? true : undefined}>
       <FieldLabel>Folder name</FieldLabel>
       <Input
+        controller={titleInput}
         value={title}
-        onValueChange={(value) => (title = value)}
-        required
-        maxlength={120}
+        onValueChange={(value) => {
+          title = value
+          titleError = ""
+        }}
         placeholder="Dev tools"
         autocomplete="off"
       />
-      <FieldDescription>Shown above the folder’s links.</FieldDescription>
+      {#if titleError}
+        <FieldError match>{titleError}</FieldError>
+      {:else}
+        <FieldDescription>Shown above the folder’s links.</FieldDescription>
+      {/if}
     </Field>
   {:else}
     <Field invalid={urlError ? true : undefined}>
@@ -156,7 +183,6 @@
         autocomplete="off"
         spellcheck={false}
         placeholder="github.com"
-        required
         onpaste={onUrlPaste}
       />
       {#if urlError}
@@ -166,15 +192,21 @@
       {/if}
     </Field>
 
-    <Field>
+    <Field invalid={titleError ? true : undefined}>
       <FieldLabel>Title</FieldLabel>
       <Input
+        controller={titleInput}
         value={title}
-        onValueChange={(value) => (title = value)}
-        maxlength={120}
+        onValueChange={(value) => {
+          title = value
+          titleError = ""
+        }}
         autocomplete="off"
         placeholder="Leave empty to use the site name"
       />
+      {#if titleError}
+        <FieldError match>{titleError}</FieldError>
+      {/if}
     </Field>
   {/if}
 

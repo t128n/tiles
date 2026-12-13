@@ -1,8 +1,15 @@
-import { createId, createInitialBoard, parseBoard, validateBoard } from "./board"
+import {
+  MAX_TITLE,
+  createId,
+  createInitialBoard,
+  parseBoard,
+  validateBoard,
+} from "./board"
 import type { Board, FolderLink, FolderTile, Group, LinkTile, Tile } from "./types"
 import { normalizeUrl, titleFromUrl } from "./url"
 
 export const STORAGE_KEY = "tiles:v1"
+export const MAX_UNDO_ENTRIES = 5
 
 export interface StorageLike {
   getItem(key: string): string | null
@@ -28,8 +35,26 @@ function browserStorage(): StorageLike | null {
   }
 }
 
-function cleanTitle(value: string, fallback: string): string {
-  return value.trim().slice(0, 120) || fallback
+/**
+ * Required names (groups, folders): whitespace-only and over-long values are
+ * rejected, never silently replaced or truncated. `null` means "invalid";
+ * forms surface this as a FieldError before calling the store.
+ */
+function requiredTitle(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed && trimmed.length <= MAX_TITLE ? trimmed : null
+}
+
+/**
+ * Link titles are the one documented exception: an empty or whitespace-only
+ * title falls back to the site name from the URL (the form placeholder says
+ * "Leave empty to use the site name"). Over-long titles are still rejected
+ * rather than truncated, matching `validateBoard` on load.
+ */
+function linkTitle(value: string, url: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed) return titleFromUrl(url)
+  return trimmed.length <= MAX_TITLE ? trimmed : null
 }
 
 function groupWithTiles(group: Group, tiles: Tile[]): Group {
@@ -83,7 +108,7 @@ export class BoardStore {
 
   private storage: StorageLike | null
   private nextId: () => string
-  private undoBoard: Board | null = null
+  private undoStack: { label: string; board: Board }[] = []
 
   constructor(options: BoardStoreOptions = {}) {
     this.storage = options.storage === undefined ? browserStorage() : options.storage
@@ -164,27 +189,34 @@ export class BoardStore {
   }
 
   undo(): boolean {
-    if (!this.undoBoard) return false
-    const board = this.undoBoard
-    this.undoBoard = null
-    this.undoEntry = null
-    return this.commit(board)
+    const entry = this.undoStack.pop()
+    if (!entry) return false
+    this.syncUndoEntry()
+    // keepUndo: restoring one snapshot must not discard the ones below it.
+    // Each snapshot is popped once, so every entry is one-shot.
+    return this.commit(entry.board, true)
   }
 
   dismissUndo(): void {
-    this.undoBoard = null
-    this.undoEntry = null
+    this.clearUndo()
   }
 
   private rememberUndo(label: string, board: Board = this.board) {
-    this.undoBoard = board
-    this.undoEntry = { label }
+    this.undoStack.push({ label, board })
+    // Bounded stack: two quick deletes both stay undoable, older ones drop.
+    if (this.undoStack.length > MAX_UNDO_ENTRIES) this.undoStack.shift()
+    this.syncUndoEntry()
   }
 
   private clearUndo() {
-    if (!this.undoBoard && !this.undoEntry) return
-    this.undoBoard = null
-    this.undoEntry = null
+    if (this.undoStack.length === 0 && !this.undoEntry) return
+    this.undoStack = []
+    this.syncUndoEntry()
+  }
+
+  private syncUndoEntry() {
+    const top = this.undoStack[this.undoStack.length - 1]
+    this.undoEntry = top ? { label: top.label } : null
   }
 
   startFresh(): boolean {
@@ -206,7 +238,8 @@ export class BoardStore {
   }
 
   addGroup(title: string): string | null {
-    const clean = cleanTitle(title, "New group")
+    const clean = requiredTitle(title)
+    if (!clean) return null
     const group: Group = { id: this.nextId(), title: clean, tiles: [] }
     if (!this.commit({ ...this.board, groups: [...this.board.groups, group] })) {
       return null
@@ -215,7 +248,8 @@ export class BoardStore {
   }
 
   renameGroup(groupId: string, title: string): boolean {
-    const clean = cleanTitle(title, "Untitled")
+    const clean = requiredTitle(title)
+    if (!clean) return false
     let changed = false
     const groups = this.board.groups.map((group) => {
       if (group.id !== groupId) return group
@@ -258,11 +292,13 @@ export class BoardStore {
     if (!url) return null
     const group = this.board.groups.find((entry) => entry.id === groupId)
     if (!group) return null
+    const title = linkTitle(input.title, url)
+    if (!title) return null
 
     const link: LinkTile = {
       id: this.nextId(),
       kind: "link",
-      title: cleanTitle(input.title, titleFromUrl(url)),
+      title,
       url,
     }
     const next = replaceGroup(this.board, groupId, [...group.tiles, link])
@@ -282,10 +318,12 @@ export class BoardStore {
     for (const input of inputs) {
       const url = normalizeUrl(input.url)
       if (!url) return 0
+      const title = linkTitle(input.title, url)
+      if (!title) return 0
       tiles.push({
         id: this.nextId(),
         kind: "link",
-        title: cleanTitle(input.title, titleFromUrl(url)),
+        title,
         url,
       })
     }
@@ -304,10 +342,12 @@ export class BoardStore {
   addFolder(groupId: string, title: string): string | null {
     const group = this.board.groups.find((entry) => entry.id === groupId)
     if (!group) return null
+    const clean = requiredTitle(title)
+    if (!clean) return null
     const folder: FolderTile = {
       id: this.nextId(),
       kind: "folder",
-      title: cleanTitle(title, "Folder"),
+      title: clean,
       links: [],
     }
     const next = replaceGroup(this.board, groupId, [...group.tiles, folder])
@@ -326,18 +366,22 @@ export class BoardStore {
     if (!source || !target || !tile) return false
 
     if (tile.kind === "folder") {
+      const clean = requiredTitle(update.title)
+      if (!clean) return false
       const nextTile: FolderTile = {
         ...tile,
-        title: cleanTitle(update.title, "Folder"),
+        title: clean,
       }
       return this.writeTile(source, target, nextTile)
     }
 
     const url = normalizeUrl(update.url ?? tile.url)
     if (!url) return false
+    const clean = linkTitle(update.title, url)
+    if (!clean) return false
     const nextTile: LinkTile = {
       ...tile,
-      title: cleanTitle(update.title, titleFromUrl(url)),
+      title: clean,
       url,
     }
     return this.writeTile(source, target, nextTile)
@@ -412,9 +456,11 @@ export class BoardStore {
     const url = normalizeUrl(input.url)
     if (!url) return null
 
+    const title = linkTitle(input.title, url)
+    if (!title) return null
     const link: FolderLink = {
       id: this.nextId(),
-      title: cleanTitle(input.title, titleFromUrl(url)),
+      title,
       url,
     }
     return this.updateFolderLinks(folderId, [...folder.links, link]) ? link.id : null
@@ -430,9 +476,11 @@ export class BoardStore {
     if (!folder || !link) return false
     const url = normalizeUrl(input.url)
     if (!url) return false
+    const title = linkTitle(input.title, url)
+    if (!title) return false
     const next: FolderLink = {
       ...link,
-      title: cleanTitle(input.title, titleFromUrl(url)),
+      title,
       url,
     }
     return this.updateFolderLinks(
