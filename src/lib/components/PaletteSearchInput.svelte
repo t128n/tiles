@@ -2,7 +2,10 @@
   import { command } from "@ui-sdk/core/command"
   import { createParts } from "@ui-sdk/svelte/primitive"
   import "rich-input"
-  import { attachRichInputMediator } from "../richMediator"
+  import {
+    attachRichInputMediator,
+    hideRichInputSuggestions,
+  } from "../richMediator"
 
   interface Props {
     id?: string
@@ -11,10 +14,19 @@
     groups: string[]
     hosts: string[]
     folders: string[]
+    /** Deeplink palette-request nonce: changes only on external requests, never on typing. */
+    syncKey?: number
   }
 
-  let { id, "aria-label": ariaLabel, placeholder, groups, hosts, folders }: Props =
-    $props()
+  let {
+    id,
+    "aria-label": ariaLabel,
+    placeholder,
+    groups,
+    hosts,
+    folders,
+    syncKey,
+  }: Props = $props()
 
   // The Command field, rendered as a <rich-input> instead of a bare input:
   // same query state, highlight and keyboard behaviour, plus rich-input's
@@ -36,6 +48,16 @@
     const el = wrap?.querySelector<HTMLElement>("rich-input")
     if (!el) return
     return attachRichInputMediator(el)
+  })
+
+  // An external deeplink query replaces the field text programmatically, so
+  // rich-input never fires `input` for the mediator to reconcile against:
+  // dismiss any suggestion popover left over from the previous query. Typing,
+  // which replaces the hash without a new request nonce, is unaffected.
+  $effect(() => {
+    if (syncKey === undefined) return
+    const el = wrap?.querySelector<HTMLElement>("rich-input")
+    if (el) hideRichInputSuggestions(el)
   })
 
   // <datalist label> is rich-input config, not standard HTML.
