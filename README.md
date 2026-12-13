@@ -100,7 +100,7 @@ bun install
 bun run dev
 ```
 
-The dev server runs at `http://localhost:5173/tiles/app/` because the app's production base path is `/tiles/app/`.
+The dev server runs at `http://localhost:5173/tiles/app/` because the app's production base path is `/tiles/app/`. The landing page is served in dev at `http://localhost:5173/tiles/` too (a dev-only Vite middleware serves `landing/` and `media/` there, mirroring `scripts/build-site.mjs`); production output is unchanged.
 
 ```bash
 bun run check   # svelte-check + TypeScript

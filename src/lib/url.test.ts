@@ -28,6 +28,16 @@ describe("URLs", () => {
     expect(normalizeUrl("   ")).toBeNull()
   })
 
+  test("rejects addresses whose normalized href is over the board URL limit", () => {
+    const atLimit = `https://example.com/${"a".repeat(4076)}`
+    expect(atLimit).toHaveLength(4096)
+    expect(normalizeUrl(atLimit)).toBe(atLimit)
+
+    expect(normalizeUrl(`https://example.com/${"a".repeat(5000)}`)).toBeNull()
+    // Raw input within the limit but the https:// prefix pushes the href over.
+    expect(normalizeUrl(`example.com/${"a".repeat(4084)}`)).toBeNull()
+  })
+
   test("derives hostnames, titles and favicons", () => {
     expect(hostnameOf("https://www.github.com/a")).toBe("github.com")
     expect(titleFromUrl("https://www.github.com/a")).toBe("github.com")
