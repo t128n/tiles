@@ -1329,6 +1329,171 @@ body {
   font-size: 12px;
 }
 
+.settings-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px 0;
+  min-width: 0;
+}
+
+/* While a palette/theme is applied, jump straight to the new colours
+   instead of animating through muddy intermediate blends. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+.palette-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+/* Preset cards override the 32px control height: thumb + name must fit. */
+.palette-preset-grid .palette-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  overflow: visible;
+}
+
+.palette-preset-grid .palette-preset:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.palette-thumb {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.palette-preset[aria-pressed="true"] .palette-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.palette-thumb-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 55%;
+  height: 100%;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.palette-thumb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+
+.palette-thumb-bar {
+  width: 70%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+
+.palette-preset-name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.palette-preset[aria-pressed="true"] .palette-preset-name {
+  font-weight: 600;
+}
+
+.palette-color-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 1fr) 32px 124px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.palette-color-label {
+  min-width: 0;
+}
+
+.palette-color-input {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+/* Beats the generic dialog-input surface-raised background: hex text
+   must sit on the canvas-derived surface its colour was derived for. */
+.settings-palette .palette-color-row .palette-hex-input {
+  width: 124px;
+  min-width: 0;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-transform: lowercase;
+}
+
+@media (max-width: 560px) {
+  .palette-preset-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .palette-color-row {
+    grid-template-columns: minmax(96px, 1fr) 32px 104px;
+  }
+
+  .settings-palette .palette-color-row .palette-hex-input {
+    width: 104px;
+  }
+}
+
+.palette-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.palette-code-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.settings-palette .palette-code-row .palette-code-input {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.palette-code-row .palette-code-button {
+  height: 32px;
+  font-size: 13px;
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+
 .settings-row-owners {
   flex-direction: column;
   align-items: stretch;
