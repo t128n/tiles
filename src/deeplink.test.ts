@@ -96,6 +96,33 @@ describe("deeplinks", () => {
     ).toHaveValue("git")
   })
 
+  test("a palette deeplink replaces Settings instead of stacking over it", async () => {
+    seed()
+    history.replaceState(null, "", "#/settings/general")
+    render(App)
+
+    expect(
+      await screen.findByRole("dialog", { name: "Settings" }),
+    ).toBeInTheDocument()
+
+    history.pushState(null, "", "#/palette?q=git")
+    window.dispatchEvent(new Event("hashchange"))
+
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    expect(
+      within(palette).getByLabelText(
+        "Search tiles, the web, or run a command",
+      ),
+    ).toHaveValue("git")
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    expect(location.hash).toBe("#/palette?q=git")
+  })
+
   test("loads bulk add seeded from the hash, without submitting", async () => {
     seed()
     history.replaceState(
