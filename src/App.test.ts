@@ -1952,6 +1952,46 @@ describe("tiles app", () => {
     }
   })
 
+  test("enlarges tool hit areas to 44px under coarse pointers only (#50)", () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+    const blockStart = appCss.indexOf("@media (pointer: coarse)")
+    expect(blockStart).toBeGreaterThan(-1)
+    const block = appCss.slice(blockStart).match(/@media \(pointer: coarse\) \{[\s\S]*?\n\}/)?.[0]
+    expect(block).toBeTruthy()
+
+    const ruleFor = (selector: string) =>
+      block?.match(new RegExp(`${selector.replace(".", "\\.")}[^}]*\\}`))?.[0] ?? ""
+
+    // Tile/group menus and the stream refresh: 44px boxes, glyph kept centred
+    // by negative margins that preserve the desktop layout footprint.
+    for (const selector of [".cell-menu", ".grp-menu", ".stream-refresh"]) {
+      const rule = ruleFor(selector)
+      expect(rule, selector).toContain("width: 44px;")
+      expect(rule, selector).toContain("height: 44px;")
+      expect(rule, selector).toContain("margin: -12px;")
+    }
+
+    // Drag grips share the .grip base (24px, touch-action retained) at 44px.
+    expect(ruleFor(".grip")).toContain("width: 44px;")
+    expect(ruleFor(".cell-grip")).toContain("margin: -10px;")
+    expect(appCss).toContain("touch-action: none;")
+
+    // Folder-row tools are absolutely positioned: 44px boxes re-centred on
+    // the old glyph centres instead of margins.
+    const folderMenu = ruleFor(".folder-link-menu")
+    expect(folderMenu).toContain("width: 44px;")
+    expect(folderMenu).toContain("top: -4px;")
+    expect(folderMenu).toContain("right: 18px;")
+    const rowGrip = ruleFor(".row-grip")
+    expect(rowGrip).toContain("width: 44px;")
+    expect(rowGrip).toContain("top: -4px;")
+    expect(rowGrip).toContain("right: -7px;")
+
+    // Desktop base sizes stay quiet: grips remain 24px outside the query.
+    const gripBase = appCss.match(/^\.grip \{[^}]*\}/m)?.[0] ?? ""
+    expect(gripBase).toContain("width: 24px;")
+  })
+
   test("renders no dock controls and opens the palette from the keyboard", async () => {
     const user = userEvent.setup()
     render(App)

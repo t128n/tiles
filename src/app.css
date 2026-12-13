@@ -951,6 +951,58 @@ body {
   opacity: 1;
 }
 
+/*
+  Coarse pointers: the quiet 20–26px tools above get ≥44px hit areas (#50),
+  coordinated with the feed refresh buttons (#38 item 4). Glyphs keep their
+  desktop size and centre: negative margins keep the in-flow layout footprint
+  (the extra area is transparent), and the absolutely positioned folder-row
+  tools are re-centred on their old glyph centres. Desktop/fine-pointer
+  rules above are untouched. The descendant selectors outrank the
+  components' single-class base rules and the later taste `.icon-button`
+  width, whatever the stylesheet order.
+*/
+@media (pointer: coarse) {
+  .grip {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .cell-tools .cell-grip,
+  .grp-tools .grp-grip {
+    margin: -10px;
+  }
+
+  .cell-tools .cell-menu,
+  .grp-tools .grp-menu,
+  .stream-head .stream-refresh {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px;
+  }
+
+  .folder-link-row .folder-link-menu {
+    top: -4px;
+    right: 18px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .folder-link-row .row-grip {
+    top: -4px;
+    right: -7px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .folder-footer {
   display: flex;
   padding-top: 5px;
