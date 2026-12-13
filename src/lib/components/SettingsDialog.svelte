@@ -54,7 +54,7 @@
     DEFAULT_AI_PROMPTS,
     PROMPT_VARIABLES,
     aiProvider,
-    validCustomUrl,
+    customDeepLinkError,
     type AiPrompts,
   } from "../ai"
   import type { PwaStore } from "../pwa.svelte"
@@ -99,9 +99,7 @@
   const owners = $derived(settings.value.githubOwners)
   const provider = $derived(aiProvider(settings.value.aiProvider))
   const customUrlError = $derived(
-    settings.value.aiProvider === "custom" && settings.value.aiCustomUrl
-      ? validCustomUrl(settings.value.aiCustomUrl)
-      : null,
+    customDeepLinkError(settings.value.aiProvider, settings.value.aiCustomUrl),
   )
 
   const promptRows: { key: keyof AiPrompts; label: string }[] = [

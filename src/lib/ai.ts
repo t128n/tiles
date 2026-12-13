@@ -234,6 +234,17 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
     }
   }
 
+  // An empty custom deep link has no destination to open: surface the
+  // configuration error instead of an error-null fallback AiLink mislabels.
+  if (provider.id === "custom" && !template.trim()) {
+    return {
+      href: "",
+      prompt,
+      copyPrompt: true,
+      error: validCustomUrl(template),
+    }
+  }
+
   const hasToken = template.includes(PROMPT_TOKEN)
   const fallback: AiLink = {
     href: template && !hasToken ? template : provider.url,
@@ -257,6 +268,22 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
   return { href, prompt, copyPrompt: !provider.prefill, error: null }
 }
 
+/**
+ * Title for a TL;DR link. Names the provider the href actually opens: with
+ * no href and no provider URL (unconfigured Custom), AiLink substitutes the
+ * Duck.ai fallback, so the title must say Duck.ai — or surface the error.
+ */
+export function aiLinkTitle(link: AiLink, provider: AiProvider): string {
+  if (link.error) return `TL;DR — ${link.error}`
+  const destination =
+    link.href || provider.url
+      ? provider.label
+      : aiProvider(DEFAULT_AI_PROVIDER).label
+  return link.copyPrompt
+    ? `TL;DR — copies the prompt and opens ${destination}`
+    : `TL;DR — opens ${destination} with the prompt`
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value)
@@ -277,4 +304,14 @@ export function validCustomUrl(value: string): string | null {
     return "The link must be an http or https URL."
   }
   return null
+}
+
+/** Settings error for the selected provider; only Custom needs a deep link. */
+export function customDeepLinkError(
+  providerId: string,
+  customUrl: string,
+): string | null {
+  return aiProvider(providerId).id === "custom"
+    ? validCustomUrl(customUrl)
+    : null
 }
