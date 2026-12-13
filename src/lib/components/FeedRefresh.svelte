@@ -72,6 +72,16 @@
     }
   }
 
+  /* Coarse pointers get a 44px hit area; the glyph and the quiet fine-pointer
+     20px box above are unchanged. Coordinated with the tile-tool targets in
+     #50: this is the one sizing rule for the stream refresh buttons. */
+  @media (pointer: coarse) {
+    :global(.stream-refresh) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :global(.feed-refresh-spin) {
       animation: none;

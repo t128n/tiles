@@ -96,6 +96,7 @@
             <span class="skeleton skeleton-title"></span>
             <span class="skeleton skeleton-meta"></span>
           </div>
+          <span class="row-pic skeleton"></span>
         </li>
       {/each}
     </ul>

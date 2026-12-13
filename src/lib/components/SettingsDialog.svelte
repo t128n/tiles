@@ -201,8 +201,32 @@
       settings.update({ githubOwners: result.owners })
     }
     ownerError = result.error
-    if (!result.error || result.added.length > 0) {
+    if (!result.error) {
       ownerInput = ""
+    } else if (result.added.length > 0) {
+      // Partial add: keep only the rejected candidates in the field, so the
+      // error still refers to visible, editable text. Added handles are
+      // already in the list and its chips. Consume one matching candidate
+      // per added handle, so a repeated token stays when it was rejected
+      // as a duplicate of the copy that was added.
+      const added = [...result.added]
+      const kept = ownerInput
+        .split(/[\s,]+/)
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .filter((candidate) => {
+          const index = added.findIndex(
+            (entry) => entry.toLowerCase() === candidate.toLowerCase(),
+          )
+          if (index >= 0) {
+            added.splice(index, 1)
+            return false
+          }
+          return true
+        })
+      if (kept.length > 0) {
+        ownerInput = kept.join(", ")
+      }
     }
   }
 
@@ -648,7 +672,11 @@
                         onkeydown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault()
-                            commitAddOwners()
+                            // Match the disabled Add button at the cap:
+                            // Enter is a no-op there, not a submit+error.
+                            if (owners.length < GITHUB_OWNER_LIMIT) {
+                              commitAddOwners()
+                            }
                           }
                         }}
                         type="text"

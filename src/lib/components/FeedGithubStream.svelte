@@ -126,6 +126,9 @@
 {/snippet}
 
 <section class="stream dashboard-stream" aria-label="GitHub" aria-busy={feed.githubStatus === "loading"}>
+  {#if items.length > 0}
+    <a class="skip-link" href="#github-results-end">Skip GitHub results</a>
+  {/if}
   <div class="stream-head">
     <h2 class="stream-label">GitHub</h2>
     <FeedRefresh
@@ -166,6 +169,7 @@
             <span class="skeleton skeleton-title"></span>
             <span class="skeleton skeleton-meta"></span>
           </div>
+          <span class="row-pic skeleton"></span>
         </li>
       {/each}
     </ul>
@@ -181,6 +185,10 @@
 
   {#if feed.githubHasMore}
     <div bind:this={sentinel} class="stream-sentinel" aria-hidden="true"></div>
+  {/if}
+
+  {#if items.length > 0}
+    <div id="github-results-end" class="stream-end" tabindex="-1"></div>
   {/if}
 </section>
 
@@ -198,6 +206,15 @@
 
   .stream-sentinel {
     height: 1px;
+  }
+
+  .stream-end {
+    height: 1px;
+  }
+
+  .stream-end:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   /* ui-sdk renders the button, so this one class is global. */
