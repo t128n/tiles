@@ -91,12 +91,14 @@
         saved = store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
         const targetGroupId = groupId || actions.ensureGroup()
-        if (!targetGroupId) return
+        if (!targetGroupId) {
+          formError = "Couldn’t save this folder."
+          return
+        }
         saved = store.addFolder(targetGroupId, title)
       }
       if (!saved) {
-        formError =
-          "Couldn’t save this folder. The board may have reached its limit."
+        formError = "Couldn’t save this folder."
         return
       }
       onclose()
@@ -131,14 +133,22 @@
         { title, url: normalized },
         groupId,
       )
+    } else if (payload.folderId || payload.tileId) {
+      // A folder/tile destination without its group must never fall
+      // through to a top-level add, which would silently misplace it.
+      // (The deeplink shell rejects such routes; this is defense in depth.)
+      formError = "Couldn’t save this link."
+      return
     } else {
       const targetGroupId = groupId || actions.ensureGroup()
-      if (!targetGroupId) return
+      if (!targetGroupId) {
+        formError = "Couldn’t save this link."
+        return
+      }
       saved = store.addLink(targetGroupId, { title, url: normalized })
     }
     if (!saved) {
-      formError =
-        "Couldn’t save this link. The board may have reached its limit."
+      formError = "Couldn’t save this link."
       return
     }
     onclose()
@@ -208,7 +218,12 @@
       <Select
         items={groupItems}
         value={groupId}
-        onValueChange={(value) => value && (groupId = value)}
+        onValueChange={(value) => {
+          if (value) {
+            groupId = value
+            formError = ""
+          }
+        }}
       >
         <SelectTrigger>
           <SelectValue placeholder="Choose a group" />
