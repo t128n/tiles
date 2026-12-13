@@ -108,6 +108,9 @@ describe("settings", () => {
       "anthropics",
       "openai",
       "pithings",
+      "prime-radiant-inc",
+      "R44VC0RP",
+      "kitlangton",
     ])
 
     const stored = createSettingsStore({

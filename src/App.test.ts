@@ -490,7 +490,7 @@ describe("tiles app", () => {
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
 
-    expect(within(settings).getByText(/\(6\/10\)/)).toBeInTheDocument()
+    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
     for (const owner of [
       "vercel-labs",
       "anomalyco",
@@ -498,6 +498,9 @@ describe("tiles app", () => {
       "anthropics",
       "openai",
       "pithings",
+      "prime-radiant-inc",
+      "R44VC0RP",
+      "kitlangton",
     ]) {
       await user.click(
         within(settings).getByRole("button", { name: `Remove ${owner}` }),
@@ -1353,12 +1356,12 @@ describe("tiles app", () => {
     expect(
       within(settings).queryByText("Invalid GitHub handle “-bad”."),
     ).not.toBeInTheDocument()
-    expect(within(settings).getByText(/\(6\/10\)/)).toBeInTheDocument()
+    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
     expect(
       within(settings).getByRole("button", { name: "Remove vercel-labs" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove pithings" }),
+      within(settings).getByRole("button", { name: "Remove kitlangton" }),
     ).toBeInTheDocument()
 
     await user.type(resetOwners, "-still-bad{Enter}")
@@ -1384,6 +1387,9 @@ describe("tiles app", () => {
       "anthropics",
       "openai",
       "pithings",
+      "prime-radiant-inc",
+      "R44VC0RP",
+      "kitlangton",
     ])
   })
 

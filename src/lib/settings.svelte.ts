@@ -18,6 +18,9 @@ export const DEFAULT_GITHUB_OWNERS = [
   "anthropics",
   "openai",
   "pithings",
+  "prime-radiant-inc",
+  "R44VC0RP",
+  "kitlangton",
 ]
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
