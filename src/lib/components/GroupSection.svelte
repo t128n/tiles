@@ -18,6 +18,7 @@
     MenuSeparator,
     MenuTrigger,
   } from "@ui-sdk/svelte/menu"
+  import { countGroupTiles } from "../board"
   import { getAppActions, getBoardStore } from "../context"
   import { SortableHandle, SortableItem, SortableRoot } from "../sortable-parts"
   import TileCard from "./TileCard.svelte"
@@ -49,7 +50,7 @@
 
   function deleteGroup() {
     if (!group) return
-    const count = group.tiles.length
+    const count = countGroupTiles(group)
     const title = group.title
     actions.confirm({
       title: `Delete “${title}”?`,
@@ -215,7 +216,7 @@
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-s);
     background: transparent;
     color: var(--muted);
     cursor: pointer;
@@ -256,7 +257,7 @@
     height: 72px;
     padding: 0;
     border: 1px dashed var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-s);
     background: transparent;
     color: var(--accent-warm);
     cursor: pointer;

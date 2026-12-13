@@ -8,6 +8,7 @@ import {
   extendGithubFeed,
   refreshGithubFeed,
   startGithubFeed,
+  type GithubError,
   type GithubFeedSession,
   type GithubItem,
   UNGH_BASE,
@@ -40,7 +41,7 @@ export function createFeedData() {
   let meta = $state.raw<Record<string, RepoMeta>>({})
   let hnStatus = $state<FeedStatus>("loading")
   let githubStatus = $state<FeedStatus>("loading")
-  let githubErrors = $state.raw<string[]>([])
+  let githubErrors = $state.raw<GithubError[]>([])
 
   const githubItems = $derived(githubSession?.items ?? [])
 
@@ -87,7 +88,7 @@ export function createFeedData() {
         : await startGithubFeed(following, { signal: current.signal })
       if (current.signal.aborted) return
       githubSession = next
-      githubErrors = next.errors.map((error) => error.message)
+      githubErrors = [...next.errors]
       githubStatus = "ready"
     } catch {
       if (current.signal.aborted) return
@@ -106,7 +107,7 @@ export function createFeedData() {
       })
       if (githubSession !== session) return
       githubSession = next
-      githubErrors = next.errors.map((error) => error.message)
+      githubErrors = [...next.errors]
     } catch {
       // A failed extension keeps the loaded rows; scrolling retries.
     } finally {
