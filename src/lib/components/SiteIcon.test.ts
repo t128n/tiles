@@ -27,7 +27,7 @@ describe("SiteIcon", () => {
     expect(img).not.toHaveAttribute("data-loading")
   })
 
-  test("probes /apple-touch-icon.png, /favicon.ico, /assets/favicon.ico in order before falling back", async () => {
+  test("probes /apple-touch-icon.png, /favicon.svg, /favicon.ico, /assets/favicon.ico in order before falling back", async () => {
     const { container } = render(SiteIcon, {
       url: "https://fallback.example/app",
       title: "Fallback",
@@ -37,6 +37,13 @@ describe("SiteIcon", () => {
     expect(img).toHaveAttribute(
       "src",
       "https://fallback.example/apple-touch-icon.png",
+    )
+    expect(container.querySelector(".site-icon-letter")).toBeInTheDocument()
+
+    await fireEvent.error(img)
+    expect(img).toHaveAttribute(
+      "src",
+      "https://fallback.example/favicon.svg",
     )
     expect(container.querySelector(".site-icon-letter")).toBeInTheDocument()
 
@@ -67,7 +74,10 @@ describe("SiteIcon", () => {
 
     const firstImg = first.container.querySelector("img")!
     await fireEvent.error(firstImg)
-    expect(firstImg).toHaveAttribute("src", "https://cached.example/favicon.ico")
+    expect(firstImg).toHaveAttribute(
+      "src",
+      "https://cached.example/favicon.svg",
+    )
     await fireEvent.load(firstImg)
     first.unmount()
 
@@ -77,7 +87,10 @@ describe("SiteIcon", () => {
     })
 
     const secondImg = second.container.querySelector("img")!
-    expect(secondImg).toHaveAttribute("src", "https://cached.example/favicon.ico")
+    expect(secondImg).toHaveAttribute(
+      "src",
+      "https://cached.example/favicon.svg",
+    )
     expect(second.container.querySelector(".site-icon-letter")).toBeInTheDocument()
   })
 
@@ -88,6 +101,7 @@ describe("SiteIcon", () => {
     })
 
     const firstImg = first.container.querySelector("img")!
+    await fireEvent.error(firstImg)
     await fireEvent.error(firstImg)
     await fireEvent.error(firstImg)
     await fireEvent.error(firstImg)
@@ -132,8 +146,69 @@ describe("SiteIcon", () => {
     })
     expect(view.container.querySelector("img")).toHaveAttribute(
       "src",
-      "https://third.example/assets/favicon.ico",
+      "https://third.example/favicon.ico",
     )
+  })
+
+  test("insets a low-resolution icon in a large frame instead of upscaling it to mush", async () => {
+    const { container } = render(SiteIcon, {
+      url: "https://www.youtube.com/watch",
+      title: "YouTube",
+      size: 72,
+    })
+
+    const img = container.querySelector("img")!
+    Object.defineProperty(img, "naturalWidth", {
+      value: 16,
+      configurable: true,
+    })
+    await fireEvent.load(img)
+
+    expect(container.querySelector(".site-icon-wrap")).toHaveAttribute(
+      "data-low-res",
+    )
+    expect(img).toHaveAttribute("width", "32")
+    expect(img).toHaveStyle({ width: "32px", height: "32px" })
+  })
+
+  test("keeps a hi-resolution icon full-frame", async () => {
+    const { container } = render(SiteIcon, {
+      url: "https://x.com/home",
+      title: "X",
+      size: 72,
+    })
+
+    const img = container.querySelector("img")!
+    Object.defineProperty(img, "naturalWidth", {
+      value: 180,
+      configurable: true,
+    })
+    await fireEvent.load(img)
+
+    expect(container.querySelector(".site-icon-wrap")).not.toHaveAttribute(
+      "data-low-res",
+    )
+    expect(img).toHaveAttribute("width", "72")
+  })
+
+  test("does not inset icons in small frames", async () => {
+    const { container } = render(SiteIcon, {
+      url: "https://example.com/docs",
+      title: "Example Docs",
+      size: 18,
+    })
+
+    const img = container.querySelector("img")!
+    Object.defineProperty(img, "naturalWidth", {
+      value: 16,
+      configurable: true,
+    })
+    await fireEvent.load(img)
+
+    expect(container.querySelector(".site-icon-wrap")).not.toHaveAttribute(
+      "data-low-res",
+    )
+    expect(img).toHaveAttribute("width", "18")
   })
 
   test("keeps the loaded icon visible when url changes to another path on the same origin", async () => {

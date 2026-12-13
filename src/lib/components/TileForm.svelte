@@ -22,6 +22,7 @@
     getAppActions,
     getBoardStore,
   } from "../context"
+  import { looksLikeMarkdownBoard } from "../markdown"
   import { hasMultipleUrls } from "../search/paste"
   import type { FolderLink, Tile, TilePayload } from "../types"
   import { normalizeUrl } from "../url"
@@ -71,7 +72,7 @@
   function onUrlPaste(event: ClipboardEvent) {
     if (payload.folderId) return
     const text = event.clipboardData?.getData("text") ?? ""
-    if (!hasMultipleUrls(text)) return
+    if (!looksLikeMarkdownBoard(text) && !hasMultipleUrls(text)) return
     event.preventDefault()
     actions.openBulkAdd(text, groupId || undefined)
     // The bulk dialog opens once this one has closed, so two never overlap.

@@ -18,13 +18,13 @@ Start typing anywhere outside a field, press <kbd>/</kbd>, or use <kbd>Ctrl</kbd
 
 Drag a group or a tile by its grip handle to reorder it. With the keyboard, focus a grip handle, press <kbd>Space</kbd>, use the arrow keys, then press <kbd>Space</kbd> again.
 
-Rename or delete a tile from its actions button. A delete, a reset and an import can be undone for ten seconds from the toast at the bottom of the page.
+Rename or delete a tile from its actions button. A delete, a reset, an import and a pasted Markdown board can each be undone for ten seconds from the toast at the bottom of the page.
 
 ## Search, paste and streams
 
 The palette evaluates arithmetic: type `18*3` or `sqrt(144)` and the result appears as the first action; choosing it copies the number.
 
-Paste a list of addresses into the URL field of Add link, or choose Add links in the palette, to add them all to one group at once. Undo removes the whole batch.
+Paste a list of addresses into the URL field of Add link, or choose Add links in the palette, to add them all to one group at once. Paste tiles Markdown there instead and its groups are added as new groups. Undo removes the whole batch.
 
 Hacker News and GitHub are always on. Hacker News shows rank, domain, points, comments and a TL;DR link. GitHub shows recent releases and new repositories for the owners you follow; add or remove owners inline in the stream, or enter users or organisations such as `vercel-labs` in Settings. Up to ten owners, separated by commas.
 

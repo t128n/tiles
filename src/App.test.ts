@@ -422,6 +422,67 @@ describe("tiles app", () => {
     )
   })
 
+  test("adds a pasted Markdown board as new groups in one undoable step", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("Add links…"))
+
+    const dialog = await screen.findByRole("dialog", { name: "Add links" })
+    const field = within(dialog).getByLabelText("URLs")
+    await user.click(field)
+    await user.paste("## Imported\n- [Example](https://example.com/)\n")
+
+    expect(within(dialog).getByText("1 group · 1 link · 0 folders")).toBeInTheDocument()
+    expect(within(dialog).queryByText("Group")).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole("button", { name: "Add 1 group" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Add links" })).not.toBeInTheDocument(),
+    )
+
+    expect(screen.getByRole("heading", { name: "Imported" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open Example" })).toHaveAttribute(
+      "href",
+      "https://example.com/",
+    )
+    expect(screen.getByText("Added 1 group")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("heading", { name: "Imported" }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  test("shows the parser error for pasted Markdown that is not a board", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("Add links…"))
+
+    const dialog = await screen.findByRole("dialog", { name: "Add links" })
+    const field = within(dialog).getByLabelText("URLs")
+    await user.click(field)
+    await user.paste("## Imported\njust prose\n")
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Line 2:")
+    expect(
+      within(dialog).getByRole("button", { name: "Add 0 groups" }),
+    ).toBeDisabled()
+  })
+
   test("offers Add links in the command palette", async () => {
     seed(seeded)
     const user = userEvent.setup()
@@ -1361,6 +1422,39 @@ describe("tiles app", () => {
     expect(within(settings).queryByText("Search engine")).not.toBeInTheDocument()
   })
 
+  test("replaces the board with an imported Markdown file, with undo", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(within(settings).getByRole("button", { name: "Data" }))
+
+    const markdown = "## Imported\n- [Example](https://example.com/)\n"
+    const file = new File([markdown], "tiles.md", { type: "text/markdown" })
+    Object.defineProperty(file, "text", { value: async () => markdown })
+    const fileInput = settings.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    await user.upload(fileInput, file)
+
+    expect(
+      await within(settings).findByText("tiles.md · 1 group · 1 link · 0 folders"),
+    ).toBeInTheDocument()
+    // Nothing changes until the replacement is confirmed.
+    expect(screen.queryByRole("heading", { name: "Imported" })).not.toBeInTheDocument()
+
+    await user.click(within(settings).getByRole("button", { name: "Replace board" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+
+    expect(screen.getByRole("heading", { name: "Imported" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Pinned" })).not.toBeInTheDocument()
+    expect(screen.getByText("Imported a backup")).toBeInTheDocument()
+  })
+
   test("clears search and import state when Settings closes", async () => {
     const user = userEvent.setup()
     render(App)
@@ -1370,11 +1464,11 @@ describe("tiles app", () => {
     await user.click(within(settings).getByRole("button", { name: "Data" }))
 
     const fileInput = settings.querySelector('input[type="file"]') as HTMLInputElement
-    const invalidFile = new File(["{broken"], "broken.json", {
-      type: "application/json",
+    const invalidFile = new File(["just prose"], "broken.md", {
+      type: "text/markdown",
     })
     Object.defineProperty(invalidFile, "text", {
-      value: async () => "{broken",
+      value: async () => "just prose",
     })
     await user.upload(fileInput, invalidFile)
     expect(await within(settings).findByRole("alert")).toBeInTheDocument()

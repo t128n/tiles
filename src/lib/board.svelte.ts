@@ -1,4 +1,4 @@
-import { createId, createInitialBoard, parseBoard } from "./board"
+import { createId, createInitialBoard, parseBoard, validateBoard } from "./board"
 import type { Board, FolderLink, FolderTile, Group, LinkTile, Tile } from "./types"
 import { normalizeUrl, titleFromUrl } from "./url"
 
@@ -34,6 +34,22 @@ function cleanTitle(value: string, fallback: string): string {
 
 function groupWithTiles(group: Group, tiles: Tile[]): Group {
   return { ...group, tiles }
+}
+
+function reminted(groups: Group[], nextId: () => string): Group[] {
+  return groups.map((group) => ({
+    ...group,
+    id: nextId(),
+    tiles: group.tiles.map((tile) =>
+      tile.kind === "folder"
+        ? {
+            ...tile,
+            id: nextId(),
+            links: tile.links.map((link) => ({ ...link, id: nextId() })),
+          }
+        : { ...tile, id: nextId() },
+    ),
+  }))
 }
 
 function replaceGroup(board: Board, groupId: string, tiles: Tile[]): Board {
@@ -132,6 +148,19 @@ export class BoardStore {
   replaceBoard(next: Board): boolean {
     this.rememberUndo("Imported a backup")
     return this.commit(next, true)
+  }
+
+  appendBoard(next: Board): boolean {
+    if (this.loadError || next.groups.length === 0) return false
+    const merged = validateBoard({
+      version: 1,
+      groups: [...this.board.groups, ...reminted(next.groups, this.nextId)],
+    })
+    if (!merged.ok) return false
+    this.rememberUndo(
+      `Added ${next.groups.length} ${next.groups.length === 1 ? "group" : "groups"}`,
+    )
+    return this.commit(merged.board, true)
   }
 
   undo(): boolean {

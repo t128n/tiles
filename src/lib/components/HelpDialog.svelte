@@ -138,8 +138,8 @@
           {#if active === "prompts"}
             <p class="help-lede">
               Copy the prompt into an agent session. It reads your local browser
-              history with shell commands and ends with a URL list that you
-              paste into the board yourself.
+              history with shell commands and ends with a tiles Markdown board
+              that you paste into Add links yourself.
             </p>
             <PromptList />
           {:else}

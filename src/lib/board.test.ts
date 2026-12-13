@@ -297,6 +297,46 @@ describe("board store", () => {
     ])
   })
 
+  test("appends a parsed board with fresh ids, in one undoable step", () => {
+    const storage = memory(seedBoard())
+    const store = createBoardStore({ storage, createId: ids() })
+    const incoming = seedBoard()
+
+    expect(store.appendBoard(incoming)).toBe(true)
+    expect(store.board.groups.map((group) => group.title)).toEqual([
+      "Pinned",
+      "Work",
+      "Pinned",
+      "Work",
+    ])
+    // Incoming ids collided with the seeded ids; appendBoard reminted them.
+    const allIds = store.board.groups.flatMap((group) => [
+      group.id,
+      ...group.tiles.flatMap((tile) => [
+        tile.id,
+        ...(tile.kind === "folder" ? tile.links.map((link) => link.id) : []),
+      ]),
+    ])
+    expect(new Set(allIds).size).toBe(allIds.length)
+    expect(store.board.groups[0].id).toBe("g1")
+    expect(store.board.groups[2].id).not.toBe("g1")
+    expect(store.undoEntry).toEqual({ label: "Added 2 groups" })
+    expect(JSON.parse(storage.value ?? "{}").groups).toHaveLength(4)
+
+    expect(store.undo()).toBe(true)
+    expect(store.board.groups.map((group) => group.title)).toEqual([
+      "Pinned",
+      "Work",
+    ])
+  })
+
+  test("appends nothing for an empty board", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+    expect(store.appendBoard({ version: 1, groups: [] })).toBe(false)
+    expect(store.board.groups).toHaveLength(2)
+    expect(store.undoEntry).toBeNull()
+  })
+
   test("dismisses a pending undo", () => {
     const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
     store.removeTile("g1", "l1")
