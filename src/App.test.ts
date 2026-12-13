@@ -12,6 +12,14 @@ function seed(board: Board) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(board))
 }
 
+/** Typing must target the palette field's shadow input, not its rich-input host. */
+function paletteSearchField(palette: HTMLElement) {
+  const host = within(palette).getByLabelText(
+    "Search tiles, the web, or run a command",
+  )
+  return host.shadowRoot?.querySelector("input") ?? host
+}
+
 const seeded: Board = {
   version: 1,
   groups: [
@@ -360,10 +368,7 @@ describe("tiles app", () => {
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
-    const search = within(palette).getByLabelText(
-      "Search tiles, the web, or run a command",
-    )
-    await user.type(search, "18*3")
+    await user.type(paletteSearchField(palette), "18*3")
 
     const action = within(palette).getByRole("option", { name: /Copy 54/ })
     expect(action).toBeVisible()
@@ -867,10 +872,7 @@ describe("tiles app", () => {
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
-    const input = within(palette).getByLabelText(
-      "Search tiles, the web, or run a command",
-    )
-    await user.type(input, "github")
+    await user.type(paletteSearchField(palette), "github")
 
     expect(
       within(palette).getByRole("option", { name: /GitHub/ }),

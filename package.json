@@ -35,6 +35,7 @@
     "@ui-sdk/core": "^0.1.0-beta.1",
     "@ui-sdk/svelte": "^0.1.0-beta.1",
     "expr-eval": "^2.0.2",
-    "knap": "^0.6.0"
+    "knap": "^0.6.0",
+    "rich-input": "^1.4.0"
   }
 }
