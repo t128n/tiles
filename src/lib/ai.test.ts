@@ -164,6 +164,20 @@ describe("AI deep links", () => {
     expect(link.prompt.length).toBeGreaterThan(100)
   })
 
+  test("reports an empty or whitespace-only template instead of guessing (#43)", async () => {
+    for (const template of ["", "   "]) {
+      const link = await buildAiLink({
+        providerId: "duck",
+        customUrl: "",
+        template,
+        variables: hnVariables(story),
+      })
+      expect(link.error).toBe("The prompt template is empty.")
+      expect(link.href).toBe("")
+      expect(link.prompt).toBe("")
+    }
+  })
+
   test("reports a broken template instead of guessing", async () => {
     const link = await buildAiLink({
       providerId: "duck",

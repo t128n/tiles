@@ -896,7 +896,12 @@
 
               {#each promptRows as row (row.key)}
                 {#if show("prompt", "template", "variables", "knap", "structured")}
-                  <Field class="settings-row settings-row-prompt">
+                  <Field
+                    class="settings-row settings-row-prompt"
+                    invalid={settings.value.aiPrompts[row.key].trim()
+                      ? undefined
+                      : true}
+                  >
                     <div class="settings-row-text">
                       <FieldLabel class="settings-row-label">
                         {row.label} prompt
@@ -913,6 +918,21 @@
                       spellcheck={false}
                       aria-label={`${row.label} prompt`}
                     />
+                    {#if !settings.value.aiPrompts[row.key].trim()}
+                      <FieldError match class="settings-import-error">
+                        Template is empty. TL;DR links will show an
+                        empty-template error.
+                      </FieldError>
+                      <div class="settings-row-actions">
+                        <Button
+                          class="button"
+                          onclick={() =>
+                            updatePrompt(row.key, DEFAULT_AI_PROMPTS[row.key])}
+                        >
+                          Reset to default
+                        </Button>
+                      </div>
+                    {/if}
                   </Field>
                 {/if}
               {/each}
