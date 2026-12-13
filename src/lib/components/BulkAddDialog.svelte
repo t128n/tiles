@@ -13,16 +13,20 @@
 
   interface Props {
     controller: DialogController<BulkAddPayload>
+    onOpenChange?: (open: boolean) => void
   }
 
-  let { controller }: Props = $props()
+  let { controller, onOpenChange }: Props = $props()
 
   function key(payload: BulkAddPayload | undefined): string {
     return `${payload?.groupId ?? ""}:${payload?.seed ?? ""}`
   }
 </script>
 
-<Dialog controller={controller}>
+<Dialog
+  controller={controller}
+  onOpenChange={(isOpen) => onOpenChange?.(isOpen)}
+>
   <DialogBackdrop />
   <DialogContent class="dialog">
     {#snippet children(state: DialogContentState<BulkAddPayload>)}

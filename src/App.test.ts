@@ -49,6 +49,7 @@ const seeded: Board = {
 }
 
 beforeEach(() => {
+  history.replaceState(null, "", "/")
   localStorage.clear()
   vi.stubGlobal(
     "fetch",

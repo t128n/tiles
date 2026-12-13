@@ -18,13 +18,19 @@
     type DialogController,
   } from "@ui-sdk/svelte/dialog"
   import { HELP_DOCS } from "../help"
+  import type { HelpRequest } from "../context"
+  import { isHelpTopicId, type HelpTopicId } from "../deeplink"
   import PromptList from "./PromptList.svelte"
 
   interface Props {
     controller: DialogController
+    request?: HelpRequest | null
+    onOpenChange?: (open: boolean, topic: string) => void
+    onTopicChange?: (topic: HelpTopicId) => void
   }
 
-  let { controller }: Props = $props()
+  let { controller, request = null, onOpenChange, onTopicChange }: Props =
+    $props()
 
   const topics = [
     ...HELP_DOCS.map((doc) => ({
@@ -48,6 +54,15 @@
     topics.find((topic) => topic.id === active) ?? topics[0],
   )
 
+  function choose(topic: HelpTopicId) {
+    active = topic
+    if (controller.isOpen()) onTopicChange?.(topic)
+  }
+
+  $effect(() => {
+    if (request && isHelpTopicId(request.topic)) active = request.topic
+  })
+
   const toggle = () =>
     controller.isOpen() ? controller.close() : controller.open()
 
@@ -57,7 +72,7 @@
   useShortcut("alt+shift+?", toggle, { description: "Help" })
 </script>
 
-<Dialog {controller}>
+<Dialog {controller} onOpenChange={(open) => onOpenChange?.(open, active)}>
   <DialogBackdrop />
   <DialogContent class="dialog panel-dialog">
     <div class="panel-shell">
@@ -69,7 +84,7 @@
           <Button
             class="panel-nav-item"
             aria-current={active === "getting-started" ? "page" : undefined}
-            onclick={() => (active = "getting-started")}
+            onclick={() => choose("getting-started")}
           >
             <BookOpenIcon aria-hidden="true" />
             Getting started
@@ -77,7 +92,7 @@
           <Button
             class="panel-nav-item"
             aria-current={active === "browser-setup" ? "page" : undefined}
-            onclick={() => (active = "browser-setup")}
+            onclick={() => choose("browser-setup")}
           >
             <MonitorIcon aria-hidden="true" />
             Browser setup
@@ -85,7 +100,7 @@
           <Button
             class="panel-nav-item"
             aria-current={active === "keyboard" ? "page" : undefined}
-            onclick={() => (active = "keyboard")}
+            onclick={() => choose("keyboard")}
           >
             <KeyboardIcon aria-hidden="true" />
             Keyboard
@@ -93,7 +108,7 @@
           <Button
             class="panel-nav-item"
             aria-current={active === "your-data" ? "page" : undefined}
-            onclick={() => (active = "your-data")}
+            onclick={() => choose("your-data")}
           >
             <DatabaseIcon aria-hidden="true" />
             Your data
@@ -103,7 +118,7 @@
           <Button
             class="panel-nav-item"
             aria-current={active === "prompts" ? "page" : undefined}
-            onclick={() => (active = "prompts")}
+            onclick={() => choose("prompts")}
           >
             <BotIcon aria-hidden="true" />
             Agent prompts

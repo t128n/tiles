@@ -15,9 +15,10 @@
   interface Props {
     controller: DialogController<TilePayload>
     onCloseComplete?: () => void
+    onOpenChange?: (open: boolean) => void
   }
 
-  let { controller, onCloseComplete }: Props = $props()
+  let { controller, onCloseComplete, onOpenChange }: Props = $props()
 
   const settings = getSettingsStore()
 
@@ -30,6 +31,7 @@
 
 <Dialog
   controller={controller}
+  onOpenChange={(isOpen) => onOpenChange?.(isOpen)}
   onOpenChangeComplete={(isOpen) => {
     if (!isOpen) onCloseComplete?.()
   }}
