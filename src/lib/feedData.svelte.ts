@@ -19,6 +19,7 @@ import {
   readCachedGithubSession,
   refreshGithubFeed,
   startGithubFeed,
+  type GithubError,
   type GithubFeedSession,
   type GithubItem,
   UNGH_BASE,
@@ -79,8 +80,8 @@ export function createFeedData() {
   let githubStatus = $state<FeedStatus>(
     seededGithub && seededGithub.items.length > 0 ? "ready" : "loading",
   )
-  let githubErrors = $state.raw<string[]>(
-    seededGithub?.errors.map((error) => error.message) ?? [],
+  let githubErrors = $state.raw<GithubError[]>(
+    seededGithub ? [...seededGithub.errors] : [],
   )
 
   const githubItems = $derived(githubSession?.items ?? [])
@@ -143,8 +144,7 @@ export function createFeedData() {
     // owners' cache (if any) before fetching.
     if (githubSession && !sameOwners(githubSession.owners, following)) {
       githubSession = readCachedGithubSession(following)
-      githubErrors =
-        githubSession?.errors.map((error) => error.message) ?? []
+      githubErrors = githubSession ? [...githubSession.errors] : []
       idlePreloaded = false
     }
 
@@ -167,7 +167,7 @@ export function createFeedData() {
         : await startGithubFeed(following, { signal: current.signal })
       if (current.signal.aborted) return
       githubSession = next
-      githubErrors = next.errors.map((error) => error.message)
+      githubErrors = [...next.errors]
       githubStatus = "ready"
       if (!force) scheduleIdlePreload()
     } catch {
@@ -187,7 +187,7 @@ export function createFeedData() {
       })
       if (githubSession !== session) return
       githubSession = next
-      githubErrors = next.errors.map((error) => error.message)
+      githubErrors = [...next.errors]
     } catch {
       // A failed extension keeps the loaded rows; scrolling retries.
     } finally {
