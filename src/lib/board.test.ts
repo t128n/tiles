@@ -128,6 +128,52 @@ describe("board validation", () => {
     expect(validateBoard({ version: 1, groups: "nope" }).ok).toBe(false)
   })
 
+  test("rejects whitespace-host URLs on the load path, same rule as save (#27)", () => {
+    // `validateBoard` and the form/store save path share `normalizeUrl`,
+    // so a host the save path refuses (literal or percent-encoded
+    // whitespace) cannot be persisted and then re-validate on reload.
+    for (const url of ["exa mple.com", "https://exa\u3000mple.com/path", "https://exa%20mple.com/"]) {
+      expect(
+        validateBoard({
+          version: 1,
+          groups: [
+            {
+              id: "g1",
+              title: "Pinned",
+              tiles: [{ id: "l1", kind: "link", url }],
+            },
+          ],
+        }).ok,
+        url,
+      ).toBe(false)
+    }
+    // Encoded whitespace in the path is fine on both paths.
+    expect(
+      validateBoard({
+        version: 1,
+        groups: [
+          {
+            id: "g1",
+            title: "Pinned",
+            tiles: [{ id: "l1", kind: "link", url: "example.com/a%20b" }],
+          },
+        ],
+      }).ok,
+    ).toBe(true)
+  })
+
+  test("store refuses to add a whitespace-host link and writes nothing (#27)", () => {
+    const storage = memory(seedBoard())
+    const store = createBoardStore({ storage, createId: ids() })
+    const before = storage.value
+    expect(store.addLink("g1", { title: "Dead", url: "exa mple.com" })).toBeNull()
+    expect(
+      store.addFolderLink("g1", "f1", { title: "Dead", url: "https://exa\u00a0mple.com" }),
+    ).toBeNull()
+    expect(store.addLinks("g1", [{ title: "Dead", url: "exa\u3000mple.com" }])).toBe(0)
+    expect(storage.value).toBe(before)
+  })
+
   test("parses stored JSON and reports broken JSON", () => {
     expect(parseBoard(JSON.stringify(seedBoard())).ok).toBe(true)
     expect(parseBoard("{nope").ok).toBe(false)
