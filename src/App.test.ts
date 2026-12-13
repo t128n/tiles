@@ -363,6 +363,41 @@ describe("tiles app", () => {
     expect(within(settings).getByText("GitHub owners")).toBeInTheDocument()
   })
 
+  test("applies a palette preset and customizes its colors", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(within(settings).getByRole("button", { name: "Appearance" }))
+    await user.click(
+      within(settings).getByRole("button", { name: "Midnight palette" }),
+    )
+
+    const root = document.documentElement
+    expect(root.style.getPropertyValue("--bg")).toBe("#1a2338")
+    expect(root.dataset.theme).toBe("dark")
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}").palette).toEqual(
+      {
+        canvas: "#1a2338",
+        panel: "#0f172a",
+        selected: "#2e4a7d",
+        accent: "#f2458f",
+      },
+    )
+
+    fireEvent.input(within(settings).getByLabelText("Canvas hex color"), {
+      target: { value: "#ffffff" },
+    })
+    expect(root.style.getPropertyValue("--bg")).toBe("#ffffff")
+    expect(root.dataset.theme).toBe("light")
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Use Tiles default" }),
+    )
+    expect(root.style.getPropertyValue("--bg")).toBe("")
+  })
+
   test("evaluates an expression in the palette and copies it", async () => {
     const user = userEvent.setup()
     const writeText = vi
