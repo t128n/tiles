@@ -32,7 +32,7 @@
     {#snippet children(state: DialogContentState<BulkAddPayload>)}
       <DialogTitle class="dialog-title">Add links</DialogTitle>
       <DialogDescription class="dialog-description">
-        Paste a list of addresses and pick where they belong.
+        Paste addresses, or a Markdown board to add whole groups.
       </DialogDescription>
       {#if state.payload !== undefined}
         {#key key(state.payload)}

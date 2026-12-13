@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest"
+import { parseMarkdownBoard } from "./markdown"
 import { PROMPTS, promptById } from "./prompts"
 
 describe("prompts", () => {
@@ -18,6 +19,9 @@ describe("prompts", () => {
     expect(suggest?.text).toContain("PowerShell")
     expect(suggest?.text).toContain("bash")
     expect(suggest?.text).toContain("Add links")
+    expect(suggest?.text).toContain("x-tiles: v0.1")
+    expect(suggest?.text).toContain("tiles Markdown")
+    expect(suggest?.text).not.toContain("bare `http`")
     expect(suggest?.text).not.toContain("chrome-history.ts")
     expect(suggest?.text).not.toContain("sqlite3")
     expect(suggest?.text).not.toContain("python")
@@ -42,6 +46,19 @@ describe("prompts", () => {
       expect(steps.length).toBeGreaterThan(0)
       expect(checks).toHaveLength(steps.length)
     }
+  })
+
+  test("ends with a Markdown block the board parser accepts", () => {
+    const suggest = promptById("suggest-tiles")
+    const block = /```markdown\n([\s\S]*?)```/.exec(suggest?.text ?? "")?.[1]
+    expect(block).toBeTruthy()
+    const parsed = parseMarkdownBoard(block ?? "")
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.board.groups.map((group) => group.title)).toEqual([
+      "Work",
+      "Reading",
+    ])
   })
 
   test("returns undefined for unknown ids", () => {

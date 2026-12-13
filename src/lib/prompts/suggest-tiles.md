@@ -4,7 +4,7 @@ Curate my tiles start page from the history of a browser on this machine.
 
 My constraints, if any:
 
-You only read. I import the result by hand, so the run ends with a grouped URL list and nothing else.
+You only read. I import the result by hand, so the run ends with a tiles Markdown board and nothing else.
 
 ## Rules
 
@@ -201,26 +201,32 @@ Done when: I approved the sites and named the headings, every excluded host has 
 
 ### 8. Tell me how to import it
 
-In tiles, open the palette with Ctrl/Cmd + K, choose **Add links…**, pick the group, and paste the URLs for that group. Addresses already on the board are skipped, and the dialog shows the count before saving. Repeat per group. One Add links… run is one undo step.
+In tiles, open the palette with Ctrl/Cmd + K, choose **Add links…**, and paste the whole Markdown block from step 9. Its `##` groups are added as new groups at the end of the board — no group to pick, no repeat per group. The dialog shows the group, link and folder counts before saving, and one paste is one undo step. Unlike pasting plain addresses, a Markdown paste keeps links already on the board, so I should check for duplicates before pasting.
 
-Done when: I have the steps for the list that follows, and nothing was written without me.
+Done when: I have the steps for the block that follows, and nothing was written without me.
 
 ### 9. Produce the import list
 
-End with one fenced block of group headings and bare `http`/`https` URLs, nothing after it:
+End with one fenced block of tiles Markdown (format `x-tiles: v0.1`), nothing after it:
 
-```text
-Work
-https://github.com
-https://linear.app
+```markdown
+---
+x-tiles: v0.1
+---
 
-Reading
-https://news.ycombinator.com
+# tiles
+
+## Work
+- [github.com](https://github.com)
+- [linear.app](https://linear.app)
+
+## Reading
+- [news.ycombinator.com](https://news.ycombinator.com)
 ```
 
-Rules for the block: no visit counts, no comments, no markdown links, no trailing punctuation. Group headings are for me; I copy the URLs under one heading at a time.
+Rules for the block: group headings are `##` lines with the headings I named; every link is `- [host](url)` using the host from the step 4 table as the label, escaping `[`, `]` and `\` in a label with a backslash. No folders, no visit counts, no comments, no prose inside the block, and no trailing punctuation. Use only the homepage or approved path per host, with no query string or token. No host appears twice.
 
-Done when: the block has exactly the hosts I approved, every URL matches a row from the step 4 table, no host appears twice, and the block is the last thing in your reply.
+Done when: the block is valid tiles Markdown v0.1 with exactly the hosts I approved, every URL matches a row from the step 4 table, and the block is the last thing in your reply.
 
 ## Reference: reading rules
 
