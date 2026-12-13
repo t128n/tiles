@@ -375,6 +375,46 @@ describe("deeplinks", () => {
     )
   })
 
+  test("closing a hash-loaded dialog focuses the board region, not body", async () => {
+    const user = userEvent.setup()
+    seed()
+    history.replaceState(null, "", "#/settings/ai")
+    render(App)
+
+    expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy()
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Board" }),
+      ),
+    )
+  })
+
+  test("a hashchange-opened dialog returns focus to the element focused at open time", async () => {
+    const user = userEvent.setup()
+    seed()
+    render(App)
+
+    const addLink = screen.getByRole("button", { name: "Add link to Pinned" })
+    addLink.focus()
+    history.pushState(null, "", "#/add/group")
+    window.dispatchEvent(new Event("hashchange"))
+    expect(
+      await screen.findByRole("dialog", { name: "New group" }),
+    ).toBeInTheDocument()
+
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "New group" }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(addLink))
+  })
+
   test("changing the palette query in the hash while open resyncs field, list and highlight", async () => {
     const user = userEvent.setup()
     seed()

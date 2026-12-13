@@ -13,6 +13,10 @@
     type PaletteRequest,
   } from "./lib/context"
   import { exportBoard } from "./lib/backup"
+  import {
+    captureDialogReturnFocus,
+    dialogFinalFocus,
+  } from "./lib/dialogFocus"
   import { resolveTilePayload } from "./lib/board"
   import {
     buildDeepLink,
@@ -118,6 +122,7 @@
       { type: "add-bulk", groupId: payload.groupId, seed: payload.seed },
       "push",
     )
+    captureDialogReturnFocus("bulk")
     bulkAddDialog.open({ payload })
   }
 
@@ -132,11 +137,13 @@
         case "settings":
           closeDialogsExcept("settings")
           settingsRequest = { section: link.section }
+          captureDialogReturnFocus("settings")
           settingsDialog.open()
           break
         case "help":
           closeDialogsExcept("help")
           helpRequest = { topic: link.topic, nonce: ++routeNonce }
+          captureDialogReturnFocus("help")
           helpDialog.open()
           break
         case "palette":
@@ -165,6 +172,7 @@
             break
           }
           closeDialogsExcept("tile")
+          captureDialogReturnFocus("tile")
           tileDialog.open({
             payload: {
               kind: "link",
@@ -184,6 +192,7 @@
             break
           }
           closeDialogsExcept("tile")
+          captureDialogReturnFocus("tile")
           tileDialog.open({
             payload: { kind: "folder", groupId: link.groupId },
           })
@@ -191,6 +200,7 @@
         }
         case "add-group":
           closeDialogsExcept("group")
+          captureDialogReturnFocus("group")
           groupDialog.open({ payload: {} })
           break
         case "add-bulk": {
@@ -203,6 +213,7 @@
             break
           }
           closeDialogsExcept("bulk")
+          captureDialogReturnFocus("bulk")
           bulkAddDialog.open({
             payload: { seed: link.seed, groupId: link.groupId },
           })
@@ -218,6 +229,7 @@
             break
           }
           closeDialogsExcept("group")
+          captureDialogReturnFocus("group")
           groupDialog.open({ payload: { groupId: link.groupId } })
           break
         }
@@ -229,6 +241,7 @@
             break
           }
           closeDialogsExcept("tile")
+          captureDialogReturnFocus("tile")
           tileDialog.open({ payload })
           break
         }
@@ -283,6 +296,7 @@
             : { type: "add-folder", groupId: payload.groupId },
         "push",
       )
+      captureDialogReturnFocus("tile")
       tileDialog.open({ payload })
     },
     openGroup: (payload) => {
@@ -292,6 +306,7 @@
           : { type: "add-group" },
         "push",
       )
+      captureDialogReturnFocus("group")
       groupDialog.open({ payload })
     },
     openSettings: (section, forceCheck) => {
@@ -300,6 +315,7 @@
       if (section && isSettingsSectionId(section)) {
         writeRoute({ type: "settings", section }, "push")
       }
+      captureDialogReturnFocus("settings")
       settingsDialog.open()
     },
     exportBoard: () => exportBoard(store),
@@ -309,6 +325,7 @@
         writeRoute({ type: "help", topic }, "push")
         helpRequest = { topic, nonce: ++routeNonce }
       }
+      captureDialogReturnFocus("help")
       helpDialog.open()
     },
     openBulkAdd: (seed, groupId) => {
@@ -319,7 +336,10 @@
       }
       openBulkRoute({ seed, groupId })
     },
-    confirm: (payload) => confirmDialog.open({ payload }),
+    confirm: (payload) => {
+      captureDialogReturnFocus("confirm")
+      confirmDialog.open({ payload })
+    },
     ensureGroup: () => store.ensureGroup(),
   }
   setAppActions(actions)
@@ -329,11 +349,17 @@
   <Recovery {store} />
 {:else}
   <div class="app-shell">
-    <h1 class="visually-hidden">tiles</h1>
+    <h1 class="visually-hidden" tabindex="-1">tiles</h1>
 
     <main class="page">
       <div class="workspace">
-        <div class="groups-column" role="region" aria-label="Board">
+        <div
+          class="groups-column"
+          role="region"
+          aria-label="Board"
+          tabindex="-1"
+          data-dialog-return-fallback
+        >
           {#if store.board.groups.length === 0}
             <EmptyBoard />
           {:else}
@@ -359,6 +385,7 @@
 {#if !store.loadError}
   <PaletteDialog
     controller={paletteDialog}
+    finalFocus={dialogFinalFocus("palette")}
     request={paletteRequest}
     onOpen={(query) => {
       if (!applying) writeRoute({ type: "palette", query }, "push")
@@ -373,13 +400,23 @@
 {/if}
 <TileDialog
   controller={tileDialog}
+  finalFocus={dialogFinalFocus("tile")}
   onCloseComplete={openPendingBulk}
   onOpenChange={onDialogClosed}
 />
-<GroupDialog controller={groupDialog} onOpenChange={onDialogClosed} />
-<BulkAddDialog controller={bulkAddDialog} onOpenChange={onDialogClosed} />
+<GroupDialog
+  controller={groupDialog}
+  finalFocus={dialogFinalFocus("group")}
+  onOpenChange={onDialogClosed}
+/>
+<BulkAddDialog
+  controller={bulkAddDialog}
+  finalFocus={dialogFinalFocus("bulk")}
+  onOpenChange={onDialogClosed}
+/>
 <SettingsDialog
   controller={settingsDialog}
+  finalFocus={dialogFinalFocus("settings")}
   {pwa}
   {updates}
   request={settingsRequest}
@@ -405,6 +442,7 @@
 />
 <HelpDialog
   controller={helpDialog}
+  finalFocus={dialogFinalFocus("help")}
   request={helpRequest}
   onOpenChange={(open, topic) => {
     if (applying) return
@@ -423,5 +461,8 @@
     }
   }}
 />
-<ConfirmDialog controller={confirmDialog} />
+<ConfirmDialog
+  controller={confirmDialog}
+  finalFocus={dialogFinalFocus("confirm")}
+/>
 

@@ -35,6 +35,7 @@
     DialogTitle,
     createDialogController,
       type DialogController,
+      type DialogFinalFocus,
     } from "@ui-sdk/svelte/dialog"
   import {
     getAppActions,
@@ -44,12 +45,14 @@
   } from "../context"
   import { countTiles } from "../board"
   import { matchesPaletteQuery, parsePaletteQuery } from "../search/keywords"
+  import { captureDialogReturnFocus } from "../dialogFocus"
   import { resolveQuery } from "../search/route"
   import { collectLinks } from "../palette"
   import { SEARCH_ENGINES, looksLikeUrl, navigate, normalizeUrl } from "../url"
 
   interface Props {
     controller?: DialogController
+    finalFocus?: DialogFinalFocus
     request?: PaletteRequest | null
     onOpen?: (query: string) => void
     onClose?: () => void
@@ -57,6 +60,7 @@
   }
   let {
     controller: providedController,
+    finalFocus,
     request = null,
     onOpen,
     onClose,
@@ -102,6 +106,7 @@
   })
 
   function open(value = "") {
+    captureDialogReturnFocus("palette")
     // `query` is bound to the Command below (not just its initial text), so
     // a deeplink request arriving while the palette is already open resyncs
     // the field, the filtered list and the highlight to the new query.
@@ -303,6 +308,7 @@
   <DialogContent
     class="dialog command-dialog"
     initialFocus="#tiles-palette-input"
+    {finalFocus}
   >
     <DialogTitle class="visually-hidden">Search and commands</DialogTitle>
     <Command
