@@ -795,6 +795,93 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
+  test("keeps Hacker News rows and shows a stale notice when a refresh fails", async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: [] }),
+    )
+    let hnCalls = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (!url.includes("hn.algolia.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ hits: [], repos: [], releases: [] }),
+          }
+        }
+        hnCalls += 1
+        if (hnCalls === 2) {
+          return {
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hits: [
+              {
+                objectID: "1",
+                title: "A front page story",
+                url: "https://example.com/story",
+                points: 42,
+                num_comments: 7,
+                author: "pg",
+              },
+            ],
+          }),
+        }
+      }),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(
+      await within(hn).findByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).queryByText(/Couldn’t refresh Hacker News/),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Refresh Hacker News" }),
+    )
+
+    expect(
+      await within(hn).findByText(
+        /Couldn’t refresh Hacker News\. Showing older stories\./,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).getByRole("status"),
+    ).toHaveTextContent(/Couldn’t refresh Hacker News/)
+    // The stale rows stay, and retry stays reachable in that state.
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hn).toHaveAttribute("aria-busy", "false")
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Try again" }),
+    )
+
+    await waitFor(() =>
+      expect(
+        within(hn).queryByText(/Couldn’t refresh Hacker News/),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hnCalls).toBe(3)
+  })
+
   test("caps Hacker News rows while GitHub loads a full tranche", async () => {
     localStorage.setItem(
       SETTINGS_KEY,
