@@ -1412,9 +1412,13 @@ describe("tiles app", () => {
     const owners = await within(settings).findByLabelText("GitHub owners")
     await user.type(owners, "acme{Enter}")
     await user.type(owners, "-bad{Enter}")
+    // acme filled the last slot (10/10): Enter is now a no-op there, like
+    // the disabled Add button — no error, and the pending text stays (#38 F5).
+    expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
+    expect(owners).toHaveValue("-bad")
     expect(
-      within(settings).getByText("Invalid GitHub handle “-bad”."),
-    ).toBeInTheDocument()
+      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+    ).not.toBeInTheDocument()
 
     await user.click(
       within(settings).getByRole("button", { name: "Reset to defaults" }),
