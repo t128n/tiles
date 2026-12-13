@@ -7,6 +7,8 @@ declare module "rich-input" {
     operator?: string | null
     keyword?: string
     keywordLower?: string
+    colonIndex?: number
+    valueStart?: number
     rawValue?: string
     innerValue?: string
     quoted?: boolean
