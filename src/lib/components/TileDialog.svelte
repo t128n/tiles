@@ -7,6 +7,7 @@
     DialogTitle,
     type DialogContentState,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
   import { getSettingsStore } from "../context"
   import type { TilePayload } from "../types"
@@ -14,11 +15,12 @@
 
   interface Props {
     controller: DialogController<TilePayload>
+    finalFocus?: DialogFinalFocus
     onCloseComplete?: () => void
     onOpenChange?: (open: boolean) => void
   }
 
-  let { controller, onCloseComplete, onOpenChange }: Props = $props()
+  let { controller, finalFocus, onCloseComplete, onOpenChange }: Props = $props()
 
   const settings = getSettingsStore()
 
@@ -37,7 +39,7 @@
   }}
 >
   <DialogBackdrop />
-  <DialogContent class="dialog">
+  <DialogContent class="dialog" {finalFocus}>
     {#snippet children(state: DialogContentState<TilePayload>)}
       <DialogTitle class="dialog-title">{dialogTitle(state.payload)}</DialogTitle>
       <DialogDescription class="dialog-description">

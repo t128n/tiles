@@ -18,6 +18,7 @@
     DialogContent,
     DialogTitle,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
   import {
     Field,
@@ -35,9 +36,11 @@
     SelectTrigger,
     SelectValue,
   } from "@ui-sdk/svelte/select"
+  import { captureDialogReturnFocus } from "../dialogFocus"
   import { parseMarkdownBoard } from "../markdown"
   import { boardSummary, exportBoard } from "../backup"
   import {
+    getAppActions,
     getBoardStore,
     getSettingsStore,
     type SettingsRequest,
@@ -53,7 +56,10 @@
     AI_PROVIDERS,
     DEFAULT_AI_PROMPTS,
     PROMPT_VARIABLES,
+    PROMPT_VARIABLES_BY_STREAM,
     aiProvider,
+    customDeepLinkError,
+    validateAiPrompt,
     validCustomUrl,
     type AiPrompts,
   } from "../ai"
@@ -75,6 +81,7 @@
 
   interface Props {
     controller: DialogController
+    finalFocus?: DialogFinalFocus
     pwa: PwaStore
     updates: UpdatesStore
     request?: SettingsRequest | null
@@ -84,6 +91,7 @@
 
   let {
     controller,
+    finalFocus,
     pwa,
     updates,
     request = null,
@@ -93,6 +101,7 @@
 
   const settings = getSettingsStore()
   const store = getBoardStore()
+  const actions = getAppActions()
 
   let search = $state("")
   let active = $state("general")
@@ -168,9 +177,7 @@
   const owners = $derived(settings.value.githubOwners)
   const provider = $derived(aiProvider(settings.value.aiProvider))
   const customUrlError = $derived(
-    settings.value.aiProvider === "custom" && settings.value.aiCustomUrl
-      ? validCustomUrl(settings.value.aiCustomUrl)
-      : null,
+    customDeepLinkError(settings.value.aiProvider, settings.value.aiCustomUrl),
   )
 
   const promptRows: { key: keyof AiPrompts; label: string }[] = [
@@ -179,6 +186,9 @@
     { key: "release", label: "Release" },
   ]
 
+  // Prompts save as they are typed, like the custom deep link, so an invalid
+  // template warns inline below instead of blocking or reverting the text;
+  // buildAiLink repeats the check so a TL;DR never sends it with holes.
   function updatePrompt(key: keyof AiPrompts, value: string) {
     settings.update({
       aiPrompts: { ...settings.value.aiPrompts, [key]: value },
@@ -195,8 +205,32 @@
       settings.update({ githubOwners: result.owners })
     }
     ownerError = result.error
-    if (!result.error || result.added.length > 0) {
+    if (!result.error) {
       ownerInput = ""
+    } else if (result.added.length > 0) {
+      // Partial add: keep only the rejected candidates in the field, so the
+      // error still refers to visible, editable text. Added handles are
+      // already in the list and its chips. Consume one matching candidate
+      // per added handle, so a repeated token stays when it was rejected
+      // as a duplicate of the copy that was added.
+      const added = [...result.added]
+      const kept = ownerInput
+        .split(/[\s,]+/)
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .filter((candidate) => {
+          const index = added.findIndex(
+            (entry) => entry.toLowerCase() === candidate.toLowerCase(),
+          )
+          if (index >= 0) {
+            added.splice(index, 1)
+            return false
+          }
+          return true
+        })
+      if (kept.length > 0) {
+        ownerInput = kept.join(", ")
+      }
     }
   }
 
@@ -256,6 +290,22 @@
     }
     importPreview = null
     controller.close()
+  }
+
+  function resetSettings() {
+    actions.confirm({
+      title: "Reset settings to defaults?",
+      description:
+        "This replaces your theme, search engine, GitHub owners, AI provider, custom URL and prompts with the defaults. You can undo this for 10 seconds.",
+      confirmLabel: "Reset to defaults",
+      agentConfirm: "Resets all settings to the defaults",
+      onConfirm: () => {
+        settings.reset()
+        ownerInput = ""
+        ownerError = null
+        controller.close()
+      },
+    })
   }
 
   const query = $derived(search.trim().toLowerCase())
@@ -418,7 +468,14 @@
 
   useShortcut(
     "mod+,",
-    () => (controller.isOpen() ? controller.close() : controller.open()),
+    () => {
+      if (controller.isOpen()) {
+        controller.close()
+      } else {
+        captureDialogReturnFocus("settings")
+        controller.open()
+      }
+    },
     { description: "Settings" },
   )
 </script>
@@ -446,6 +503,7 @@
   <DialogContent
     class="dialog panel-dialog"
     initialFocus="#settings-search"
+    {finalFocus}
   >
     <div class="panel-shell">
       <aside class="panel-nav">
@@ -626,7 +684,11 @@
                         onkeydown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault()
-                            commitAddOwners()
+                            // Match the disabled Add button at the cap:
+                            // Enter is a no-op there, not a submit+error.
+                            if (owners.length < GITHUB_OWNER_LIMIT) {
+                              commitAddOwners()
+                            }
                           }
                         }}
                         type="text"
@@ -896,13 +958,24 @@
 
               {#each promptRows as row (row.key)}
                 {#if show("prompt", "template", "variables", "knap", "structured")}
-                  <Field class="settings-row settings-row-prompt">
+                  {@const promptError = validateAiPrompt(
+                    row.key,
+                    settings.value.aiPrompts[row.key],
+                  )}
+                  <Field
+                    class="settings-row settings-row-prompt"
+                    invalid={(promptError ||
+                      !settings.value.aiPrompts[row.key].trim())
+                      ? true
+                      : undefined}
+                  >
                     <div class="settings-row-text">
                       <FieldLabel class="settings-row-label">
                         {row.label} prompt
                       </FieldLabel>
                       <FieldDescription class="settings-row-description">
-                        knap template for the TL;DR link.
+                        knap template for the TL;DR link. Variables:
+                        {PROMPT_VARIABLES_BY_STREAM[row.key].join(", ")}.
                       </FieldDescription>
                     </div>
                     <Textarea
@@ -913,6 +986,25 @@
                       spellcheck={false}
                       aria-label={`${row.label} prompt`}
                     />
+                    {#if !settings.value.aiPrompts[row.key].trim()}
+                      <FieldError match class="settings-import-error">
+                        Template is empty. TL;DR links will show an
+                        empty-template error.
+                      </FieldError>
+                      <div class="settings-row-actions">
+                        <Button
+                          class="button"
+                          onclick={() =>
+                            updatePrompt(row.key, DEFAULT_AI_PROMPTS[row.key])}
+                        >
+                          Reset to default
+                        </Button>
+                      </div>
+                    {:else if promptError}
+                      <FieldError match class="settings-import-error">
+                        {promptError}
+                      </FieldError>
+                    {/if}
                   </Field>
                 {/if}
               {/each}
@@ -1008,7 +1100,7 @@
                       v{updates.local.version} · build {updates.local.buildId.slice(
                         0,
                         7,
-                      )}{#if builtAtLabel} · {builtAtLabel}{/if}
+                      )}{#if builtAtLabel}{" · "}{builtAtLabel}{/if}
                     </span>
                     <span
                       class="settings-update-status"
@@ -1025,7 +1117,7 @@
                         Remote v{updates.remote.version} · build {updates.remote.buildId.slice(
                           0,
                           7,
-                        )}{#if remoteBuiltAt} · {remoteBuiltAt}{/if}
+                        )}{#if remoteBuiltAt}{" · "}{remoteBuiltAt}{/if}
                       </span>
                     {/if}
                   </div>
@@ -1064,14 +1156,7 @@
         </div>
 
         <footer class="panel-footer">
-          <Button
-            class="text-button"
-            onclick={() => {
-              settings.reset()
-              ownerInput = ""
-              ownerError = null
-            }}
-          >
+          <Button class="text-button" onclick={resetSettings}>
             Reset to defaults
           </Button>
           <DialogClose class="text-button">Done</DialogClose>

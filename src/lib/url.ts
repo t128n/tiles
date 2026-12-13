@@ -13,12 +13,36 @@ const hostPattern =
   /^(?:[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?\.)+\p{L}{2,24}(?::\d+)?(?:[/?#].*)?$/u
 
 /**
+ * Whitespace inside an address is rejected before parsing, so acceptance
+ * never hinges on a JS engine's `new URL()` leniency: some parsers encode
+ * a space into the host (`exa%20mple.com`, a dead host) or strip tabs and
+ * newlines outright, others throw. `\s` covers the common spaces (incl.
+ * NBSP and ideographic space); `\p{White_Space}` adds NEL (U+0085).
+ * Encoded whitespace (`%20` in a path or query) contains no literal
+ * whitespace and stays valid.
+ */
+const whitespacePattern = /[\s\p{White_Space}]/u
+const decodedHostWhitespacePattern = /[\s\p{White_Space}\p{Cc}]/u
+
+/** True when a parsed hostname carries literal or percent-encoded whitespace/control, i.e. can never resolve. */
+function hostnameHasWhitespace(hostname: string): boolean {
+  if (!hostname) return false
+  if (whitespacePattern.test(hostname)) return true
+  if (!hostname.includes("%")) return false
+  try {
+    return decodedHostWhitespacePattern.test(decodeURIComponent(hostname))
+  } catch {
+    return true
+  }
+}
+
+/**
  * A typed address, not merely anything containing a dot: `1.5*2` and `2.55`
  * are expressions or numbers, while `example.com` and `192.168.1.10` are hosts.
  */
 export function looksLikeUrl(value: string): boolean {
   const trimmed = value.trim()
-  if (!trimmed || /\s/.test(trimmed)) return false
+  if (!trimmed || whitespacePattern.test(trimmed)) return false
   return (
     schemePattern.test(trimmed) ||
     hostPattern.test(trimmed) ||
@@ -32,12 +56,15 @@ function hasScheme(value: string): boolean {
 
 export function normalizeUrl(input: string): string | null {
   const trimmed = input.trim()
-  if (!trimmed) return null
+  if (!trimmed || whitespacePattern.test(trimmed)) return null
   const candidate = hasScheme(trimmed) ? trimmed : `https://${trimmed}`
 
   try {
     const url = new URL(candidate)
     if (url.protocol !== "http:" && url.protocol !== "https:") return null
+    // A lenient parser may percent-encode whitespace into the host
+    // (`exa%20mple.com` from `exa mple.com`); that host can never resolve.
+    if (hostnameHasWhitespace(url.hostname)) return null
     return url.href.length > MAX_URL ? null : url.href
   } catch {
     return null

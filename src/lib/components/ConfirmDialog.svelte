@@ -8,19 +8,23 @@
     AlertDialogTitle,
     type AlertDialogController,
   } from "@ui-sdk/svelte/alert-dialog"
-  import type { DialogContentState } from "@ui-sdk/svelte/dialog"
+  import type {
+    DialogContentState,
+    DialogFinalFocus,
+  } from "@ui-sdk/svelte/dialog"
   import type { ConfirmPayload } from "../types"
 
   interface Props {
     controller: AlertDialogController<ConfirmPayload>
+    finalFocus?: DialogFinalFocus
   }
 
-  let { controller }: Props = $props()
+  let { controller, finalFocus }: Props = $props()
 </script>
 
 <AlertDialog controller={controller}>
   <AlertDialogBackdrop />
-  <AlertDialogContent class="dialog dialog-small">
+  <AlertDialogContent class="dialog dialog-small" {finalFocus}>
     {#snippet children(state: DialogContentState<ConfirmPayload>)}
       <AlertDialogTitle class="dialog-title">
         {state.payload?.title ?? "Are you sure?"}
@@ -34,9 +38,13 @@
           value="confirm"
           class="button destructive"
           data-agent-confirm={state.payload?.agentConfirm}
+          title={state.payload?.confirmLabel ?? "Delete"}
+          aria-label={state.payload?.confirmLabel ?? "Delete"}
           onclick={() => state.payload?.onConfirm()}
         >
-          {state.payload?.confirmLabel ?? "Delete"}
+          <span class="confirm-label">
+            {state.payload?.confirmLabel ?? "Delete"}
+          </span>
         </AlertDialogClose>
       </div>
     {/snippet}

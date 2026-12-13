@@ -84,7 +84,7 @@ export function addGithubOwners(
   const added: string[] = []
   const invalid: string[] = []
   const duplicates: string[] = []
-  let capped = false
+  const overCap: string[] = []
 
   for (const candidate of candidates) {
     if (!OWNER_PATTERN.test(candidate)) {
@@ -96,25 +96,33 @@ export function addGithubOwners(
       continue
     }
     if (owners.length >= GITHUB_OWNER_LIMIT) {
-      capped = true
-      break
+      overCap.push(candidate)
+      continue
     }
     owners.push(candidate)
     added.push(candidate)
   }
 
-  let error: string | null = null
+  const parts: string[] = []
   if (invalid.length === 1) {
-    error = `Invalid GitHub handle “${invalid[0]}”.`
+    parts.push(`Invalid GitHub handle “${invalid[0]}”`)
   } else if (invalid.length > 1) {
-    error = `Invalid GitHub handles: ${invalid.join(", ")}.`
-  } else if (capped) {
-    error = `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed.`
-  } else if (duplicates.length === 1) {
-    error = `“${duplicates[0]}” is already in the list.`
-  } else if (duplicates.length > 1) {
-    error = `Already in the list: ${duplicates.join(", ")}.`
+    parts.push(`Invalid GitHub handles: ${invalid.join(", ")}`)
   }
+  if (duplicates.length === 1) {
+    parts.push(`“${duplicates[0]}” is already in the list`)
+  } else if (duplicates.length > 1) {
+    parts.push(`Already in the list: ${duplicates.join(", ")}`)
+  }
+  if (overCap.length > 0) {
+    parts.push(
+      parts.length === 0
+        ? `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed`
+        : `Over the ${GITHUB_OWNER_LIMIT}-owner cap: ${overCap.join(", ")}`,
+    )
+  }
+
+  const error = parts.length > 0 ? `${parts.join(". ")}.` : null
 
   return { owners, added, error }
 }
@@ -154,14 +162,28 @@ function defaults(): Settings {
   }
 }
 
+function cloneSettings(settings: Settings): Settings {
+  return {
+    ...settings,
+    githubOwners: [...settings.githubOwners],
+    aiPrompts: { ...settings.aiPrompts },
+  }
+}
+
 const THEMES: Theme[] = ["system", "light", "dark"]
 const ENGINES = new Set(SEARCH_ENGINES.map((engine) => engine.value))
 const PROVIDERS = new Set(AI_PROVIDERS.map((provider) => provider.id))
 
-/** Keeps a template, falling back to the default when it is unusable. */
+/**
+ * Keeps a stored template verbatim, including an explicit "" or a
+ * whitespace-only string: clearing a prompt in Settings → AI is user
+ * intent and must stay cleared (#43). Only a missing or non-string
+ * (corrupt) value falls back to the default. An empty or
+ * whitespace-only template renders to an empty prompt downstream,
+ * which `buildAiLink` already surfaces as an empty-template error.
+ */
 function readTemplate(value: unknown, fallback: string): string {
-  if (typeof value !== "string") return fallback
-  return value.trim() ? value : fallback
+  return typeof value === "string" ? value : fallback
 }
 
 function readPrompts(value: unknown): AiPrompts {
@@ -222,8 +244,10 @@ function read(value: unknown): Settings {
 
 export class SettingsStore {
   value = $state.raw<Settings>(defaults())
+  undoEntry = $state.raw<{ label: string } | null>(null)
 
   private storage: StorageLike | null
+  private undoSettings: Settings | null = null
 
   constructor(options: SettingsStoreOptions = {}) {
     this.storage =
@@ -243,7 +267,12 @@ export class SettingsStore {
   }
 
   update(patch: Partial<Settings>): void {
-    this.value = read({ ...this.value, ...patch })
+    this.clearUndo()
+    this.apply(read({ ...this.value, ...patch }))
+  }
+
+  private apply(next: Settings): void {
+    this.value = next
     this.applyTheme()
     if (!this.storage) return
     try {
@@ -254,7 +283,32 @@ export class SettingsStore {
   }
 
   reset(): void {
-    this.update(DEFAULT_SETTINGS)
+    this.rememberUndo("Reset settings to defaults")
+    this.apply(read(defaults()))
+  }
+
+  undo(): boolean {
+    if (!this.undoSettings) return false
+    const snapshot = this.undoSettings
+    this.undoSettings = null
+    this.undoEntry = null
+    this.apply(read(snapshot))
+    return true
+  }
+
+  dismissUndo(): void {
+    this.clearUndo()
+  }
+
+  private rememberUndo(label: string, snapshot: Settings = cloneSettings(this.value)) {
+    this.undoSettings = snapshot
+    this.undoEntry = { label }
+  }
+
+  private clearUndo() {
+    if (!this.undoSettings && !this.undoEntry) return
+    this.undoSettings = null
+    this.undoEntry = null
   }
 
   applyTheme(): void {

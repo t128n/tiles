@@ -3,12 +3,19 @@ import {
   MAX_GROUPS,
   MAX_LINKS,
   MAX_TILES,
+  countBoard,
+  countGroupTiles,
   countTiles,
   createInitialBoard,
   parseBoard,
   validateBoard,
 } from "./board"
-import { createBoardStore, STORAGE_KEY, type StorageLike } from "./board.svelte"
+import {
+  MAX_UNDO_ENTRIES,
+  createBoardStore,
+  STORAGE_KEY,
+  type StorageLike,
+} from "./board.svelte"
 import type { Board } from "./types"
 
 function ids() {
@@ -126,14 +133,102 @@ describe("board validation", () => {
     expect(validateBoard({ version: 1, groups: "nope" }).ok).toBe(false)
   })
 
+  test("rejects whitespace-host URLs on the load path, same rule as save (#27)", () => {
+    // `validateBoard` and the form/store save path share `normalizeUrl`,
+    // so a host the save path refuses (literal or percent-encoded
+    // whitespace) cannot be persisted and then re-validate on reload.
+    for (const url of ["exa mple.com", "https://exa\u3000mple.com/path", "https://exa%20mple.com/"]) {
+      expect(
+        validateBoard({
+          version: 1,
+          groups: [
+            {
+              id: "g1",
+              title: "Pinned",
+              tiles: [{ id: "l1", kind: "link", url }],
+            },
+          ],
+        }).ok,
+        url,
+      ).toBe(false)
+    }
+    // Encoded whitespace in the path is fine on both paths.
+    expect(
+      validateBoard({
+        version: 1,
+        groups: [
+          {
+            id: "g1",
+            title: "Pinned",
+            tiles: [{ id: "l1", kind: "link", url: "example.com/a%20b" }],
+          },
+        ],
+      }).ok,
+    ).toBe(true)
+  })
+
+  test("store refuses to add a whitespace-host link and writes nothing (#27)", () => {
+    const storage = memory(seedBoard())
+    const store = createBoardStore({ storage, createId: ids() })
+    const before = storage.value
+    expect(store.addLink("g1", { title: "Dead", url: "exa mple.com" })).toBeNull()
+    expect(
+      store.addFolderLink("g1", "f1", { title: "Dead", url: "https://exa\u00a0mple.com" }),
+    ).toBeNull()
+    expect(store.addLinks("g1", [{ title: "Dead", url: "exa\u3000mple.com" }])).toBe(0)
+    expect(storage.value).toBe(before)
+  })
+
   test("parses stored JSON and reports broken JSON", () => {
     expect(parseBoard(JSON.stringify(seedBoard())).ok).toBe(true)
     expect(parseBoard("{nope").ok).toBe(false)
   })
 
-  test("counts tiles", () => {
-    expect(countTiles(seedBoard())).toBe(2)
+  test("counts tiles incl. folder-nested links for reset confirms", () => {
+    // seedBoard: 1 link tile + 1 folder holding 1 link = 3 user-facing tiles.
+    expect(countTiles(seedBoard())).toBe(3)
     expect(countTiles(createInitialBoard(ids()))).toBe(0)
+    expect(countTiles({ version: 1, groups: [] })).toBe(0)
+  })
+
+  test("countBoard counts nested links as links and keeps top-level tiles", () => {
+    expect(countBoard(seedBoard())).toEqual({
+      groups: 2,
+      tiles: 2,
+      links: 2,
+      folders: 1,
+    })
+    expect(countBoard(createInitialBoard(ids()))).toEqual({
+      groups: 1,
+      tiles: 0,
+      links: 0,
+      folders: 0,
+    })
+  })
+
+  test("countGroupTiles includes nested links; empty folders/groups unchanged", () => {
+    const board = seedBoard()
+    expect(countGroupTiles(board.groups[0])).toBe(3)
+    expect(countGroupTiles(board.groups[1])).toBe(0)
+
+    const emptyFolder: Board = {
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [{ id: "f1", kind: "folder", title: "Empty", links: [] }],
+        },
+      ],
+    }
+    expect(countBoard(emptyFolder)).toEqual({
+      groups: 1,
+      tiles: 1,
+      links: 0,
+      folders: 1,
+    })
+    expect(countTiles(emptyFolder)).toBe(1)
+    expect(countGroupTiles(emptyFolder.groups[0])).toBe(1)
   })
 })
 
@@ -347,6 +442,113 @@ describe("board store", () => {
     expect(store.undoEntry).toBeNull()
     expect(store.undo()).toBe(false)
     expect(store.board.groups[0].tiles.map((tile) => tile.id)).toEqual(["f1"])
+  })
+
+  test("rejects whitespace-only and over-long group and folder names", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+    const tooLong = "x".repeat(121)
+
+    expect(store.addGroup("   ")).toBeNull()
+    expect(store.addGroup(tooLong)).toBeNull()
+    expect(store.renameGroup("g1", "  ")).toBe(false)
+    expect(store.renameGroup("g1", tooLong)).toBe(false)
+    expect(store.addFolder("g1", " ")).toBeNull()
+    expect(store.addFolder("g1", tooLong)).toBeNull()
+    expect(store.updateTile("g1", "f1", { title: " " })).toBe(false)
+    expect(store.updateTile("g1", "f1", { title: tooLong })).toBe(false)
+
+    expect(store.board.groups.map((group) => group.title)).toEqual(["Pinned", "Work"])
+    expect(store.board.groups[0].tiles.map((tile) => tile.title)).toEqual([
+      "GitHub",
+      "Dev",
+    ])
+    // Exactly 120 characters is still accepted.
+    expect(store.addGroup("x".repeat(120))).not.toBeNull()
+  })
+
+  test("rejects over-long link titles but keeps the hostname fallback", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+    const tooLong = "x".repeat(121)
+
+    expect(store.addLink("g1", { title: tooLong, url: "example.com" })).toBeNull()
+    expect(
+      store.addLinks("g1", [
+        { title: "ok", url: "example.com" },
+        { title: tooLong, url: "vite.dev" },
+      ]),
+    ).toBe(0)
+    expect(store.updateTile("g1", "l1", { title: tooLong, url: "github.com" })).toBe(
+      false,
+    )
+    expect(store.addFolderLink("g1", "f1", { title: tooLong, url: "vite.dev" })).toBeNull()
+    expect(store.board.groups[0].tiles).toHaveLength(2)
+
+    const linkId = store.addLink("g1", { title: "   ", url: "example.com/docs" })
+    expect(linkId).not.toBeNull()
+    expect(store.board.groups[0].tiles.at(-1)).toMatchObject({
+      title: "example.com",
+      url: "https://example.com/docs",
+    })
+    expect(store.updateTile("g1", "l1", { title: " ", url: "github.com" })).toBe(true)
+    expect(store.board.groups[0].tiles[0]).toMatchObject({ title: "github.com" })
+  })
+
+  test("allows exact-duplicate tiles by design", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+
+    const first = store.addLink("g1", { title: "GitHub", url: "github.com" })
+    const second = store.addLink("g2", { title: "GitHub", url: "github.com" })
+
+    expect(first).not.toBeNull()
+    expect(second).not.toBeNull()
+    expect(first).not.toBe(second)
+  })
+
+  test("undoes two quick deletes in LIFO order, each once", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+
+    expect(store.removeTile("g1", "l1")).toBe(true)
+    expect(store.removeTile("g1", "f1")).toBe(true)
+    expect(store.undoEntry?.label).toBe("Deleted “Dev”")
+    expect(store.board.groups[0].tiles).toEqual([])
+
+    expect(store.undo()).toBe(true)
+    expect(store.board.groups[0].tiles.map((tile) => tile.id)).toEqual(["f1"])
+    expect(store.undoEntry?.label).toBe("Deleted “GitHub”")
+
+    expect(store.undo()).toBe(true)
+    expect(store.board.groups[0].tiles.map((tile) => tile.id)).toEqual(["l1", "f1"])
+    expect(store.undoEntry).toBeNull()
+    expect(store.undo()).toBe(false)
+  })
+
+  test("bounds the undo stack and clears it on the next change or dismiss", () => {
+    const store = createBoardStore({ storage: memory(seedBoard()), createId: ids() })
+    const groupIds: string[] = []
+    for (let index = 0; index < MAX_UNDO_ENTRIES + 1; index++) {
+      const id = store.addGroup(`Group ${index}`)
+      expect(id).not.toBeNull()
+      groupIds.push(id as string)
+    }
+    for (const id of groupIds) expect(store.removeGroup(id)).toBe(true)
+
+    let undos = 0
+    while (store.undo()) undos++
+    expect(undos).toBe(MAX_UNDO_ENTRIES)
+
+    expect(store.removeTile("g1", "l1")).toBe(true)
+    expect(store.removeTile("g1", "f1")).toBe(true)
+    store.dismissUndo()
+    expect(store.undoEntry).toBeNull()
+    expect(store.undo()).toBe(false)
+
+    expect(store.removeTile("g1", "l1")).toBe(false)
+    const linkId = store.addLink("g1", { title: "Again", url: "example.com" })
+    expect(linkId).not.toBeNull()
+    expect(store.removeTile("g1", linkId as string)).toBe(true)
+    store.addGroup("Later")
+    expect(store.undoEntry).toBeNull()
+    expect(store.undo()).toBe(false)
   })
 
   test("exports the stored board", () => {

@@ -16,6 +16,7 @@
   import { findFolder } from "../board"
   import { getAppActions, getBoardStore, getSettingsStore } from "../context"
   import { SortableHandle, SortableItem } from "../sortable-parts"
+  import { folderLinkAccessibleLabel } from "../tileLabel"
   import { hostnameOf } from "../url"
   import SiteIcon from "./SiteIcon.svelte"
 
@@ -33,6 +34,11 @@
 
   const folder = $derived(findFolder(store.board.groups, folderId))
   const link = $derived(folder?.links.find((entry) => entry.id === linkId))
+  const linkLabel = $derived(
+    link && folder
+      ? folderLinkAccessibleLabel(link, folder.title, folder.links)
+      : (link?.title ?? ""),
+  )
 
   function editLink() {
     if (!link) return
@@ -59,7 +65,7 @@
 </script>
 
 {#if link}
-  <SortableItem value={link.id} label={link.title} class="folder-link-row">
+  <SortableItem value={link.id} label={linkLabel} class="folder-link-row">
     <Button class="folder-link-main">
       {#snippet render({ props })}
         <a
@@ -82,7 +88,7 @@
     <Menu>
       <MenuTrigger
         class="icon-button folder-link-menu"
-        aria-label={`Actions for link ${link.title}`}
+        aria-label={`Actions for link ${linkLabel}`}
       >
         <EllipsisIcon aria-hidden="true" />
       </MenuTrigger>
@@ -101,7 +107,7 @@
 
     <SortableHandle
       value={link.id}
-      label={`Reorder link ${link.title}`}
+      label={`Reorder link ${linkLabel}`}
       class="grip row-grip"
     >
       <GripVerticalIcon aria-hidden="true" />

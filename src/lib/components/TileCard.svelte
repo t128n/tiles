@@ -20,6 +20,7 @@
   } from "@ui-sdk/svelte/menu"
   import { getAppActions, getBoardStore, getSettingsStore } from "../context"
   import { SortableHandle, SortableItem } from "../sortable-parts"
+  import { tileAccessibleLabel } from "../tileLabel"
   import FolderPopover from "./FolderPopover.svelte"
   import SiteIcon from "./SiteIcon.svelte"
 
@@ -38,6 +39,11 @@
     store.board.groups.find((entry) => entry.id === groupId),
   )
   const tile = $derived(group?.tiles.find((entry) => entry.id === tileId))
+  const tileLabel = $derived(
+    tile && group
+      ? tileAccessibleLabel(tile, group.title, group.tiles)
+      : (tile?.title ?? ""),
+  )
   const targetGroups = $derived(
     store.board.groups.filter((entry) => entry.id !== groupId),
   )
@@ -79,7 +85,7 @@
 </script>
 
 {#if tile}
-  <SortableItem value={tile.id} label={tile.title} class="cell">
+  <SortableItem value={tile.id} label={tileLabel} class="cell">
     {#if tile.kind === "link"}
       <Button class="cell-link">
         {#snippet render({ props })}
@@ -106,7 +112,7 @@
       <Menu>
         <MenuTrigger
           class="cell-menu"
-          aria-label={`Actions for ${tile.title}`}
+          aria-label={`Actions for ${tileLabel}`}
         >
           <EllipsisIcon aria-hidden="true" />
         </MenuTrigger>
@@ -148,7 +154,7 @@
 
       <SortableHandle
         value={tile.id}
-        label={`Reorder ${tile.title}`}
+        label={`Reorder ${tileLabel}`}
         class="grip cell-grip"
       >
         <GripVerticalIcon aria-hidden="true" />

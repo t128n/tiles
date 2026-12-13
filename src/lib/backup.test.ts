@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { boardFileName, exportBoard } from "./backup"
+import { boardFileName, boardSummary, exportBoard } from "./backup"
 import { createBoardStore, type StorageLike } from "./board.svelte"
 import { serializeBoard } from "./markdown"
 import type { Board } from "./types"
@@ -54,6 +54,65 @@ function captureDownload() {
   )
   return downloads
 }
+
+describe("boardSummary", () => {
+  test("counts folder-nested links as links", () => {
+    const board: Board = {
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            { id: "l1", kind: "link", title: "One", url: "https://one.example/" },
+            { id: "l2", kind: "link", title: "Two", url: "https://two.example/" },
+            { id: "l3", kind: "link", title: "Three", url: "https://three.example/" },
+            {
+              id: "f1",
+              kind: "folder",
+              title: "Dev",
+              links: [
+                { id: "fl1", title: "MDN", url: "https://developer.mozilla.org/" },
+                { id: "fl2", title: "GitHub", url: "https://github.com/" },
+              ],
+            },
+            { id: "f2", kind: "folder", title: "Empty", links: [] },
+          ],
+        },
+        { id: "g2", title: "Work", tiles: [] },
+      ],
+    }
+    // 3 top-level links + 2 nested; the empty folder adds no links.
+    expect(boardSummary(board)).toBe("2 groups · 5 links · 2 folders")
+  })
+
+  test("keeps singular/plural wording and empty counts unchanged", () => {
+    expect(boardSummary({ version: 1, groups: [] })).toBe(
+      "0 groups · 0 links · 0 folders",
+    )
+    expect(
+      boardSummary({
+        version: 1,
+        groups: [
+          {
+            id: "g1",
+            title: "Pinned",
+            tiles: [
+              { id: "l1", kind: "link", title: "One", url: "https://one.example/" },
+              { id: "f1", kind: "folder", title: "Empty", links: [] },
+            ],
+          },
+        ],
+      }),
+    ).toBe("1 group · 1 link · 1 folder")
+    expect(
+      boardSummary({
+        version: 1,
+        groups: [{ id: "g1", title: "Pinned", tiles: [] }],
+      }),
+    ).toBe("1 group · 0 links · 0 folders")
+  })
+})
 
 describe("board export", () => {
   test("names Markdown exports by date", () => {

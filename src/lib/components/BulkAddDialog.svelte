@@ -7,16 +7,18 @@
     DialogTitle,
     type DialogContentState,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
   import type { BulkAddPayload } from "../types"
   import BulkAddForm from "./BulkAddForm.svelte"
 
   interface Props {
     controller: DialogController<BulkAddPayload>
+    finalFocus?: DialogFinalFocus
     onOpenChange?: (open: boolean) => void
   }
 
-  let { controller, onOpenChange }: Props = $props()
+  let { controller, finalFocus, onOpenChange }: Props = $props()
 
   function key(payload: BulkAddPayload | undefined): string {
     return `${payload?.groupId ?? ""}:${payload?.seed ?? ""}`
@@ -28,7 +30,7 @@
   onOpenChange={(isOpen) => onOpenChange?.(isOpen)}
 >
   <DialogBackdrop />
-  <DialogContent class="dialog">
+  <DialogContent class="dialog" {finalFocus}>
     {#snippet children(state: DialogContentState<BulkAddPayload>)}
       <DialogTitle class="dialog-title">Add links</DialogTitle>
       <DialogDescription class="dialog-description">
