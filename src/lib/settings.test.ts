@@ -103,6 +103,71 @@ describe("settings", () => {
     expect(storage.value).toContain("duckduckgo")
   })
 
+  test("reset keeps an undo snapshot that restores the prior settings", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({
+      searchEngine: "brave",
+      theme: "dark",
+      openLinksInNewTab: true,
+      githubOwners: ["acme"],
+      aiProvider: "custom",
+      aiCustomUrl: "https://example.com/?q={{ prompt }}",
+      aiPrompts: { ...DEFAULT_AI_PROMPTS, hn: "custom hn prompt" },
+    })
+    const prior = {
+      ...settings.value,
+      githubOwners: [...settings.value.githubOwners],
+      aiPrompts: { ...settings.value.aiPrompts },
+    }
+
+    settings.reset()
+    expect(settings.value).toEqual(DEFAULT_SETTINGS)
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(settings.undoEntry).toEqual({
+      label: "Reset settings to defaults",
+    })
+
+    expect(settings.undo()).toBe(true)
+    expect(settings.value).toEqual(prior)
+    expect(document.documentElement.dataset.theme).toBe("dark")
+    expect(settings.undoEntry).toBeNull()
+    expect(JSON.parse(storage.value ?? "{}").aiCustomUrl).toBe(
+      "https://example.com/?q={{ prompt }}",
+    )
+    expect(settings.undo()).toBe(false)
+    expect(settings.value).toEqual(prior)
+  })
+
+  test("the next update or dismissUndo clears the reset snapshot", () => {
+    const settings = createSettingsStore({ storage: memory() })
+    settings.update({ theme: "dark" })
+
+    settings.reset()
+    settings.update({ theme: "light" })
+    expect(settings.undoEntry).toBeNull()
+    expect(settings.undo()).toBe(false)
+    expect(settings.value.theme).toBe("light")
+
+    settings.reset()
+    settings.dismissUndo()
+    expect(settings.undoEntry).toBeNull()
+    expect(settings.undo()).toBe(false)
+    expect(settings.value).toEqual(DEFAULT_SETTINGS)
+  })
+
+  test("reset undo is session-only, like the board undo", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({ theme: "dark", githubOwners: ["acme"] })
+    settings.reset()
+
+    const reloaded = createSettingsStore({ storage })
+    expect(reloaded.value).toEqual(DEFAULT_SETTINGS)
+    expect(reloaded.undoEntry).toBeNull()
+    expect(reloaded.undo()).toBe(false)
+  })
+
   test("applies a palette, derives its scheme, and clears it whole", () => {
     const storage = memory()
     const settings = createSettingsStore({ storage })
