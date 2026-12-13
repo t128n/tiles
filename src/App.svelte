@@ -32,7 +32,6 @@
   } from "./lib/types"
   import BulkAddDialog from "./lib/components/BulkAddDialog.svelte"
   import ConfirmDialog from "./lib/components/ConfirmDialog.svelte"
-  import BottomDock from "./lib/components/BottomDock.svelte"
   import EmptyBoard from "./lib/components/EmptyBoard.svelte"
   import GroupsList from "./lib/components/GroupsList.svelte"
   import GroupDialog from "./lib/components/GroupDialog.svelte"
@@ -313,7 +312,7 @@
       </div>
     {/if}
 
-    <BottomDock />
+    <span class="brand-watermark" aria-hidden="true">tiles</span>
     <UndoToast />
   </div>
 {/if}

@@ -52,7 +52,6 @@ describe("agent bridge", () => {
     const labels = entries.map((entry) => entry.label)
     for (const label of [
       "Add link to Pinned",
-      "Settings",
       "Tiles in Pinned",
       "Actions for Pinned",
     ]) {
