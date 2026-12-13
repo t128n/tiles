@@ -6,7 +6,8 @@
  * Discovery runs in tranches: the first batch renders immediately and the
  * feed extends repo by repo as the reader scrolls. The ten-minute cache
  * stores the session — candidates, progress and items — so a reload resumes
- * the same feed without new requests.
+ * the same feed without new requests; an expired cache is still painted
+ * instantly and revalidated in the background (stale-while-revalidate).
  */
 
 export const UNGH_BASE = "https://ungh.cc"
@@ -598,6 +599,29 @@ export async function refreshGithubFeed(
   options: GithubOptions = {},
 ): Promise<GithubFeedSession> {
   return startFeed(owners, options, true)
+}
+
+/**
+ * The cached session for these owners in any state of freshness, so the
+ * feed can paint it instantly and revalidate in the background
+ * (stale-while-revalidate). Null when the cache is missing, poisoned, or
+ * belongs to a different owner set.
+ */
+export function readCachedGithubSession(
+  owners: string[],
+  options: GithubOptions = {},
+): GithubFeedSession | null {
+  const now = options.now ?? Date.now()
+  const cached = readCache(resolveStorage(options), now)
+  if (!cached || ownerKey(cached.owners) !== ownerKey(owners)) return null
+  return cached
+}
+
+export function githubCacheIsFresh(
+  session: GithubFeedSession | null,
+  now = Date.now(),
+): boolean {
+  return session !== null && now - session.fetchedAt <= GITHUB_CACHE_MS
 }
 
 /**

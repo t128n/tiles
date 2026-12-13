@@ -5,9 +5,11 @@ import {
   GITHUB_TRANCHE_REPOS,
   candidateRepos,
   extendGithubFeed,
+  githubCacheIsFresh,
   parseGithubRepos,
   parseReleases,
   parseRepos,
+  readCachedGithubSession,
   refreshGithubFeed,
   relativeTime,
   repoItems,
@@ -589,5 +591,21 @@ describe("GitHub cache", () => {
     expect(silent).not.toHaveBeenCalled()
     expect(restored.items).toEqual(extended.items)
     expect(restored.hasMore).toBe(false)
+  })
+
+  test("reads a stale cache for instant painting, owner set permitting", () => {
+    const storage = memory(entry({ fetchedAt: 0 }))
+    const staleAt = GITHUB_CACHE_MS * 10
+
+    const session = readCachedGithubSession(["acme"], { storage, now: staleAt })
+    expect(session?.items).toEqual(cached)
+    expect(githubCacheIsFresh(session, staleAt)).toBe(false)
+    expect(githubCacheIsFresh(session, GITHUB_CACHE_MS - 1)).toBe(true)
+    expect(githubCacheIsFresh(null)).toBe(false)
+
+    expect(readCachedGithubSession(["other"], { storage, now: staleAt })).toBeNull()
+    expect(readCachedGithubSession([], { storage, now: staleAt })).toBeNull()
+    expect(readCachedGithubSession(["acme"], { storage: null, now: staleAt })).toBeNull()
+    expect(readCachedGithubSession(["acme"], { storage: memory(), now: staleAt })).toBeNull()
   })
 })

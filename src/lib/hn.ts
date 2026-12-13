@@ -103,3 +103,107 @@ export async function fetchFrontPage(
   }
   return parseFrontPage(await response.json())
 }
+
+/**
+ * The last good front page, persisted so a reload paints stories instantly
+ * and revalidates in the background (stale-while-revalidate). A cache older
+ * than {@link HN_CACHE_MS} is still served; it is only refreshed.
+ */
+export const HN_CACHE_KEY = "tiles:hn:v1"
+export const HN_CACHE_MS = 5 * 60 * 1000
+
+export interface HnCache {
+  fetchedAt: number
+  stories: HnStory[]
+}
+
+export interface HnStorageLike {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+export interface HnCacheOptions {
+  storage?: HnStorageLike | null
+  now?: number
+}
+
+function browserStorage(): HnStorageLike | null {
+  if (typeof window === "undefined") return null
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+function resolveStorage(options: HnCacheOptions): HnStorageLike | null {
+  return options.storage === undefined ? browserStorage() : options.storage
+}
+
+function isStory(value: unknown): value is HnStory {
+  if (!value || typeof value !== "object") return false
+  const story = value as Record<string, unknown>
+  if (typeof story.id !== "string" || !story.id) return false
+  if (typeof story.title !== "string" || !story.title.trim()) return false
+  if (typeof story.url !== "string") return false
+  try {
+    const url = new URL(story.url)
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false
+  } catch {
+    return false
+  }
+  if (typeof story.points !== "number" || !Number.isFinite(story.points)) return false
+  if (typeof story.comments !== "number" || !Number.isFinite(story.comments)) return false
+  if (
+    story.createdAt !== null &&
+    (typeof story.createdAt !== "number" || !Number.isFinite(story.createdAt))
+  ) {
+    return false
+  }
+  if (story.author !== undefined && typeof story.author !== "string") return false
+  return true
+}
+
+/** Reads the cached front page in any state of freshness, or null. */
+export function readHnCache(options: HnCacheOptions = {}): HnCache | null {
+  const storage = resolveStorage(options)
+  if (!storage) return null
+  const now = options.now ?? Date.now()
+  try {
+    const raw = storage.getItem(HN_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { fetchedAt?: unknown; stories?: unknown }
+    if (typeof parsed.fetchedAt !== "number" || !Number.isFinite(parsed.fetchedAt)) {
+      return null
+    }
+    if (parsed.fetchedAt > now) return null
+    if (!Array.isArray(parsed.stories) || parsed.stories.length === 0) return null
+    const seen = new Set<string>()
+    const stories: HnStory[] = []
+    for (const value of parsed.stories) {
+      if (!isStory(value) || seen.has(value.id)) return null
+      seen.add(value.id)
+      stories.push(value)
+    }
+    return { fetchedAt: parsed.fetchedAt, stories }
+  } catch {
+    return null
+  }
+}
+
+export function writeHnCache(stories: HnStory[], options: HnCacheOptions = {}): void {
+  const storage = resolveStorage(options)
+  if (!storage || stories.length === 0) return
+  try {
+    storage.setItem(
+      HN_CACHE_KEY,
+      JSON.stringify({ fetchedAt: options.now ?? Date.now(), stories }),
+    )
+  } catch {
+    // A full or blocked storage only costs the next request.
+  }
+}
+
+export function hnCacheIsFresh(cache: HnCache | null, now = Date.now()): boolean {
+  return cache !== null && now - cache.fetchedAt <= HN_CACHE_MS
+}
