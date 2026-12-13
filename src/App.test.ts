@@ -621,7 +621,7 @@ describe("tiles app", () => {
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.getByText(/acme\/lib/)).toBeInTheDocument()
     expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /Lib 2.0/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "acme/lib" })).toHaveAttribute(
       "href",
       "https://github.com/acme/lib/releases/tag/v2.0.0",
     )
@@ -789,7 +789,7 @@ describe("tiles app", () => {
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
-  test("collapses same-day GitHub releases into a burst and disables refresh while loading", async () => {
+  test("shows only the newest same-day GitHub release and disables refresh while loading", async () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
@@ -850,16 +850,18 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     const { container } = render(App)
 
-    const burst = await screen.findByRole("button", { name: "acme/lib" })
-    expect(screen.queryByText(/Lib 2.0/)).not.toBeInTheDocument()
+    // Same repository, same day: only the newest release renders, headlined
+    // by the repository, with the release name in its meta line.
+    const link = await screen.findByRole("link", { name: "acme/lib" })
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/acme/lib/releases/tag/v2.0.0",
+    )
+    expect(screen.getByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
     const github = container.querySelector('section[aria-label="GitHub"]')
     expect(github).not.toBeNull()
     expect(within(github as HTMLElement).getAllByRole("listitem")).toHaveLength(1)
-
-    await user.click(burst)
-    expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
-    expect(screen.getByText(/Lib 1.9/)).toBeInTheDocument()
 
     const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
     expect(refresh).toBeEnabled()

@@ -46,8 +46,10 @@ bun run build
   per repository. Candidates are repositories pushed or created within 30
   days, fetched in tranches of fifteen per owner as the reader scrolls — every
   listed non-draft, non-prerelease release is kept (no per-repository
-  collapse, no item cap). Same-repository releases from one day collapse into
-  an expandable burst row (`groupGithubItems`). The ten-minute cache under
+  collapse, no item cap), except that only the newest release per repository
+  per day is shown (`collapseSameDayReleases`). GitHub rows headline the
+  repository (`owner/repo`); the release name sits in the meta line. The
+  ten-minute cache under
   `tiles:github:v2` stores the session (candidates, tranche progress, items),
   owners capped at ten. See `docs/adrs/0003-github-feed-tranches.md`. Do not
   go back to the public events feed; it is too sparse to fill the panel.

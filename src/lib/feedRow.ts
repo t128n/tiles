@@ -14,6 +14,8 @@ export interface HnRowMeta {
 
 export interface GithubRowMeta {
   repo: string
+  /** Release name or tag for releases; empty for repository items. */
+  label: string
   age: string
 }
 
@@ -25,50 +27,26 @@ export function hnRowMeta(story: HnStory): HnRowMeta {
   }
 }
 
-export type GithubDisplayItem =
-  | { kind: "item"; item: GithubItem }
-  | { kind: "burst"; key: string; items: GithubItem[] }
-
 /**
- * Collapses 2+ releases of one repository from one UTC day into a burst row
- * at the position of its newest release. Repository items never burst.
+ * Keeps only the newest release of each repository per UTC day; later
+ * same-day releases are filtered out. Repository items are never filtered.
+ * Input is newest-first, so the first occurrence per key wins.
  */
-function burstKey(item: GithubItem): string {
-  return `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
-}
-
-export function groupGithubItems(items: GithubItem[]): GithubDisplayItem[] {
-  const bursts = new Map<string, GithubItem[]>()
-  for (const item of items) {
-    if (item.kind !== "release") continue
-    const key = burstKey(item)
-    const group = bursts.get(key)
-    if (group) group.push(item)
-    else bursts.set(key, [item])
-  }
-
+export function collapseSameDayReleases(items: GithubItem[]): GithubItem[] {
   const seen = new Set<string>()
-  const rows: GithubDisplayItem[] = []
-  for (const item of items) {
-    if (item.kind !== "release") {
-      rows.push({ kind: "item", item })
-      continue
-    }
-    const key = burstKey(item)
-    const group = bursts.get(key) ?? []
-    if (group.length < 2) {
-      rows.push({ kind: "item", item })
-    } else if (!seen.has(key)) {
-      seen.add(key)
-      rows.push({ kind: "burst", key, items: group })
-    }
-  }
-  return rows
+  return items.filter((item) => {
+    if (item.kind !== "release") return true
+    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export function githubRowMeta(item: GithubItem, now = Date.now()): GithubRowMeta {
   return {
     repo: `${item.owner}/${item.repo}`,
+    label: item.kind === "release" ? item.title : "",
     age: relativeTime(item.createdAt, now),
   }
 }

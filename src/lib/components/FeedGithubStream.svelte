@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { Button } from "@ui-sdk/svelte/button"
-
   import { githubVariables } from "../ai"
   import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
   import { formatStars } from "../feedMeta"
   import type { GithubItem } from "../github"
-  import { groupGithubItems, githubRowMeta } from "../feedRow"
+  import { collapseSameDayReleases, githubRowMeta } from "../feedRow"
   import AiLink from "./AiLink.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
@@ -20,17 +18,9 @@
 
   const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
 
-  const items = $derived(groupGithubItems(feed.githubItems))
+  const items = $derived(collapseSameDayReleases(feed.githubItems))
 
-  let expanded = $state(new Set<string>())
   let sentinel = $state<HTMLDivElement | null>(null)
-
-  function toggleBurst(key: string) {
-    const next = new Set(expanded)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    expanded = next
-  }
 
   function templateFor(item: GithubItem): string {
     return item.kind === "release"
@@ -38,25 +28,13 @@
       : settings.value.aiPrompts.repo
   }
 
-  /** A repository's link and title are its name; show the full `owner/repo`. */
+  /** The repository is the headline; the release name sits in the meta line. */
   function titleOf(item: GithubItem): string {
-    return item.kind === "repository" && item.title === item.repo
-      ? `${item.owner}/${item.repo}`
-      : item.title
+    return `${item.owner}/${item.repo}`
   }
 
   function avatarFor(item: GithubItem): string {
     return `https://github.com/${item.owner}.png?size=144`
-  }
-
-  const today = new Date().toISOString().slice(0, 10)
-  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-
-  function burstDayLabel(item: GithubItem): string {
-    const day = item.createdAt.slice(0, 10)
-    if (day === today) return "today"
-    if (day === yesterday) return "yesterday"
-    return day
   }
 
   function hideAvatar(event: Event) {
@@ -112,8 +90,10 @@
         {titleOf(item)}
       </a>
       <p class="row-meta">
-        <span class="row-repo">{meta.repo}</span>
-        <span class="row-sep" aria-hidden="true">·</span>
+        {#if meta.label}
+          <span class="row-repo">{meta.label}</span>
+          <span class="row-sep" aria-hidden="true">·</span>
+        {/if}
         <span>{meta.age}</span>
         {#if feed.starsFor(item) > 0}
           <span class="row-sep" aria-hidden="true">·</span>
@@ -153,37 +133,8 @@
     </p>
   {:else if items.length > 0}
     <ul class="rows">
-      {#each items as row (row.kind === "burst" ? row.key : row.item.id)}
-        {#if row.kind === "burst"}
-          {@const newest = row.items[0]}
-          {@const meta = githubRowMeta(newest)}
-          <li class="row">
-            <div class="row-text">
-              <Button
-                class="row-title row-burst-toggle"
-                aria-expanded={expanded.has(row.key)}
-                onclick={() => toggleBurst(row.key)}
-              >
-                {newest.owner}/{newest.repo}
-              </Button>
-              <p class="row-meta">
-                <span class="row-repo">{meta.repo}</span>
-                <span class="row-sep" aria-hidden="true">·</span>
-                <span>{row.items.length} releases {burstDayLabel(newest)}</span>
-                <span class="row-sep" aria-hidden="true">·</span>
-                <span>{meta.age}</span>
-              </p>
-            </div>
-            {@render rowPic(newest)}
-          </li>
-          {#if expanded.has(row.key)}
-            {#each row.items as item (item.id)}
-              {@render rowItem(item)}
-            {/each}
-          {/if}
-        {:else}
-          {@render rowItem(row.item)}
-        {/if}
+      {#each items as item (item.id)}
+        {@render rowItem(item)}
       {/each}
     </ul>
   {:else if feed.githubStatus === "error"}
@@ -228,16 +179,6 @@
 
   .row-stars {
     font-variant-numeric: tabular-nums;
-  }
-
-  /* The toggle is rendered by ui-sdk, so these rules are global; the
-     headline size and weight come from .row-title in app.css. */
-  :global(.row-burst-toggle) {
-    background: none;
-    border: 0;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
   }
 
   .stream-sentinel {

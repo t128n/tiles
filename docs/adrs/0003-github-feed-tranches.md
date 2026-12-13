@@ -38,11 +38,12 @@ repositories:
   tranche while scrolling. Repository creations inside the window render
   from the first load.
 - **No depth or count caps.** Every listed release is kept except drafts and
-  prereleases. There is no per-repository collapse and no display limit; the
-  column scrolls.
-- **Burst rows.** Two or more releases of one repository from one UTC day
-  collapse into one expandable row (`owner/repo ×N`, `groupGithubItems` in
-  `feedRow.ts`); expanding shows the individual release rows.
+  prereleases — with one display rule: only the newest release per repository
+  per UTC day is shown, later same-day releases are filtered out
+  (`collapseSameDayReleases` in `feedRow.ts`). There is no other
+  per-repository collapse and no display limit; the column scrolls.
+- **Repository-first rows.** GitHub rows headline the repository
+  (`owner/repo`); the release name or tag sits in the meta line.
 - **Cache** `tiles:github:v2` (ten minutes) stores the whole session —
   candidates, per-owner tranche progress, items and errors — so a reload
   within the window resumes the same feed, including how far it was
@@ -63,9 +64,10 @@ repositories:
   effectively endless within a session: ungh ignores release pagination, so
   depth comes from more candidate repositories, each contributing its latest
   thirty releases, fetched only when the reader scrolls there.
-- Keeping every non-prerelease release and grouping same-day bursts trades
+- Keeping every non-prerelease release across days and repositories trades
   the old top-8 latest-per-repo summary for a complete, scannable record:
-  patch floods become one row until expanded.
+  same-day patch floods show only their newest release instead of one row
+  per patch.
 
 ## Consequences
 

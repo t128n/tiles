@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { githubRowMeta, groupGithubItems, hnRowMeta } from "./feedRow"
+import { collapseSameDayReleases, githubRowMeta, hnRowMeta } from "./feedRow"
 import type { GithubItem } from "./github"
 import type { HnStory } from "./hn"
 
@@ -42,11 +42,11 @@ describe("githubRowMeta", () => {
         },
         now,
       ),
-    ).toEqual({ repo: "acme/lib", age: "3 days ago" })
+    ).toEqual({ repo: "acme/lib", label: "Lib 2.0", age: "3 days ago" })
   })
 })
 
-describe("groupGithubItems", () => {
+describe("collapseSameDayReleases", () => {
   const release = (n: number, createdAt: string, repo = "lib"): GithubItem => ({
     id: `release:acme/${repo}:v${n}`,
     kind: "release",
@@ -66,35 +66,29 @@ describe("groupGithubItems", () => {
     createdAt: "2026-12-13T09:00:00Z",
   }
 
-  test("collapses same-repo releases from one day into a burst at the newest position", () => {
-    const rows = groupGithubItems([
+  test("keeps only the newest same-repo release per day, filters the rest", () => {
+    const kept = collapseSameDayReleases([
       release(3, "2026-12-13T10:00:00Z"),
       release(1, "2026-12-13T08:00:00Z", "other"),
       release(2, "2026-12-13T09:30:00Z"),
       release(0, "2026-12-12T09:00:00Z"),
     ])
-    expect(rows).toEqual([
-      {
-        kind: "burst",
-        key: "acme/lib@2026-12-13",
-        items: [
-          release(3, "2026-12-13T10:00:00Z"),
-          release(2, "2026-12-13T09:30:00Z"),
-        ],
-      },
-      { kind: "item", item: release(1, "2026-12-13T08:00:00Z", "other") },
-      { kind: "item", item: release(0, "2026-12-12T09:00:00Z") },
+    expect(kept.map((item) => item.id)).toEqual([
+      "release:acme/lib:v3",
+      "release:acme/other:v1",
+      "release:acme/lib:v0",
     ])
   })
 
-  test("leaves singletons and repository items untouched", () => {
-    const rows = groupGithubItems([
+  test("never filters repository items", () => {
+    const kept = collapseSameDayReleases([
       created,
       release(2, "2026-12-13T09:30:00Z"),
       release(1, "2026-12-13T08:00:00Z"),
     ])
-    // two lib releases same day still burst; the repo item never joins a burst
-    expect(rows[0]).toEqual({ kind: "item", item: created })
-    expect(rows[1].kind).toBe("burst")
+    expect(kept.map((item) => item.id)).toEqual([
+      "repo:acme/lib",
+      "release:acme/lib:v2",
+    ])
   })
 })
