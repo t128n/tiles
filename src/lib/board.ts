@@ -9,13 +9,13 @@ import type {
 } from "./types"
 import { normalizeUrl, titleFromUrl } from "./url"
 
-const MAX_GROUPS = 100
-const MAX_TILES = 500
-const MAX_LINKS = 500
-const MAX_TITLE = 120
-const MAX_URL = 4096
+export const MAX_GROUPS = 100
+export const MAX_TILES = 500
+export const MAX_LINKS = 500
+export const MAX_TITLE = 120
+export const MAX_URL = 4096
 
-type Result = { ok: true; board: Board } | { ok: false; error: string }
+export type Result = { ok: true; board: Board } | { ok: false; error: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)

@@ -20,7 +20,7 @@ On most keyboard layouts <kbd>?</kbd> is <kbd>Shift</kbd> + <kbd>/</kbd>, so the
 
 ## Search and paste
 
-The palette lists the tiles that match, a calculation when the query is arithmetic, a web search for it, and the commands. `18*3` offers to copy `54`. Pasting two or more addresses into the URL field of Add link opens the bulk dialog instead.
+The palette lists the tiles that match, a calculation when the query is arithmetic, a web search for it, and the commands. `18*3` offers to copy `54`. Pasting two or more addresses into the URL field of Add link opens the bulk dialog instead, and pasting tiles Markdown there or into **Add links** adds its groups as new groups (see the **Your data** topic).
 
 ## Moving tiles and groups
 

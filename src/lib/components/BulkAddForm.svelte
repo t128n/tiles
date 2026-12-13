@@ -17,6 +17,8 @@
   } from "@ui-sdk/svelte/select"
   import { Textarea } from "@ui-sdk/svelte/textarea"
   import { getAppActions, getBoardStore } from "../context"
+  import { boardSummary } from "../backup"
+  import { looksLikeMarkdownBoard, parseMarkdownBoard } from "../markdown"
   import { collectUrls } from "../suggestions"
   import { parseUrlList } from "../search/paste"
   import type { BulkAddPayload } from "../types"
@@ -47,8 +49,27 @@
   )
 
   const parsed = $derived(parseUrlList(text, collectUrls(store.board)))
+  const markdown = $derived(
+    looksLikeMarkdownBoard(text) ? parseMarkdownBoard(text) : null,
+  )
+  const markdownBoard = $derived(markdown?.ok ? markdown.board : null)
+  const canAdd = $derived(
+    markdown
+      ? markdownBoard !== null && markdownBoard.groups.length > 0
+      : parsed.links.length > 0,
+  )
+  const submitLabel = $derived(
+    markdown
+      ? `Add ${markdownBoard?.groups.length ?? 0} ${markdownBoard?.groups.length === 1 ? "group" : "groups"}`
+      : parsed.links.length === 1
+        ? "Add 1 link"
+        : `Add ${parsed.links.length} links`,
+  )
 
   const summary = $derived.by(() => {
+    if (markdown) {
+      return markdown.ok ? boardSummary(markdown.board) : "Not a valid tiles board."
+    }
     const count = parsed.links.length
     const parts = [`${count} ${count === 1 ? "link" : "links"}`]
     if (parsed.duplicates > 0) parts.push(`${parsed.duplicates} duplicate`)
@@ -60,6 +81,15 @@
   function save(event: SubmitEvent) {
     event.preventDefault()
     error = ""
+    if (markdown) {
+      if (!markdownBoard || markdownBoard.groups.length === 0) return
+      if (!store.appendBoard(markdownBoard)) {
+        error = "Couldn’t add these groups."
+        return
+      }
+      onclose()
+      return
+    }
     if (parsed.links.length === 0) return
     const targetGroupId = groupId || actions.ensureGroup()
     if (!targetGroupId) return
@@ -88,11 +118,15 @@
       aria-label="URLs"
     />
     <FieldDescription>
-      One address per line. Duplicates and existing links are skipped.
+      {#if markdown}
+        Markdown board: its groups are added as new groups.
+      {:else}
+        One address per line. Duplicates and existing links are skipped.
+      {/if}
     </FieldDescription>
   </Field>
 
-  {#if groupItems.length > 0}
+  {#if !markdown && groupItems.length > 0}
     <Field>
       <FieldLabel>Group</FieldLabel>
       <Select
@@ -120,20 +154,16 @@
     <FieldDescription>{summary}</FieldDescription>
   {/if}
 
-  {#if error}
+  {#if markdown && !markdown.ok}
+    <p class="dialog-error" role="alert">{markdown.error}</p>
+  {:else if error}
     <p class="dialog-error" role="alert">{error}</p>
   {/if}
 
   <div class="dialog-footer">
     <DialogClose class="text-button">Cancel</DialogClose>
-    <Button
-      type="submit"
-      class="button primary"
-      disabled={parsed.links.length === 0}
-    >
-      {parsed.links.length === 1
-        ? "Add 1 link"
-        : `Add ${parsed.links.length} links`}
+    <Button type="submit" class="button primary" disabled={!canAdd}>
+      {submitLabel}
     </Button>
   </div>
 </form>

@@ -35,7 +35,7 @@
     SelectTrigger,
     SelectValue,
   } from "@ui-sdk/svelte/select"
-  import { parseBoard } from "../board"
+  import { parseMarkdownBoard } from "../markdown"
   import { boardSummary, exportBoard } from "../backup"
   import {
     getBoardStore,
@@ -180,7 +180,7 @@
       importError = "Couldn't read that file."
       return
     }
-    const parsed = parseBoard(raw)
+    const parsed = parseMarkdownBoard(raw)
     if (!parsed.ok) {
       importError = parsed.error
       return
@@ -254,7 +254,7 @@
     {
       id: "data",
       label: "Data",
-      terms: ["data", "export", "import", "backup", "restore", "json"],
+      terms: ["data", "export", "import", "backup", "restore", "markdown", "md"],
     },
     {
       id: "about",
@@ -755,12 +755,12 @@
             </div>
           {:else if current.id === "data"}
             <div class="settings-card">
-              {#if show("export", "backup", "download", "json")}
+              {#if show("export", "backup", "download", "markdown", "md")}
                 <div class="settings-row">
                   <div class="settings-row-text">
                     <span class="settings-row-label">Export board</span>
                     <span class="settings-row-description">
-                      Download every group, link and folder as JSON.
+                      Download every group, link and folder as Markdown.
                     </span>
                   </div>
                   <div class="settings-row-actions">
@@ -769,12 +769,12 @@
                 </div>
               {/if}
 
-              {#if show("import", "backup", "restore", "json")}
+              {#if show("import", "backup", "restore", "markdown", "md")}
                 <div class="settings-row settings-row-import">
                   <div class="settings-row-text">
                     <span class="settings-row-label">Import board</span>
                     <span class="settings-row-description">
-                      Replace this board with a backup file. Nothing changes
+                      Replace this board with a Markdown file. Nothing changes
                       until you confirm.
                     </span>
                     {#if importPreview}
@@ -792,7 +792,7 @@
                     <input
                       bind:this={fileInput}
                       type="file"
-                      accept=".json,application/json"
+                      accept=".md,.markdown,text/markdown"
                       hidden
                       onchange={importFile}
                     />
