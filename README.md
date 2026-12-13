@@ -29,7 +29,7 @@ A 30 second spot, rendered with Remotion from screenshots of the app. Open the M
 - **Ghost add cell**: each group ends with an invisible tile that reveals Add link on hover or keyboard focus.
 - **Drag and keyboard reordering** is built with ui-sdk's `createReorder` and `createRovingFocus`: focus a grip handle, press Space, use the arrows, and press Space again.
 - **Offline app shell**: a generated service worker precaches the app. In production the app quietly checks the published `version.json` shortly after launch, when the tab becomes visible and when the connection returns; an available update shows as an **Update** pill in the dock. Settings → About shows the running build and build date, and **Update now** activates the waiting worker or drops the cached worker and reloads onto the new build.
-- **Backup**: Settings → Data, or **Export board** / **Import board** in the command palette, exports the board as `tiles-<date>.json` and imports it back behind a validation preview and a confirmation.
+- **Backup**: Settings → Data, or **Export board** / **Import board** in the command palette, exports the board as tiles Markdown (`tiles-<date>.md`, format `x-tiles: v0.1`) and imports it back behind a validation preview and a confirmation. Pasting the same Markdown into Add links adds its groups as new groups.
 - **Undo**: deleting a tile, group or folder link, resetting the board, or importing a backup can be undone for ten seconds from the toast.
 - **Destructive actions ask first**, and are marked with `data-agent-confirm` for agents.
 - **Agent ready**: the app exposes its controls through ui-sdk's agent bridge, and registers WebMCP tools when the browser supports them.
@@ -142,7 +142,7 @@ src/
       types.ts               shared SearchResolution type
     help.ts                  help topics from docs/user
     prompts/
-      suggest-tiles.md       browser history to a grouped URL list
+      suggest-tiles.md       browser history to a tiles Markdown board
     components/              activity feed, groups, tiles, folders, palette, dock, dialogs
   test/setup.ts              jsdom and ui-sdk test setup
 ```

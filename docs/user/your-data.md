@@ -12,11 +12,37 @@ Nothing is written anywhere else, and no request carries your board.
 
 ## Back up and restore
 
-**Settings → Data** exports the whole board as `tiles-YYYY-MM-DD.json` and imports a backup file. The command palette has **Export board** and **Import board** for the same actions.
+**Settings → Data** exports the whole board as a Markdown file, `tiles-YYYY-MM-DD.md`, and imports one back. The command palette has **Export board** and **Import board** for the same actions.
 
-An import is checked before anything changes: the file must parse as a board with valid http or https URLs, and the counts are shown for review. Only **Replace board** applies it, and that step can be undone for ten seconds from the toast at the bottom of the page.
+An import is checked before anything changes: the file must parse as a tiles Markdown board (version `v0.1`) with valid http or https URLs, and the counts are shown for review. Only **Replace board** applies it, and that step can be undone for ten seconds from the toast at the bottom of the page. JSON exports from older versions are no longer imported.
 
-An export is a plain JSON file, so you can keep it in version control, sync it yourself, or edit it by hand.
+An export is a plain Markdown file, so you can keep it in version control, sync it yourself, or edit it by hand:
+
+```md
+---
+x-tiles: v0.1
+---
+
+# tiles
+
+## Group
+- [Label](https://example.com)
+- Folder
+  - [Link](https://example.org)
+```
+
+The frontmatter and `# tiles` heading are optional when importing; groups, links and folders are not. If frontmatter is present it must say `x-tiles: v0.1` — files written for another version are rejected.
+
+The format is strict, so a file either parses exactly as written or is rejected with a line number:
+
+- `## Name` starts a group. A group with no links under it stays an empty group, and two groups may have the same name.
+- `- [Label](https://example.com)` adds a link. Escape `[`, `]` and `\` in a label with a backslash. An empty label takes the address's hostname as its name.
+- A plain bullet such as `- Folder` starts a folder; indent the folder's links by two spaces. Indented links belong to the folder until the next unindented bullet or group.
+- Links before the first `##` group, bare addresses without a label, other headings and any other text are rejected.
+
+### Adding a Markdown board instead of replacing
+
+Pasting the same Markdown into **Add links** (from the palette) adds its groups as new groups at the end of the board and leaves the current board untouched; pasting it into the URL field of Add link opens **Add links** the same way. Unlike pasting plain addresses, a Markdown paste keeps duplicates and links that are already on the board. An invalid paste shows the line number and adds nothing. Either way, one Undo removes the whole paste or import.
 
 ## When saved data cannot be read
 
@@ -26,7 +52,7 @@ If the browser blocks storage or is out of space, changes stay in the current ta
 
 ## Undo
 
-Deleting a group, a tile or a link, resetting the board and importing a backup each keep one snapshot. The toast at the bottom offers **Undo** for ten seconds; after that the snapshot is dropped.
+Deleting a group, a tile or a link, resetting the board, importing a file and adding pasted Markdown groups each keep one snapshot. The toast at the bottom offers **Undo** for ten seconds; after that the snapshot is dropped.
 
 ## Offline use and updates
 
