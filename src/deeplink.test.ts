@@ -191,6 +191,68 @@ describe("deeplinks", () => {
     )
   })
 
+  test("changing the palette query in the hash while open resyncs field, list and highlight", async () => {
+    const user = userEvent.setup()
+    seed()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.type(paletteSearchField(palette), "git")
+    expect(
+      within(palette).getByRole("option", { name: /GitHub/ }),
+    ).toBeInTheDocument()
+
+    // Edit the hash without closing the palette (address bar, Back/Forward,
+    // or a pasted link): field, filtered tiles and highlight must follow.
+    history.pushState(null, "", "#/palette?q=mdn")
+    window.dispatchEvent(new Event("hashchange"))
+
+    await waitFor(() =>
+      expect(
+        (paletteSearchField(palette) as HTMLInputElement).value,
+      ).toBe("mdn"),
+    )
+    expect(location.hash).toBe("#/palette?q=mdn")
+    expect(
+      within(palette).getByRole("option", { name: /MDN/ }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(palette).queryByRole("option", { name: /GitHub/ }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(
+        palette.querySelector('[aria-selected="true"]')?.textContent,
+      ).toMatch(/mdn/i),
+    )
+
+    // Keyword queries resync the same way.
+    history.pushState(
+      null,
+      "",
+      `#/palette?q=${encodeURIComponent("host:mozilla.org")}`,
+    )
+    window.dispatchEvent(new Event("hashchange"))
+
+    await waitFor(() =>
+      expect(
+        (paletteSearchField(palette) as HTMLInputElement).value,
+      ).toBe("host:mozilla.org"),
+    )
+    expect(
+      within(palette).getByRole("option", { name: /MDN/ }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(palette).queryByRole("option", { name: /Spec/ }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
   test("typing in the palette replaces the query in the hash", async () => {
     const user = userEvent.setup()
     seed()

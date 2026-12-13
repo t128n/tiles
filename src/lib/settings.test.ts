@@ -8,6 +8,11 @@ import {
   type StorageLike,
 } from "./settings.svelte"
 import { DEFAULT_AI_PROMPTS } from "./ai"
+import {
+  PALETTE_PRESETS,
+  PALETTE_VAR_NAMES,
+  PAPER_DARK,
+} from "./theme-palette"
 
 function memory(initial?: string): StorageLike & { value: string | null } {
   let value = initial ?? null
@@ -26,7 +31,10 @@ function memory(initial?: string): StorageLike & { value: string | null } {
 }
 
 afterEach(() => {
-  delete document.documentElement.dataset.theme
+  const root = document.documentElement
+  delete root.dataset.theme
+  delete root.dataset.themeSwitching
+  for (const name of PALETTE_VAR_NAMES) root.style.removeProperty(name)
 })
 
 describe("settings", () => {
@@ -93,6 +101,41 @@ describe("settings", () => {
     settings.reset()
     expect(settings.value).toEqual(DEFAULT_SETTINGS)
     expect(storage.value).toContain("duckduckgo")
+  })
+
+  test("applies a palette, derives its scheme, and clears it whole", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({ theme: "light", palette: PAPER_DARK })
+    const root = document.documentElement
+    expect(settings.value.palette).toEqual(PAPER_DARK)
+    expect(root.dataset.theme).toBe("dark")
+    expect(root.style.getPropertyValue("--bg")).toBe("#141413")
+    expect(JSON.parse(storage.value ?? "{}").palette).toEqual(PAPER_DARK)
+
+    settings.update({ palette: null })
+    expect(root.dataset.theme).toBe("light")
+    for (const name of PALETTE_VAR_NAMES) {
+      expect(root.style.getPropertyValue(name)).toBe("")
+    }
+  })
+
+  test("loads a stored palette and ignores an unusable one", () => {
+    const stored = createSettingsStore({
+      storage: memory(
+        JSON.stringify({ palette: PALETTE_PRESETS[2].palette }),
+      ),
+    })
+    expect(stored.value.palette).toEqual(PALETTE_PRESETS[2].palette)
+    expect(document.documentElement.dataset.theme).toBe("light")
+
+    const invalid = createSettingsStore({
+      storage: memory(JSON.stringify({ palette: { canvas: "red" } })),
+    })
+    expect(invalid.value.palette).toBeNull()
+    expect(
+      document.documentElement.style.getPropertyValue("--bg"),
+    ).toBe("")
   })
 
   test("uses the stored key", () => {
