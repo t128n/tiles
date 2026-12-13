@@ -1014,9 +1014,25 @@ body {
 
 .dialog-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
+}
+
+.dialog-footer .button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Long confirm labels (e.g. "Delete <120-char name>") ellipsize inside the
+   button instead of pushing it outside the dialog; the full label stays in
+   the button's title/aria-label (see ConfirmDialog.svelte). */
+.confirm-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dialog [data-slot="field"] {
@@ -1080,6 +1096,13 @@ body {
 
 .dialog-small {
   width: min(380px, calc(100vw - 32px));
+}
+
+/* Confirm titles/descriptions embed the item name, up to 120 chars and
+   possibly a single unbroken token; let it wrap inside the small dialog. */
+.dialog-small .dialog-title,
+.dialog-small .dialog-description {
+  overflow-wrap: anywhere;
 }
 
 .panel-dialog {

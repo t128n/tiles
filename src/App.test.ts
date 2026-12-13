@@ -1032,6 +1032,44 @@ describe("tiles app", () => {
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain("GitHub")
   })
 
+  test("keeps the full long name on the delete confirm button", async () => {
+    const longTitle = "A".repeat(120)
+    seed({
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            { id: "l1", kind: "link", title: longTitle, url: "https://example.com/" },
+          ],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: `Actions for ${longTitle}` }))
+    await user.click(await screen.findByRole("menuitem", { name: "Delete link…" }))
+
+    const confirm = await screen.findByRole("button", {
+      name: `Delete ${longTitle}`,
+    })
+    // The label may ellipsize visually, but the full name stays available.
+    expect(confirm).toHaveAttribute("title", `Delete ${longTitle}`)
+    expect(confirm).toHaveAttribute("aria-label", `Delete ${longTitle}`)
+    expect(confirm.querySelector(".confirm-label")).toHaveTextContent(
+      `Delete ${longTitle}`,
+    )
+    expect(confirm).toHaveAttribute(
+      "data-agent-confirm",
+      expect.stringContaining(longTitle),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(screen.getByRole("link", { name: `Open ${longTitle}` })).toBeInTheDocument()
+  })
+
   test("reorders groups with the keyboard", async () => {
     seed(seeded)
     render(App)
