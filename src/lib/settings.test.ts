@@ -154,7 +154,47 @@ describe("settings", () => {
       ),
     })
     expect(invalid.value.aiProvider).toBe("duck")
-    expect(invalid.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
+    // Explicit strings are user intent and stay verbatim (#43); only a
+    // non-string value (repo: 7) falls back to its default.
+    expect(invalid.value.aiPrompts.hn).toBe("   ")
+    expect(invalid.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(invalid.value.aiPrompts.release).toBe("")
+  })
+
+  test("keeps a cleared prompt template empty across update and reload (#43)", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+
+    settings.update({
+      aiPrompts: { ...settings.value.aiPrompts, hn: "" },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("")
+    expect(JSON.parse(storage.value ?? "{}").aiPrompts.hn).toBe("")
+
+    const reloaded = createSettingsStore({ storage })
+    expect(reloaded.value.aiPrompts.hn).toBe("")
+    expect(reloaded.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(reloaded.value.aiPrompts.release).toBe(DEFAULT_AI_PROMPTS.release)
+
+    // Whitespace-only is preserved verbatim like ""; it renders to an
+    // empty prompt downstream (see buildAiLink), it does not snap back.
+    settings.update({
+      aiPrompts: { ...settings.value.aiPrompts, hn: "   " },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("   ")
+    expect(createSettingsStore({ storage }).value.aiPrompts.hn).toBe("   ")
+
+    // Absent keys still default, and Reset prompts restores deliberately.
+    const absent = createSettingsStore({
+      storage: memory(
+        JSON.stringify({ aiPrompts: { hn: "Custom {{ title }}" } }),
+      ),
+    })
+    expect(absent.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(absent.value.aiPrompts.release).toBe(DEFAULT_AI_PROMPTS.release)
+
+    settings.update({ aiPrompts: { ...DEFAULT_AI_PROMPTS } })
+    expect(settings.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
   })
 
   test("parses the owners field and caps it at ten", () => {

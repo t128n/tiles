@@ -148,10 +148,16 @@ const THEMES: Theme[] = ["system", "light", "dark"]
 const ENGINES = new Set(SEARCH_ENGINES.map((engine) => engine.value))
 const PROVIDERS = new Set(AI_PROVIDERS.map((provider) => provider.id))
 
-/** Keeps a template, falling back to the default when it is unusable. */
+/**
+ * Keeps a stored template verbatim, including an explicit "" or a
+ * whitespace-only string: clearing a prompt in Settings → AI is user
+ * intent and must stay cleared (#43). Only a missing or non-string
+ * (corrupt) value falls back to the default. An empty or
+ * whitespace-only template renders to an empty prompt downstream,
+ * which `buildAiLink` already surfaces as an empty-template error.
+ */
 function readTemplate(value: unknown, fallback: string): string {
-  if (typeof value !== "string") return fallback
-  return value.trim() ? value : fallback
+  return typeof value === "string" ? value : fallback
 }
 
 function readPrompts(value: unknown): AiPrompts {
