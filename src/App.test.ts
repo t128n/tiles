@@ -1352,6 +1352,58 @@ describe("tiles app", () => {
     )
   })
 
+  test("does not open the palette on Meta+K or Ctrl+K over Settings", async () => {
+    seed(seeded)
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await waitFor(() => expect(location.hash).toBe("#/settings/general"))
+
+    const search = within(settings).getByLabelText("Search settings")
+    search.focus()
+    await waitFor(() => expect(document.activeElement).toBe(search))
+
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+      fireEvent.keyDown(search, { key: "k", ...modifier })
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument()
+      expect(location.hash).toBe("#/settings/general")
+      expect(settings.contains(document.activeElement)).toBe(true)
+    }
+
+    // Bare typing and Ctrl+F must likewise stay inert over an open dialog.
+    fireEvent.keyDown(search, { key: "f", ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: "g" })
+    expect(
+      screen.queryByRole("dialog", { name: "Search and commands" }),
+    ).not.toBeInTheDocument()
+    expect(location.hash).toBe("#/settings/general")
+    expect(settings.contains(document.activeElement)).toBe(true)
+  })
+
+  test("opens the palette on a bare k and closes it on Meta+K", async () => {
+    seed(seeded)
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: "k" })
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    expect(
+      within(palette).getByLabelText("Search tiles, the web, or run a command"),
+    ).toHaveValue("k")
+
+    fireEvent.keyDown(document.body, { key: "k", metaKey: true })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
   test("does not open the palette on the Recovery screen", async () => {
     localStorage.setItem(STORAGE_KEY, "{broken")
     render(App)

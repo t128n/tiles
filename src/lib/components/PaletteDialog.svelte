@@ -270,7 +270,9 @@
           close()
           return
         }
-        if (key === "f" && popupOpen()) return
+        // The palette itself is handled above; any other popup or dialog
+        // (e.g. Settings) owns the shortcut, so never stack over it.
+        if (popupOpen()) return
         event.preventDefault()
         open()
         return
