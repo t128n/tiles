@@ -1,6 +1,6 @@
 # ADR 0002: The GitHub tracker reads ungh repositories and releases
 
-Status: accepted · 2026-11-14 · Supersedes [0001](0001-github-events-over-ungh.md)
+Status: superseded by [0003](0003-github-feed-tranches.md) · 2026-11-14 · Supersedes [0001](0001-github-events-over-ungh.md)
 
 ## Context
 

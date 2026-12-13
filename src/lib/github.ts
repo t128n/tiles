@@ -1,18 +1,22 @@
 /**
- * The tracker reads ungh.cc, a cached, CORS-open GitHub proxy. One repository
- * list per owner plus the releases of the most recently pushed repositories is
- * enough for a "what shipped recently" panel, and it is cached for ten minutes
- * so a normal day stays far below the shared service's comfort zone.
+ * The tracker lists repositories through the direct GitHub API (newest and
+ * most recently pushed first; ungh's list is the owner's oldest 100 and never
+ * shows newer repositories), falling back to the ungh list when the direct
+ * API is unreachable or rate-limited. Releases come from ungh per repository.
+ * Discovery runs in tranches: the first batch renders immediately and the
+ * feed extends repo by repo as the reader scrolls. The ten-minute cache
+ * stores the session — candidates, progress and items — so a reload resumes
+ * the same feed without new requests.
  */
 
 export const UNGH_BASE = "https://ungh.cc"
-export const GITHUB_CACHE_KEY = "tiles:github:v1"
+export const GITHUB_API_BASE = "https://api.github.com"
+export const GITHUB_CACHE_KEY = "tiles:github:v2"
 export const GITHUB_CACHE_MS = 10 * 60 * 1000
-export const GITHUB_MAX_ITEMS = 40
-/** Releases and repositories older than this are not shown. */
+/** Candidate repositories are those pushed or created within this window. */
 export const GITHUB_RECENT_DAYS = 30
-/** How many recently pushed repositories per owner are asked for releases. */
-export const GITHUB_RELEASE_REPOS = 8
+/** Repositories whose releases are fetched per tranche, per owner. */
+export const GITHUB_TRANCHE_REPOS = 15
 
 export interface GithubItem {
   id: string
@@ -31,31 +35,24 @@ export interface GithubError {
   message: string
 }
 
-export interface GithubFeed {
-  items: GithubItem[]
-  errors: GithubError[]
+export interface RepoRef {
+  repo: string
+  createdAt: string
+  pushedAt: string
 }
 
 /**
- * Keeps one entry per repository — its newest release — so a morning of patch
- * releases does not flood the panel. Repository creations stay on their own,
- * and the first occurrence wins because the feed is newest first.
+ * One feed session: every candidate repository per owner, how many tranches
+ * have been fetched, and the merged items so far, newest first.
  */
-export function latestPerRepo(items: GithubItem[]): GithubItem[] {
-  const seen = new Set<string>()
-  const kept: GithubItem[] = []
-
-  for (const item of items) {
-    const key =
-      item.kind === "release"
-        ? `release:${item.owner}/${item.repo}`
-        : `${item.kind}:${item.id}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    kept.push(item)
-  }
-
-  return kept
+export interface GithubFeedSession {
+  owners: string[]
+  candidatesByOwner: Record<string, RepoRef[]>
+  fetchedByOwner: Record<string, number>
+  items: GithubItem[]
+  errors: GithubError[]
+  hasMore: boolean
+  fetchedAt: number
 }
 
 export interface StorageLike {
@@ -68,19 +65,6 @@ export interface GithubOptions {
   fetcher?: typeof fetch
   storage?: StorageLike | null
   now?: number
-}
-
-interface CacheEntry {
-  fetchedAt: number
-  owners: string[]
-  items: GithubItem[]
-  errors: GithubError[]
-}
-
-interface RepoRef {
-  repo: string
-  createdAt: string
-  pushedAt: string
 }
 
 function readString(value: unknown): string {
@@ -126,6 +110,34 @@ export function parseRepos(payload: unknown): RepoRef[] {
   return parsed
 }
 
+/** Reads repository dates from a direct GitHub API list payload. */
+export function parseGithubRepos(payload: unknown): RepoRef[] {
+  if (!Array.isArray(payload)) return []
+  const parsed: RepoRef[] = []
+  for (const entry of payload) {
+    const repo = readString(record(entry).full_name)
+    if (!repo) continue
+    parsed.push({
+      repo,
+      createdAt: readString(record(entry).created_at),
+      pushedAt: readString(record(entry).pushed_at),
+    })
+  }
+  return parsed
+}
+
+/**
+ * Repositories worth asking for releases: pushed or created within the
+ * window, most recent activity (either date) first. Stable for ties.
+ */
+export function candidateRepos(repos: RepoRef[], now: number): RepoRef[] {
+  const activity = (repo: RepoRef) =>
+    Math.max(Date.parse(repo.pushedAt) || 0, Date.parse(repo.createdAt) || 0)
+  return repos
+    .filter((repo) => recent(repo.pushedAt, now) || recent(repo.createdAt, now))
+    .sort((left, right) => activity(right) - activity(left))
+}
+
 /** Repositories created within the window, newest first. */
 export function repoItems(repos: RepoRef[], now: number): GithubItem[] {
   return repos
@@ -145,14 +157,10 @@ export function repoItems(repos: RepoRef[], now: number): GithubItem[] {
 }
 
 /**
- * Releases published within the window, newest first. The previous tag is kept
- * even when it falls outside the window: it is the base of the changelog.
+ * Every listed release, newest first, except drafts and prereleases. The
+ * previous kept tag is retained: it is the base of the changelog range.
  */
-export function parseReleases(
-  repo: string,
-  payload: unknown,
-  now: number,
-): GithubItem[] {
+export function parseReleases(repo: string, payload: unknown): GithubItem[] {
   const releases = record(payload).releases
   if (!Array.isArray(releases)) return []
   const [owner, name] = repo.split("/")
@@ -160,6 +168,7 @@ export function parseReleases(
   const parsed: { tag: string; title: string; createdAt: string }[] = []
   for (const entry of releases) {
     const release = record(entry)
+    if (release.draft === true || release.prerelease === true) continue
     const tag = readString(release.tag)
     if (!tag) continue
     parsed.push({
@@ -169,21 +178,19 @@ export function parseReleases(
     })
   }
 
-  return parsed
-    .map((release, index) => {
-      const previousTag = parsed[index + 1]?.tag
-      return {
-        id: `release:${repo}:${release.tag}`,
-        kind: "release" as const,
-        owner: owner || repo,
-        repo: name || repo,
-        title: release.title,
-        url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(release.tag)}`,
-        createdAt: release.createdAt,
-        ...(previousTag ? { previousTag } : {}),
-      }
-    })
-    .filter((item) => recent(item.createdAt, now))
+  return parsed.map((release, index) => {
+    const previousTag = parsed[index + 1]?.tag
+    return {
+      id: `release:${repo}:${release.tag}`,
+      kind: "release" as const,
+      owner: owner || repo,
+      repo: name || repo,
+      title: release.title,
+      url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(release.tag)}`,
+      createdAt: release.createdAt,
+      ...(previousTag ? { previousTag } : {}),
+    }
+  })
 }
 
 export function relativeTime(iso: string, now = Date.now()): string {
@@ -226,6 +233,15 @@ function isError(value: unknown): value is GithubError {
   return typeof error.owner === "string" && typeof error.message === "string"
 }
 
+function isRepoRef(value: unknown): value is RepoRef {
+  const repo = record(value)
+  return (
+    typeof repo.repo === "string" &&
+    typeof repo.createdAt === "string" &&
+    typeof repo.pushedAt === "string"
+  )
+}
+
 function ownerKey(owners: string[]): string {
   return owners
     .map((owner) => owner.toLowerCase())
@@ -233,7 +249,24 @@ function ownerKey(owners: string[]): string {
     .join(",")
 }
 
-function readCache(storage: StorageLike | null, now: number): CacheEntry | null {
+function computeHasMore(session: Omit<GithubFeedSession, "hasMore">): boolean {
+  return session.owners.some(
+    (owner) =>
+      (session.fetchedByOwner[owner] ?? 0) <
+      (session.candidatesByOwner[owner]?.length ?? 0),
+  )
+}
+
+function withHasMore(
+  session: Omit<GithubFeedSession, "hasMore">,
+): GithubFeedSession {
+  return { ...session, hasMore: computeHasMore(session) }
+}
+
+function readCache(
+  storage: StorageLike | null,
+  now: number,
+): GithubFeedSession | null {
   if (!storage) return null
   try {
     const raw = storage.getItem(GITHUB_CACHE_KEY)
@@ -251,18 +284,33 @@ function readCache(storage: StorageLike | null, now: number): CacheEntry | null 
       items.push(value)
     }
 
+    const candidatesByOwner: Record<string, RepoRef[]> = {}
+    const rawCandidates = record(parsed.candidatesByOwner)
+    for (const [owner, value] of Object.entries(rawCandidates)) {
+      if (!Array.isArray(value) || !value.every(isRepoRef)) return null
+      candidatesByOwner[owner] = value
+    }
+
+    const fetchedByOwner: Record<string, number> = {}
+    for (const [owner, value] of Object.entries(record(parsed.fetchedByOwner))) {
+      if (typeof value !== "number" || !Number.isFinite(value)) return null
+      fetchedByOwner[owner] = value
+    }
+
     const errors = Array.isArray(parsed.errors)
       ? parsed.errors.filter(isError)
       : []
 
-    return {
+    return withHasMore({
       fetchedAt: parsed.fetchedAt,
       owners: parsed.owners.filter(
         (owner): owner is string => typeof owner === "string",
       ),
-      items: items.slice(0, GITHUB_MAX_ITEMS),
+      candidatesByOwner,
+      fetchedByOwner,
+      items,
       errors,
-    }
+    })
   } catch {
     return null
   }
@@ -270,35 +318,24 @@ function readCache(storage: StorageLike | null, now: number): CacheEntry | null 
 
 function writeCache(
   storage: StorageLike | null,
-  entry: Omit<CacheEntry, "fetchedAt">,
-  now: number,
+  session: GithubFeedSession,
 ): void {
   if (!storage) return
   try {
     storage.setItem(
       GITHUB_CACHE_KEY,
       JSON.stringify({
-        fetchedAt: now,
-        owners: entry.owners,
-        items: entry.items.slice(0, GITHUB_MAX_ITEMS),
-        errors: entry.errors,
-      } satisfies CacheEntry),
+        fetchedAt: session.fetchedAt,
+        owners: session.owners,
+        candidatesByOwner: session.candidatesByOwner,
+        fetchedByOwner: session.fetchedByOwner,
+        items: session.items,
+        errors: session.errors,
+      }),
     )
   } catch {
     // A full or blocked storage only costs the next request.
   }
-}
-
-function freshCache(
-  storage: StorageLike | null,
-  owners: string[],
-  now: number,
-): GithubFeed | null {
-  const cached = readCache(storage, now)
-  if (!cached) return null
-  if (ownerKey(cached.owners) !== ownerKey(owners)) return null
-  if (now - cached.fetchedAt > GITHUB_CACHE_MS) return null
-  return { items: cached.items, errors: cached.errors }
 }
 
 async function loadRepos(
@@ -338,10 +375,64 @@ async function loadRepos(
   return { ok: false, message: `Unknown GitHub owner “${owner}”.` }
 }
 
+async function loadGithubList(
+  owner: string,
+  sort: "created" | "pushed",
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+): Promise<RepoRef[] | null> {
+  const query = `sort=${sort}&direction=desc&per_page=100`
+  const endpoints = [
+    `${GITHUB_API_BASE}/orgs/${encodeURIComponent(owner)}/repos?${query}`,
+    `${GITHUB_API_BASE}/users/${encodeURIComponent(owner)}/repos?${query}`,
+  ]
+
+  for (const [index, endpoint] of endpoints.entries()) {
+    let response: Response
+    try {
+      response = await fetcher(endpoint, {
+        signal,
+        headers: { accept: "application/vnd.github+json" },
+      })
+    } catch {
+      return null
+    }
+    if (response.ok) {
+      try {
+        return parseGithubRepos(await response.json())
+      } catch {
+        return null
+      }
+    }
+    if (response.status === 404 && index === 0) continue
+    return null
+  }
+  return null
+}
+
+async function loadReposDirect(
+  owner: string,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+): Promise<RepoRef[] | null> {
+  const [created, pushed] = await Promise.all([
+    loadGithubList(owner, "created", fetcher, signal),
+    loadGithubList(owner, "pushed", fetcher, signal),
+  ])
+  if (!created && !pushed) return null
+  const seen = new Set<string>()
+  const merged: RepoRef[] = []
+  for (const repo of [...(created ?? []), ...(pushed ?? [])]) {
+    if (seen.has(repo.repo)) continue
+    seen.add(repo.repo)
+    merged.push(repo)
+  }
+  return merged
+}
+
 async function loadReleases(
   repo: string,
   fetcher: typeof fetch,
-  now: number,
   signal?: AbortSignal,
 ): Promise<GithubItem[]> {
   try {
@@ -350,120 +441,192 @@ async function loadReleases(
       { signal, headers: { accept: "application/json" } },
     )
     if (!response.ok) return []
-    return parseReleases(repo, await response.json(), now)
+    return parseReleases(repo, await response.json())
   } catch {
     return []
   }
 }
 
-export async function fetchOwner(
-  owner: string,
-  options: GithubOptions = {},
-): Promise<GithubFeed> {
-  const fetcher = options.fetcher ?? fetch
-  const now = options.now ?? Date.now()
-
-  const repos = await loadRepos(owner, fetcher, options.signal)
-  if (!repos.ok) {
-    return { items: [], errors: [{ owner, message: repos.message }] }
-  }
-
-  const candidates = repos.repos
-    .filter((repo) => Number.isFinite(Date.parse(repo.pushedAt)))
-    .sort(
-      (left, right) => Date.parse(right.pushedAt) - Date.parse(left.pushedAt),
-    )
-    .slice(0, GITHUB_RELEASE_REPOS)
-
+async function fetchReleasesFor(
+  candidates: RepoRef[],
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+): Promise<GithubItem[]> {
   const releases = await Promise.all(
-    candidates.map((repo) =>
-      loadReleases(repo.repo, fetcher, now, options.signal),
-    ),
+    candidates.map((repo) => loadReleases(repo.repo, fetcher, signal)),
   )
-
-  return {
-    items: [...repoItems(repos.repos, now), ...releases.flat()],
-    errors: [],
-  }
+  return releases.flat()
 }
 
-export async function fetchOwners(
-  owners: string[],
-  options: GithubOptions = {},
-): Promise<GithubFeed> {
-  const items: GithubItem[] = []
-  const errors: GithubError[] = []
+function mergeItems(items: GithubItem[]): GithubItem[] {
   const seen = new Set<string>()
-
-  const feeds = await Promise.all(
-    owners.map((owner) => fetchOwner(owner, options)),
-  )
-
-  for (const feed of feeds) {
-    errors.push(...feed.errors)
-    for (const item of feed.items) {
-      if (seen.has(item.id)) continue
-      seen.add(item.id)
-      items.push(item)
-    }
+  const merged: GithubItem[] = []
+  for (const item of items) {
+    if (seen.has(item.id)) continue
+    seen.add(item.id)
+    merged.push(item)
   }
-
-  items.sort(
+  merged.sort(
     (left, right) =>
       (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0),
   )
-
-  return { items: items.slice(0, GITHUB_MAX_ITEMS), errors }
+  return merged
 }
 
-function store(
-  owners: string[],
-  feed: GithubFeed,
-  options: GithubOptions,
-): GithubFeed {
-  if (options.signal?.aborted) return feed
-  const storage =
-    options.storage === undefined ? browserStorage() : options.storage
-  const now = options.now ?? Date.now()
+function resolveStorage(options: GithubOptions): StorageLike | null {
+  return options.storage === undefined ? browserStorage() : options.storage
+}
 
-  let items = feed.items
-  let fetchedAt = now
-  if (items.length === 0 && feed.errors.length > 0) {
-    const existing = readCache(storage, now)
-    if (existing && ownerKey(existing.owners) === ownerKey(owners)) {
-      items = existing.items
-      fetchedAt = existing.fetchedAt
-    }
-  }
-
-  writeCache(storage, { owners, items, errors: feed.errors }, fetchedAt)
-  return { items, errors: feed.errors }
+function emptySession(owners: string[], fetchedAt: number): GithubFeedSession {
+  return withHasMore({
+    owners,
+    candidatesByOwner: {},
+    fetchedByOwner: {},
+    items: [],
+    errors: [],
+    fetchedAt,
+  })
 }
 
 /**
- * Serves the ten-minute cache when it is fresh for these owners, otherwise
- * fetches. A failure keeps the cache's items and records the errors.
+ * Starts a feed session: serves the ten-minute cache when fresh for these
+ * owners, otherwise discovers candidates and fetches the first tranche. A
+ * total failure keeps the cached session's items and records the errors,
+ * without refreshing the cache timestamp.
  */
-export async function loadFeed(
+async function startFeed(
+  owners: string[],
+  options: GithubOptions,
+  force: boolean,
+): Promise<GithubFeedSession> {
+  const now = options.now ?? Date.now()
+  if (owners.length === 0) return emptySession([], now)
+
+  const storage = resolveStorage(options)
+  const cached = readCache(storage, now)
+  if (
+    !force &&
+    cached &&
+    ownerKey(cached.owners) === ownerKey(owners) &&
+    now - cached.fetchedAt <= GITHUB_CACHE_MS
+  ) {
+    return cached
+  }
+
+  const fetcher = options.fetcher ?? fetch
+  const results = await Promise.all(
+    owners.map(async (owner) => {
+      const direct = await loadReposDirect(owner, fetcher, options.signal)
+      let repos: RepoRef[]
+      if (direct) {
+        repos = direct
+      } else {
+        const ungh = await loadRepos(owner, fetcher, options.signal)
+        if (!ungh.ok) {
+          return {
+            owner,
+            candidates: [] as RepoRef[],
+            fetched: 0,
+            items: [] as GithubItem[],
+            error: { owner, message: ungh.message } as GithubError,
+          }
+        }
+        repos = ungh.repos
+      }
+      const candidates = candidateRepos(repos, now)
+      const tranche = candidates.slice(0, GITHUB_TRANCHE_REPOS)
+      const releases = await fetchReleasesFor(
+        tranche,
+        fetcher,
+        options.signal,
+      )
+      return {
+        owner,
+        candidates,
+        fetched: tranche.length,
+        items: [...repoItems(repos, now), ...releases],
+        error: null as GithubError | null,
+      }
+    }),
+  )
+
+  const session = withHasMore({
+    owners: [...owners],
+    candidatesByOwner: Object.fromEntries(
+      results.map((result) => [result.owner, result.candidates]),
+    ),
+    fetchedByOwner: Object.fromEntries(
+      results.map((result) => [result.owner, result.fetched]),
+    ),
+    items: mergeItems(results.flatMap((result) => result.items)),
+    errors: results.flatMap((result) => (result.error ? [result.error] : [])),
+    fetchedAt: now,
+  })
+
+  if (options.signal?.aborted) return session
+
+  if (session.items.length === 0 && session.errors.length > 0 && cached && ownerKey(cached.owners) === ownerKey(owners)) {
+    const stale = withHasMore({ ...cached, errors: session.errors })
+    writeCache(storage, stale)
+    return stale
+  }
+
+  writeCache(storage, session)
+  return session
+}
+
+export async function startGithubFeed(
   owners: string[],
   options: GithubOptions = {},
-): Promise<GithubFeed> {
-  if (owners.length === 0) return { items: [], errors: [] }
-  const storage =
-    options.storage === undefined ? browserStorage() : options.storage
-  const now = options.now ?? Date.now()
-
-  const cached = freshCache(storage, owners, now)
-  if (cached) return cached
-
-  return store(owners, await fetchOwners(owners, options), options)
+): Promise<GithubFeedSession> {
+  return startFeed(owners, options, false)
 }
 
 /** Bypasses the cache; the refresh button calls this. */
-export async function refreshFeed(
+export async function refreshGithubFeed(
   owners: string[],
   options: GithubOptions = {},
-): Promise<GithubFeed> {
-  if (owners.length === 0) return { items: [], errors: [] }
-  return store(owners, await fetchOwners(owners, options), options)
+): Promise<GithubFeedSession> {
+  return startFeed(owners, options, true)
+}
+
+/**
+ * Fetches the next tranche of candidates for every owner that has more,
+ * merges the releases in, and caches the extended session (keeping the
+ * original discovery timestamp).
+ */
+export async function extendGithubFeed(
+  session: GithubFeedSession,
+  options: GithubOptions = {},
+): Promise<GithubFeedSession> {
+  const fetcher = options.fetcher ?? fetch
+  const storage = resolveStorage(options)
+  const additions: Record<string, number> = {}
+
+  const perOwner = await Promise.all(
+    session.owners.map(async (owner) => {
+      const candidates = session.candidatesByOwner[owner] ?? []
+      const fetched = session.fetchedByOwner[owner] ?? 0
+      const next = candidates.slice(fetched, fetched + GITHUB_TRANCHE_REPOS)
+      additions[owner] = next.length
+      if (next.length === 0) return [] as GithubItem[]
+      return fetchReleasesFor(next, fetcher, options.signal)
+    }),
+  )
+
+  if (options.signal?.aborted) return session
+
+  const extended = withHasMore({
+    ...session,
+    fetchedByOwner: Object.fromEntries(
+      session.owners.map((owner) => [
+        owner,
+        (session.fetchedByOwner[owner] ?? 0) + (additions[owner] ?? 0),
+      ]),
+    ),
+    items: mergeItems([...session.items, ...perOwner.flat()]),
+  })
+
+  writeCache(storage, extended)
+  return extended
 }

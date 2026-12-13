@@ -25,6 +25,43 @@ export function hnRowMeta(story: HnStory): HnRowMeta {
   }
 }
 
+export type GithubDisplayItem =
+  | { kind: "item"; item: GithubItem }
+  | { kind: "burst"; key: string; items: GithubItem[] }
+
+/**
+ * Collapses 2+ releases of one repository from one UTC day into a burst row
+ * at the position of its newest release. Repository items never burst.
+ */
+export function groupGithubItems(items: GithubItem[]): GithubDisplayItem[] {
+  const bursts = new Map<string, GithubItem[]>()
+  for (const item of items) {
+    if (item.kind !== "release") continue
+    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    const group = bursts.get(key)
+    if (group) group.push(item)
+    else bursts.set(key, [item])
+  }
+
+  const seen = new Set<string>()
+  const rows: GithubDisplayItem[] = []
+  for (const item of items) {
+    if (item.kind !== "release") {
+      rows.push({ kind: "item", item })
+      continue
+    }
+    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    const group = bursts.get(key) ?? []
+    if (group.length < 2) {
+      rows.push({ kind: "item", item })
+    } else if (!seen.has(key)) {
+      seen.add(key)
+      rows.push({ kind: "burst", key, items: group })
+    }
+  }
+  return rows
+}
+
 export function githubRowMeta(item: GithubItem, now = Date.now()): GithubRowMeta {
   return {
     repo: `${item.owner}/${item.repo}`,

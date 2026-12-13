@@ -5,9 +5,10 @@
 
 import { getSettingsStore } from "./context"
 import {
-  latestPerRepo,
-  loadFeed,
-  refreshFeed,
+  extendGithubFeed,
+  refreshGithubFeed,
+  startGithubFeed,
+  type GithubFeedSession,
   type GithubItem,
   UNGH_BASE,
 } from "./github"
@@ -34,13 +35,14 @@ export function createFeedData() {
   const META_OWNERS = new Set<string>()
 
   let stories = $state.raw<HnStory[]>([])
-  let releases = $state.raw<GithubItem[]>([])
+  let githubSession = $state.raw<GithubFeedSession | null>(null)
+  let githubExtending = $state(false)
   let meta = $state.raw<Record<string, RepoMeta>>({})
   let hnStatus = $state<FeedStatus>("loading")
   let githubStatus = $state<FeedStatus>("loading")
   let githubErrors = $state.raw<string[]>([])
 
-  const githubItems = $derived(latestPerRepo(releases))
+  const githubItems = $derived(githubSession?.items ?? [])
 
   let hnController: AbortController | null = null
   let githubController: AbortController | null = null
@@ -72,7 +74,7 @@ export function createFeedData() {
 
     const following = owners
     if (following.length === 0) {
-      releases = []
+      githubSession = null
       githubErrors = []
       githubStatus = "ready"
       return
@@ -81,15 +83,34 @@ export function createFeedData() {
     githubStatus = "loading"
     try {
       const next = force
-        ? await refreshFeed(following, { signal: current.signal })
-        : await loadFeed(following, { signal: current.signal })
+        ? await refreshGithubFeed(following, { signal: current.signal })
+        : await startGithubFeed(following, { signal: current.signal })
       if (current.signal.aborted) return
-      releases = next.items
+      githubSession = next
       githubErrors = next.errors.map((error) => error.message)
       githubStatus = "ready"
     } catch {
       if (current.signal.aborted) return
       githubStatus = "error"
+    }
+  }
+
+  /** Fetches the next tranche of candidates; the sentinel calls this. */
+  async function loadMoreGithub() {
+    const session = githubSession
+    if (!session?.hasMore || githubExtending) return
+    githubExtending = true
+    try {
+      const next = await extendGithubFeed(session, {
+        signal: githubController?.signal,
+      })
+      if (githubSession !== session) return
+      githubSession = next
+      githubErrors = next.errors.map((error) => error.message)
+    } catch {
+      // A failed extension keeps the loaded rows; scrolling retries.
+    } finally {
+      githubExtending = false
     }
   }
 
@@ -211,6 +232,12 @@ export function createFeedData() {
     get githubErrors() {
       return githubErrors
     },
+    get githubHasMore() {
+      return githubSession?.hasMore ?? false
+    },
+    get githubExtending() {
+      return githubExtending
+    },
     get owners() {
       return owners
     },
@@ -226,5 +253,6 @@ export function createFeedData() {
     stop,
     refreshHn: loadHn,
     refreshGithub: () => loadGithub(true),
+    loadMoreGithub,
   }
 }

@@ -569,6 +569,19 @@ describe("tiles app", () => {
             }),
           }
         }
+        if (url.includes("api.github.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                full_name: "acme/lib",
+                created_at: "2020-01-01T00:00:00Z",
+                pushed_at: "2026-11-14T10:00:00Z",
+              },
+            ],
+          }
+        }
         return {
           ok: true,
           status: 200,
@@ -666,7 +679,7 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
-  test("stops each stream at its row cap", async () => {
+  test("caps Hacker News rows while GitHub loads a full tranche", async () => {
     localStorage.setItem(
       SETTINGS_KEY,
       JSON.stringify({ githubOwners: ["acme"] }),
@@ -685,6 +698,18 @@ describe("tiles app", () => {
                 { tag: "v1.0.0", name: "Lib 1.0", publishedAt: nowIso },
               ],
             }),
+          }
+        }
+        if (url.includes("api.github.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () =>
+              Array.from({ length: 15 }, (_, index) => ({
+                full_name: `acme/lib${index}`,
+                created_at: "2020-01-01T00:00:00Z",
+                pushed_at: nowIso,
+              })),
           }
         }
         if (url.includes("ungh.cc")) {
@@ -722,11 +747,11 @@ describe("tiles app", () => {
     await waitFor(() =>
       expect(within(hn).getAllByRole("listitem")).toHaveLength(18),
     )
-    // The tracker reads releases for the eight most recently pushed repos,
-    // so the GitHub column is capped by that, not only by its twelve rows.
+    // The first GitHub tranche covers fifteen candidates, so all fifteen
+    // release rows render; the rest load as the reader scrolls.
     const github = screen.getByRole("region", { name: "GitHub" })
     await waitFor(() =>
-      expect(within(github).getAllByRole("listitem")).toHaveLength(8),
+      expect(within(github).getAllByRole("listitem")).toHaveLength(15),
     )
   })
 
@@ -764,7 +789,7 @@ describe("tiles app", () => {
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
-  test("shows deduplicated GitHub count and disables refresh while loading", async () => {
+  test("collapses same-day GitHub releases into a burst and disables refresh while loading", async () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
@@ -772,16 +797,14 @@ describe("tiles app", () => {
       }),
     )
     const nowIso = new Date().toISOString()
-    const deferred: { resolve: ((value: Response) => void) | null } = {
-      resolve: null,
-    }
+    const deferred: Array<(value: Response) => void> = []
     let holdNext = false
 
     const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (holdNext) {
         return new Promise<Response>((resolve) => {
-          deferred.resolve = resolve
+          deferred.push(resolve)
         })
       }
       if (url.includes("/releases")) {
@@ -794,6 +817,19 @@ describe("tiles app", () => {
               { tag: "v1.9.0", name: "Lib 1.9", publishedAt: nowIso },
             ],
           }),
+        } as Response
+      }
+      if (url.includes("api.github.com")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              full_name: "acme/lib",
+              created_at: "2020-01-01T00:00:00Z",
+              pushed_at: nowIso,
+            },
+          ],
         } as Response
       }
       return {
@@ -814,11 +850,16 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     const { container } = render(App)
 
-    expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
+    const burst = await screen.findByRole("button", { name: /acme\/lib ×2/ })
+    expect(screen.queryByText(/Lib 2.0/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
     const github = container.querySelector('section[aria-label="GitHub"]')
     expect(github).not.toBeNull()
     expect(within(github as HTMLElement).getAllByRole("listitem")).toHaveLength(1)
+
+    await user.click(burst)
+    expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
+    expect(screen.getByText(/Lib 1.9/)).toBeInTheDocument()
 
     const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
     expect(refresh).toBeEnabled()
@@ -830,11 +871,13 @@ describe("tiles app", () => {
     expect(refresh.querySelector("svg")).toHaveClass("feed-refresh-spin")
 
     holdNext = false
-    deferred.resolve?.({
-      ok: true,
-      status: 200,
-      json: async () => ({ repos: [] }),
-    } as Response)
+    for (const resolve of deferred) {
+      resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ repos: [] }),
+      } as Response)
+    }
 
     await waitFor(() => expect(refresh).toBeEnabled())
     expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
