@@ -60,7 +60,7 @@ A production build caches its app shell with a service worker, so tiles opens wi
 
 The app checks the published `version.json` in the background: shortly after launch, when the tab becomes visible again, when the connection returns and when you ask. Background checks run at most once every 30 minutes. A development build has no service worker and never checks.
 
-When a newer build exists, an **Update** pill appears in the bottom dock. **Settings → About** shows the running version, build and build date, the check status and the published build when it is known. **Update now** refreshes the service worker, activates a waiting one, or removes the app's cached worker and reloads so the browser fetches fresh HTML. Your board and settings are never cleared.
+When a newer build exists, an **Update** pill appears at the bottom of the page. **Settings → About** shows the running version, build and build date, the check status and the published build when it is known. **Update now** refreshes the service worker, activates a waiting one, or removes the app's cached worker and reloads so the browser fetches fresh HTML. Your board and settings are never cleared.
 
 After the reload, Settings → About reopens: it confirms the build you came from, or says that you are still on the same build and offers **Try again**.
 

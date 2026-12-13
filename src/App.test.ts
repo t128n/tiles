@@ -148,7 +148,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -163,7 +163,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -267,7 +267,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -280,7 +280,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -388,7 +388,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -427,7 +427,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -466,7 +466,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -488,7 +488,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -983,7 +983,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1368,7 +1368,7 @@ describe("tiles app", () => {
 
     expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1382,7 +1382,7 @@ describe("tiles app", () => {
     expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Pinned" })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Open command palette" }))
+    await user.keyboard("{Control>}k{/Control}")
     const palette2 = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1587,5 +1587,20 @@ describe("tiles app", () => {
     }
   })
 
+  test("renders no dock controls and opens the palette from the keyboard", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    expect(
+      screen.queryByRole("button", { name: "Open command palette" }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument()
+    expect(document.querySelector(".brand-watermark")?.textContent).toBe("tiles")
+
+    await user.keyboard("{Control>}k{/Control}")
+    expect(
+      await screen.findByRole("dialog", { name: "Search and commands" }),
+    ).toBeTruthy()
+  })
 })
 

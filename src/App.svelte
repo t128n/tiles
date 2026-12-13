@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte"
   import { createAlertDialogController } from "@ui-sdk/svelte/alert-dialog"
+  import { Button } from "@ui-sdk/svelte/button"
   import { createDialogController } from "@ui-sdk/svelte/dialog"
   import { createBoardStore, type BoardStore } from "./lib/board.svelte"
   import {
@@ -33,7 +34,6 @@
   } from "./lib/types"
   import BulkAddDialog from "./lib/components/BulkAddDialog.svelte"
   import ConfirmDialog from "./lib/components/ConfirmDialog.svelte"
-  import BottomDock from "./lib/components/BottomDock.svelte"
   import EmptyBoard from "./lib/components/EmptyBoard.svelte"
   import GroupsList from "./lib/components/GroupsList.svelte"
   import GroupDialog from "./lib/components/GroupDialog.svelte"
@@ -325,7 +325,18 @@
       </div>
     {/if}
 
-    <BottomDock {updates} />
+    <span class="brand-watermark" aria-hidden="true">tiles</span>
+
+    {#if updates.available}
+      <Button
+        class="update-pill"
+        aria-label="Update tiles"
+        onclick={() => actions.openSettings("about")}
+      >
+        Update
+      </Button>
+    {/if}
+
     <UndoToast />
   </div>
 {/if}

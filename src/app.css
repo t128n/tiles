@@ -1820,98 +1820,26 @@ body {
   }
 }
 
-/* Bottom-left watermark */
+/* Bottom-left watermark; no dock — controls live in the command palette */
 
-.dock {
+.brand-watermark {
   position: fixed;
-  right: 0;
-  bottom: 0;
+  left: 20px;
+  bottom: 16px;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 18px 20px;
-  color: var(--muted);
-  opacity: 0.8;
-  transition: opacity 120ms ease;
-}
-
-.dock:hover,
-.dock:focus-within {
-  opacity: 1;
-}
-
-.dock-brand {
-  order: 2;
-  gap: 8px;
-  color: var(--muted);
-}
-
-.dock-brand .brand-name {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.dock-button,
-.dock-settings {
-  opacity: 1;
-  transition:
-    opacity 120ms ease,
-    background 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
-}
-
-.dock:hover .dock-button,
-.dock:hover .dock-settings,
-.dock:focus-within .dock-button,
-.dock:focus-within .dock-settings {
-  opacity: 1;
-}
-
-.dock-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.dock-button:hover {
-  border-color: var(--border);
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.dock-button svg {
-  width: 13px;
-  height: 13px;
-}
-
-.dock-kbd {
-  color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 13.5px;
+  color: var(--muted);
+  pointer-events: none;
+  user-select: none;
 }
 
-.dock-settings {
-  width: 28px;
-  height: 28px;
-}
-
-.dock-settings svg {
-  width: 15px;
-  height: 15px;
-}
-
-.dock-update {
+.update-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 40;
   display: inline-flex;
   align-items: center;
   height: 26px;
@@ -1925,8 +1853,8 @@ body {
   text-transform: uppercase;
 }
 
-.dock-update:hover,
-.dock-update:focus-visible {
+.update-pill:hover,
+.update-pill:focus-visible {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
   color: var(--surface);
@@ -2195,8 +2123,9 @@ body {
     padding: 16px 14px 0;
   }
 
-  .dock {
-    padding: 12px 14px;
+  .brand-watermark {
+    left: 14px;
+    bottom: 12px;
   }
 }
 
@@ -2206,14 +2135,6 @@ body {
     opacity: 0.7;
   }
 
-  .dock {
-    opacity: 0.8;
-  }
-
-  .dock-button,
-  .dock-settings {
-    opacity: 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2737,52 +2658,6 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   box-shadow: none;
-}
-
-/* Dock chrome */
-
-.dock {
-  gap: 10px;
-  padding: 16px 20px;
-  opacity: 0.8;
-}
-
-.dock-brand .brand-name {
-  font-family: var(--font-mono);
-  font-size: 13.5px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-
-.dock-button {
-  height: 26px;
-  padding: 0 4px;
-  border-color: transparent;
-  background: transparent;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.dock-button:hover,
-.dock-button:focus-visible,
-.dock-settings:hover,
-.dock-settings:focus-visible {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--surface);
-}
-
-.dock-settings {
-  width: 26px;
-  height: 26px;
-  border: 1px solid transparent;
-}
-
-.dock-kbd {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
 }
 
 .brand-mark i {
