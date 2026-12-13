@@ -490,13 +490,19 @@ describe("tiles app", () => {
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
 
-    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
-    await user.click(
-      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
-    )
-    await user.click(
-      within(settings).getByRole("button", { name: "Remove anomalyco" }),
-    )
+    expect(within(settings).getByText(/\(6\/10\)/)).toBeInTheDocument()
+    for (const owner of [
+      "vercel-labs",
+      "anomalyco",
+      "coollabsio",
+      "anthropics",
+      "openai",
+      "pithings",
+    ]) {
+      await user.click(
+        within(settings).getByRole("button", { name: `Remove ${owner}` }),
+      )
+    }
 
     const owners = await within(settings).findByLabelText("GitHub owners")
     await user.type(owners, "acme, new-org{Enter}")
@@ -1347,12 +1353,12 @@ describe("tiles app", () => {
     expect(
       within(settings).queryByText("Invalid GitHub handle “-bad”."),
     ).not.toBeInTheDocument()
-    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
+    expect(within(settings).getByText(/\(6\/10\)/)).toBeInTheDocument()
     expect(
       within(settings).getByRole("button", { name: "Remove vercel-labs" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove anomalyco" }),
+      within(settings).getByRole("button", { name: "Remove pithings" }),
     ).toBeInTheDocument()
 
     await user.type(resetOwners, "-still-bad{Enter}")
@@ -1371,7 +1377,14 @@ describe("tiles app", () => {
     ).not.toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}")
-    expect(stored.githubOwners).toEqual(["vercel-labs", "anomalyco"])
+    expect(stored.githubOwners).toEqual([
+      "vercel-labs",
+      "anomalyco",
+      "coollabsio",
+      "anthropics",
+      "openai",
+      "pithings",
+    ])
   })
 
   test("disables Add when ten GitHub owners are configured", async () => {

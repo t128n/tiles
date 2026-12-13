@@ -573,7 +573,7 @@
                         type="text"
                         autocomplete="off"
                         spellcheck={false}
-                        placeholder="vercel-labs, anomalyco"
+                        placeholder="vercel-labs, anomalyco, anthropics, openai"
                       />
                       <Button
                         class="button"

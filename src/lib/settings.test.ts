@@ -101,7 +101,14 @@ describe("settings", () => {
 
   test("defaults the GitHub owners and validates stored ones", () => {
     const fresh = createSettingsStore({ storage: memory() })
-    expect(fresh.value.githubOwners).toEqual(["vercel-labs", "anomalyco"])
+    expect(fresh.value.githubOwners).toEqual([
+      "vercel-labs",
+      "anomalyco",
+      "coollabsio",
+      "anthropics",
+      "openai",
+      "pithings",
+    ])
 
     const stored = createSettingsStore({
       storage: memory(
