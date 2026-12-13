@@ -46,7 +46,7 @@ Pasting the same Markdown into **Add links** (from the palette) adds its groups 
 
 ## When saved data cannot be read
 
-A board that cannot be parsed is never overwritten. The page shows a recovery screen with two choices: download the raw saved value so nothing is lost, or start fresh with an empty board.
+A board that cannot be parsed is never overwritten. The page shows a recovery screen with two choices: download the raw saved value so nothing is lost, or start fresh, which clears to the empty-board landing. A first visit, with nothing saved yet, also opens on that landing; saving your first link creates a group called Pinned, and nothing is stored in the browser until then.
 
 If the browser blocks storage or is out of space, changes stay in the current tab and a warning appears at the bottom. Export the board before closing the tab.
 

@@ -156,10 +156,13 @@ export function createId(): string {
   return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-export function createInitialBoard(create: () => string = createId): Board {
+// Landing-first (#49): a board with no saved data starts with zero groups so
+// the app renders the empty-board landing. The first link save creates the
+// "Pinned" group via BoardStore.ensureGroup(); nothing is persisted until then.
+export function createInitialBoard(): Board {
   return {
     version: 1,
-    groups: [{ id: create(), title: "Pinned", tiles: [] }],
+    groups: [],
   }
 }
 

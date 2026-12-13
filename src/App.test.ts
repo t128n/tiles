@@ -76,6 +76,7 @@ beforeEach(() => {
 
 describe("tiles app", () => {
   test("adds a link with the dialog and saves it", async () => {
+    seed({ version: 1, groups: [{ id: "g1", title: "Pinned", tiles: [] }] })
     const user = userEvent.setup()
     render(App)
 
@@ -102,6 +103,7 @@ describe("tiles app", () => {
   })
 
   test("creates a folder and adds a link inside it", async () => {
+    seed({ version: 1, groups: [{ id: "g1", title: "Pinned", tiles: [] }] })
     const user = userEvent.setup()
     render(App)
 
@@ -139,7 +141,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
     await user.type(await screen.findByLabelText("URL"), "not a url")
     await user.click(screen.getByRole("button", { name: "Save" }))
 
@@ -152,7 +154,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
     await user.click(await screen.findByRole("dialog", { name: "New link" }))
     await user.click(screen.getByRole("button", { name: "Save" }))
 
@@ -163,6 +165,11 @@ describe("tiles app", () => {
   })
 
   test("rejects a whitespace-only folder name with an inline error", async () => {
+    const fixture: Board = {
+      version: 1,
+      groups: [{ id: "g1", title: "Pinned", tiles: [] }],
+    }
+    seed(fixture)
     const user = userEvent.setup()
     render(App)
 
@@ -173,7 +180,7 @@ describe("tiles app", () => {
 
     expect(await screen.findByText("Enter a folder name.")).toBeInTheDocument()
     expect(screen.getByLabelText("Folder name")).toBeInTheDocument()
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(fixture))
   })
 
   test("rejects a whitespace-only group name with an inline error", async () => {
@@ -198,7 +205,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
     await user.type(await screen.findByLabelText("URL"), "github.com")
     await user.type(screen.getByLabelText("Title"), "x".repeat(121))
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -214,7 +221,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
     await user.type(await screen.findByLabelText("URL"), "example.com/docs")
     await user.type(screen.getByLabelText("Title"), "   ")
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -1212,7 +1219,11 @@ describe("tiles app", () => {
       "data-agent-confirm",
     )
     await user.click(screen.getByRole("button", { name: "Start fresh" }))
-    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
+    // Landing-first (#49): Start fresh clears to the zero-groups landing.
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}").groups).toEqual([])
     expect(localStorage.getItem(STORAGE_KEY)).not.toBe("{broken")
   })
 
@@ -1520,6 +1531,55 @@ describe("tiles app", () => {
     await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
     const dialog = await screen.findByRole("dialog", { name: "New link" })
     expect(within(dialog).getByText("Links open in a new tab.")).toBeInTheDocument()
+  })
+
+  test("shows the landing on a true first run and writes nothing until the first save (#49)", async () => {
+    const user = userEvent.setup()
+    const first = render(App)
+
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Add link to Pinned" }),
+    ).not.toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    expect(await screen.findByRole("dialog", { name: "New link" })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New link" })).not.toBeInTheDocument(),
+    )
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+
+    await user.click(screen.getByRole("button", { name: "Add your first link" }))
+    await user.type(await screen.findByLabelText("URL"), "github.com")
+    await user.type(screen.getByLabelText("Title"), "GitHub")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByRole("link", { name: "Open GitHub" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Board
+    expect(stored.groups).toHaveLength(1)
+    expect(stored.groups[0].title).toBe("Pinned")
+    expect(stored.groups[0].tiles[0]).toMatchObject({
+      title: "GitHub",
+      url: "https://github.com/",
+    })
+
+    first.unmount()
+    render(App)
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open GitHub" })).toBeInTheDocument()
+    expect(
+      screen.queryByRole("heading", { name: "Your start page is empty" }),
+    ).not.toBeInTheDocument()
   })
 
   test("keeps the board empty when canceling Add your first link on EmptyBoard", async () => {
@@ -2152,9 +2212,12 @@ describe("tiles app", () => {
         screen.queryByRole("link", { name: "Open GitHub" }),
       ).not.toBeInTheDocument(),
     )
-    // startFresh clears every tile; the (now empty) groups stay.
+    // startFresh clears to a zero-groups board, which renders the landing (#49).
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
-    expect(stored.groups.every((g: { tiles: unknown[] }) => g.tiles.length === 0)).toBe(true)
+    expect(stored.groups).toEqual([])
+    expect(
+      screen.getByRole("heading", { name: "Your start page is empty" }),
+    ).toBeInTheDocument()
   })
 
   test("returns focus to the invoker when a button-opened dialog closes with Escape", async () => {
