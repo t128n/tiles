@@ -363,6 +363,41 @@ describe("tiles app", () => {
     expect(within(settings).getByText("GitHub owners")).toBeInTheDocument()
   })
 
+  test("applies a palette preset and customizes its colors", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(within(settings).getByRole("button", { name: "Appearance" }))
+    await user.click(
+      within(settings).getByRole("button", { name: "Midnight palette" }),
+    )
+
+    const root = document.documentElement
+    expect(root.style.getPropertyValue("--bg")).toBe("#1a2338")
+    expect(root.dataset.theme).toBe("dark")
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}").palette).toEqual(
+      {
+        canvas: "#1a2338",
+        panel: "#0f172a",
+        selected: "#2e4a7d",
+        accent: "#f2458f",
+      },
+    )
+
+    fireEvent.input(within(settings).getByLabelText("Canvas hex color"), {
+      target: { value: "#ffffff" },
+    })
+    expect(root.style.getPropertyValue("--bg")).toBe("#ffffff")
+    expect(root.dataset.theme).toBe("light")
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Use Tiles default" }),
+    )
+    expect(root.style.getPropertyValue("--bg")).toBe("")
+  })
+
   test("evaluates an expression in the palette and copies it", async () => {
     const user = userEvent.setup()
     const writeText = vi
@@ -760,6 +795,93 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
+  test("keeps Hacker News rows and shows a stale notice when a refresh fails", async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: [] }),
+    )
+    let hnCalls = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (!url.includes("hn.algolia.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ hits: [], repos: [], releases: [] }),
+          }
+        }
+        hnCalls += 1
+        if (hnCalls === 2) {
+          return {
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hits: [
+              {
+                objectID: "1",
+                title: "A front page story",
+                url: "https://example.com/story",
+                points: 42,
+                num_comments: 7,
+                author: "pg",
+              },
+            ],
+          }),
+        }
+      }),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(
+      await within(hn).findByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).queryByText(/Couldn’t refresh Hacker News/),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Refresh Hacker News" }),
+    )
+
+    expect(
+      await within(hn).findByText(
+        /Couldn’t refresh Hacker News\. Showing older stories\./,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).getByRole("status"),
+    ).toHaveTextContent(/Couldn’t refresh Hacker News/)
+    // The stale rows stay, and retry stays reachable in that state.
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hn).toHaveAttribute("aria-busy", "false")
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Try again" }),
+    )
+
+    await waitFor(() =>
+      expect(
+        within(hn).queryByText(/Couldn’t refresh Hacker News/),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hnCalls).toBe(3)
+  })
+
   test("caps Hacker News rows while GitHub loads a full tranche", async () => {
     localStorage.setItem(
       SETTINGS_KEY,
@@ -1030,6 +1152,44 @@ describe("tiles app", () => {
       expect(screen.queryByRole("link", { name: "Open GitHub" })).not.toBeInTheDocument(),
     )
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain("GitHub")
+  })
+
+  test("keeps the full long name on the delete confirm button", async () => {
+    const longTitle = "A".repeat(120)
+    seed({
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            { id: "l1", kind: "link", title: longTitle, url: "https://example.com/" },
+          ],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    render(App)
+
+    await user.click(screen.getByRole("button", { name: `Actions for ${longTitle}` }))
+    await user.click(await screen.findByRole("menuitem", { name: "Delete link…" }))
+
+    const confirm = await screen.findByRole("button", {
+      name: `Delete ${longTitle}`,
+    })
+    // The label may ellipsize visually, but the full name stays available.
+    expect(confirm).toHaveAttribute("title", `Delete ${longTitle}`)
+    expect(confirm).toHaveAttribute("aria-label", `Delete ${longTitle}`)
+    expect(confirm.querySelector(".confirm-label")).toHaveTextContent(
+      `Delete ${longTitle}`,
+    )
+    expect(confirm).toHaveAttribute(
+      "data-agent-confirm",
+      expect.stringContaining(longTitle),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(screen.getByRole("link", { name: `Open ${longTitle}` })).toBeInTheDocument()
   })
 
   test("reorders groups with the keyboard", async () => {

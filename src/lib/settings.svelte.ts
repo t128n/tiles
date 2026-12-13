@@ -5,6 +5,13 @@ import {
   DEFAULT_AI_PROVIDER,
   type AiPrompts,
 } from "./ai"
+import {
+  PALETTE_VAR_NAMES,
+  paletteVariables,
+  readPalette,
+  schemeOf,
+  type Palette,
+} from "./theme-palette"
 
 export const SETTINGS_KEY = "tiles:settings:v1"
 
@@ -77,7 +84,7 @@ export function addGithubOwners(
   const added: string[] = []
   const invalid: string[] = []
   const duplicates: string[] = []
-  let capped = false
+  const overCap: string[] = []
 
   for (const candidate of candidates) {
     if (!OWNER_PATTERN.test(candidate)) {
@@ -89,25 +96,33 @@ export function addGithubOwners(
       continue
     }
     if (owners.length >= GITHUB_OWNER_LIMIT) {
-      capped = true
-      break
+      overCap.push(candidate)
+      continue
     }
     owners.push(candidate)
     added.push(candidate)
   }
 
-  let error: string | null = null
+  const parts: string[] = []
   if (invalid.length === 1) {
-    error = `Invalid GitHub handle “${invalid[0]}”.`
+    parts.push(`Invalid GitHub handle “${invalid[0]}”`)
   } else if (invalid.length > 1) {
-    error = `Invalid GitHub handles: ${invalid.join(", ")}.`
-  } else if (capped) {
-    error = `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed.`
-  } else if (duplicates.length === 1) {
-    error = `“${duplicates[0]}” is already in the list.`
-  } else if (duplicates.length > 1) {
-    error = `Already in the list: ${duplicates.join(", ")}.`
+    parts.push(`Invalid GitHub handles: ${invalid.join(", ")}`)
   }
+  if (duplicates.length === 1) {
+    parts.push(`“${duplicates[0]}” is already in the list`)
+  } else if (duplicates.length > 1) {
+    parts.push(`Already in the list: ${duplicates.join(", ")}`)
+  }
+  if (overCap.length > 0) {
+    parts.push(
+      parts.length === 0
+        ? `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed`
+        : `Over the ${GITHUB_OWNER_LIMIT}-owner cap: ${overCap.join(", ")}`,
+    )
+  }
+
+  const error = parts.length > 0 ? `${parts.join(". ")}.` : null
 
   return { owners, added, error }
 }
@@ -115,6 +130,8 @@ export function addGithubOwners(
 export interface Settings {
   searchEngine: SearchEngine
   theme: Theme
+  /** Custom palette replacing the theme, or `null` for the built-in paper themes. */
+  palette: Palette | null
   openLinksInNewTab: boolean
   /** GitHub users or organisations the feed follows. */
   githubOwners: string[]
@@ -129,6 +146,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   searchEngine: "duckduckgo",
   theme: "system",
+  palette: null,
   openLinksInNewTab: false,
   githubOwners: [...DEFAULT_GITHUB_OWNERS],
   aiProvider: DEFAULT_AI_PROVIDER,
@@ -148,10 +166,16 @@ const THEMES: Theme[] = ["system", "light", "dark"]
 const ENGINES = new Set(SEARCH_ENGINES.map((engine) => engine.value))
 const PROVIDERS = new Set(AI_PROVIDERS.map((provider) => provider.id))
 
-/** Keeps a template, falling back to the default when it is unusable. */
+/**
+ * Keeps a stored template verbatim, including an explicit "" or a
+ * whitespace-only string: clearing a prompt in Settings → AI is user
+ * intent and must stay cleared (#43). Only a missing or non-string
+ * (corrupt) value falls back to the default. An empty or
+ * whitespace-only template renders to an empty prompt downstream,
+ * which `buildAiLink` already surfaces as an empty-template error.
+ */
 function readTemplate(value: unknown, fallback: string): string {
-  if (typeof value !== "string") return fallback
-  return value.trim() ? value : fallback
+  return typeof value === "string" ? value : fallback
 }
 
 function readPrompts(value: unknown): AiPrompts {
@@ -193,6 +217,7 @@ function read(value: unknown): Settings {
     theme: THEMES.includes(candidate.theme as Theme)
       ? (candidate.theme as Theme)
       : DEFAULT_SETTINGS.theme,
+    palette: readPalette(candidate.palette),
     openLinksInNewTab:
       typeof candidate.openLinksInNewTab === "boolean"
         ? candidate.openLinksInNewTab
@@ -248,11 +273,36 @@ export class SettingsStore {
 
   applyTheme(): void {
     if (typeof document === "undefined") return
-    if (this.value.theme === "system") {
-      delete document.documentElement.dataset.theme
-    } else {
-      document.documentElement.dataset.theme = this.value.theme
+    const root = document.documentElement
+    // Jump straight to the new colours: no transition through muddy blends.
+    root.dataset.themeSwitching = ""
+    void root.offsetHeight
+    const finish = () => {
+      void root.offsetHeight
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => delete root.dataset.themeSwitching)
+      } else {
+        delete root.dataset.themeSwitching
+      }
     }
+    // Whole-replace: a palette's variables never survive into the theme below.
+    for (const name of PALETTE_VAR_NAMES) root.style.removeProperty(name)
+    const palette = this.value.palette
+    if (palette) {
+      for (const [name, value] of Object.entries(paletteVariables(palette))) {
+        root.style.setProperty(name, value)
+      }
+      // The canvas colour decides the scheme for tokens the palette leaves to CSS.
+      root.dataset.theme = schemeOf(palette)
+      finish()
+      return
+    }
+    if (this.value.theme === "system") {
+      delete root.dataset.theme
+    } else {
+      root.dataset.theme = this.value.theme
+    }
+    finish()
   }
 }
 

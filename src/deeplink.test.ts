@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/sve
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import App from "./App.svelte"
-import { STORAGE_KEY } from "./lib/board.svelte"
+import { createBoardStore, STORAGE_KEY } from "./lib/board.svelte"
 import type { Board } from "./lib/types"
 
 const seeded: Board = {
@@ -167,6 +167,163 @@ describe("deeplinks", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  test("unknown group on add routes falls back to the board without opening a dialog", async () => {
+    seed()
+    for (const hash of [
+      "#/add/link?group=nope",
+      "#/add/folder?group=nope",
+      `#/add/bulk?group=nope&seed=${encodeURIComponent("https://example.com/")}`,
+      "#/edit/group/nope",
+    ]) {
+      history.replaceState(null, "", hash)
+      const view = render(App)
+      await waitFor(() => expect(location.hash).toBe("#/"))
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  test("add-link with an unknown or orphan folder falls back to the board", async () => {
+    seed()
+    for (const hash of [
+      "#/add/link?group=g1&folder=nope",
+      "#/add/link?folder=f1",
+    ]) {
+      history.replaceState(null, "", hash)
+      const view = render(App)
+      await waitFor(() => expect(location.hash).toBe("#/"))
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      view.unmount()
+    }
+  })
+
+  test("add-link to a folder in another group falls back to the board", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        groups: [
+          {
+            id: "g1",
+            title: "Pinned",
+            tiles: [
+              { id: "f1", kind: "folder", title: "Docs", links: [] },
+            ],
+          },
+          { id: "g2", title: "Work", tiles: [] },
+        ],
+      }),
+    )
+    history.replaceState(null, "", "#/add/link?group=g2&folder=f1")
+    render(App)
+
+    await waitFor(() => expect(location.hash).toBe("#/"))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  test("add-link with a valid group opens preselected and saves there", async () => {
+    const user = userEvent.setup()
+    seed()
+    history.replaceState(null, "", "#/add/link?group=g1")
+    render(App)
+
+    const dialog = await screen.findByRole("dialog", { name: "New link" })
+    expect(location.hash).toBe("#/add/link?group=g1")
+    await user.type(within(dialog).getByLabelText("URL"), "example.com")
+    await user.type(within(dialog).getByLabelText("Title"), "Example")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "New link" }),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole("link", { name: "Open Example" })).toBeTruthy()
+  })
+
+  test("add-link with a valid folder opens and saves inside the folder", async () => {
+    const user = userEvent.setup()
+    seed()
+    history.replaceState(null, "", "#/add/link?group=g1&folder=f1")
+    render(App)
+
+    const dialog = await screen.findByRole("dialog", { name: "New link" })
+    await user.type(within(dialog).getByLabelText("URL"), "example.org")
+    await user.type(within(dialog).getByLabelText("Title"), "Example Org")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "New link" }),
+      ).not.toBeInTheDocument(),
+    )
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
+    const folder = saved.groups[0].tiles.find(
+      (tile: { id: string }) => tile.id === "f1",
+    )
+    expect(
+      folder.links.map((link: { title: string }) => link.title),
+    ).toContain("Example Org")
+  })
+
+  test("keeps the add-link dialog open with its input when the store refuses", async () => {
+    const user = userEvent.setup()
+    seed()
+    const store = createBoardStore()
+    vi.spyOn(store, "addLink").mockReturnValue(null)
+    render(App, { props: { store } })
+
+    await user.click(screen.getByRole("button", { name: "Add link to Pinned" }))
+    const dialog = await screen.findByRole("dialog", { name: "New link" })
+    await user.type(within(dialog).getByLabelText("URL"), "example.com")
+    await user.type(within(dialog).getByLabelText("Title"), "Example")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByText("Couldn’t save this link."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "New link" })).toBeInTheDocument()
+    expect(screen.getByLabelText("URL")).toHaveValue("example.com")
+    expect(screen.getByLabelText("Title")).toHaveValue("Example")
+  })
+
+  test("keeps the add-folder-link dialog open when the store refuses", async () => {
+    const user = userEvent.setup()
+    seed()
+    const store = createBoardStore()
+    vi.spyOn(store, "addFolderLink").mockReturnValue(null)
+    history.replaceState(null, "", "#/add/link?group=g1&folder=f1")
+    render(App, { props: { store } })
+
+    const dialog = await screen.findByRole("dialog", { name: "New link" })
+    await user.type(within(dialog).getByLabelText("URL"), "example.org")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByText("Couldn’t save this link."),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText("URL")).toHaveValue("example.org")
+  })
+
+  test("keeps the add-folder dialog open when the store refuses", async () => {
+    const user = userEvent.setup()
+    seed()
+    const store = createBoardStore()
+    vi.spyOn(store, "addFolder").mockReturnValue(null)
+    history.replaceState(null, "", "#/add/folder?group=g1")
+    render(App, { props: { store } })
+
+    const dialog = await screen.findByRole("dialog", { name: "New folder" })
+    await user.type(within(dialog).getByLabelText("Folder name"), "Archive")
+    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+
+    expect(
+      await screen.findByText("Couldn’t save this folder."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "New folder" })).toBeInTheDocument()
+    expect(screen.getByLabelText("Folder name")).toHaveValue("Archive")
+  })
+
   test("hashchange opens and closes dialogs", async () => {
     const user = userEvent.setup()
     seed()
@@ -215,6 +372,68 @@ describe("deeplinks", () => {
     expect(await screen.findByRole("dialog", { name: "New link" })).toBeTruthy()
     await waitFor(() =>
       expect(location.hash).toBe("#/add/link?group=g1"),
+    )
+  })
+
+  test("changing the palette query in the hash while open resyncs field, list and highlight", async () => {
+    const user = userEvent.setup()
+    seed()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.type(paletteSearchField(palette), "git")
+    expect(
+      within(palette).getByRole("option", { name: /GitHub/ }),
+    ).toBeInTheDocument()
+
+    // Edit the hash without closing the palette (address bar, Back/Forward,
+    // or a pasted link): field, filtered tiles and highlight must follow.
+    history.pushState(null, "", "#/palette?q=mdn")
+    window.dispatchEvent(new Event("hashchange"))
+
+    await waitFor(() =>
+      expect(
+        (paletteSearchField(palette) as HTMLInputElement).value,
+      ).toBe("mdn"),
+    )
+    expect(location.hash).toBe("#/palette?q=mdn")
+    expect(
+      within(palette).getByRole("option", { name: /MDN/ }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(palette).queryByRole("option", { name: /GitHub/ }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(
+        palette.querySelector('[aria-selected="true"]')?.textContent,
+      ).toMatch(/mdn/i),
+    )
+
+    // Keyword queries resync the same way.
+    history.pushState(
+      null,
+      "",
+      `#/palette?q=${encodeURIComponent("host:mozilla.org")}`,
+    )
+    window.dispatchEvent(new Event("hashchange"))
+
+    await waitFor(() =>
+      expect(
+        (paletteSearchField(palette) as HTMLInputElement).value,
+      ).toBe("host:mozilla.org"),
+    )
+    expect(
+      within(palette).getByRole("option", { name: /MDN/ }),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(palette).queryByRole("option", { name: /Spec/ }),
+      ).not.toBeInTheDocument(),
     )
   })
 

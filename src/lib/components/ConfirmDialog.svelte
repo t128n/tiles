@@ -34,9 +34,13 @@
           value="confirm"
           class="button destructive"
           data-agent-confirm={state.payload?.agentConfirm}
+          title={state.payload?.confirmLabel ?? "Delete"}
+          aria-label={state.payload?.confirmLabel ?? "Delete"}
           onclick={() => state.payload?.onConfirm()}
         >
-          {state.payload?.confirmLabel ?? "Delete"}
+          <span class="confirm-label">
+            {state.payload?.confirmLabel ?? "Delete"}
+          </span>
         </AlertDialogClose>
       </div>
     {/snippet}
