@@ -620,7 +620,7 @@ describe("tiles app", () => {
     seed(seeded)
     render(App)
 
-    const board = document.querySelector(".groups-column") as HTMLElement
+    const board = screen.getByRole("region", { name: "Board" })
     const cell = within(board).getByRole("link", { name: "Open GitHub" })
     expect(cell).not.toHaveTextContent("github.com")
     expect(cell.querySelector("img, [data-letter]")).not.toBeNull()
@@ -632,7 +632,7 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
-  test("shows placeholder rows while a stream loads", () => {
+  test("marks a stream busy and keeps its rows empty while it loads", () => {
     localStorage.setItem(
       SETTINGS_KEY,
       JSON.stringify({ githubOwners: ["acme"] }),
@@ -641,13 +641,92 @@ describe("tiles app", () => {
       "fetch",
       vi.fn(() => new Promise(() => {})),
     )
-    const { container } = render(App)
+    render(App)
 
-    const hn = container.querySelector(
-      'section[aria-label="Hacker News"]',
-    ) as HTMLElement
-    expect(hn.querySelectorAll(".row-skeleton")).toHaveLength(8)
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(hn).toHaveAttribute("aria-busy", "true")
     expect(within(hn).queryByRole("link")).toBeNull()
+  })
+
+  test("tells Hacker News apart from a broken fetch with one quiet line", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(
+      await within(hn).findByText(/Couldn’t load Hacker News/),
+    ).toBeInTheDocument()
+    expect(hn).toHaveAttribute("aria-busy", "false")
+    expect(
+      within(hn).getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument()
+  })
+
+  test("stops each stream at its row cap", async () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: ["acme"] }),
+    )
+    const nowIso = new Date().toISOString()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes("/releases")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              releases: [
+                { tag: "v1.0.0", name: "Lib 1.0", publishedAt: nowIso },
+              ],
+            }),
+          }
+        }
+        if (url.includes("ungh.cc")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              repos: Array.from({ length: 15 }, (_, index) => ({
+                repo: `acme/lib${index}`,
+                createdAt: "2020-01-01T00:00:00Z",
+                pushedAt: nowIso,
+              })),
+            }),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hits: Array.from({ length: 25 }, (_, index) => ({
+              objectID: String(index),
+              title: `Story ${index}`,
+              url: `https://example.com/${index}`,
+              points: 10,
+              num_comments: 2,
+              created_at_i: 1_764_000_000,
+            })),
+          }),
+        }
+      }),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    await waitFor(() =>
+      expect(within(hn).getAllByRole("listitem")).toHaveLength(18),
+    )
+    // The tracker reads releases for the eight most recently pushed repos,
+    // so the GitHub column is capped by that, not only by its twelve rows.
+    const github = screen.getByRole("region", { name: "GitHub" })
+    await waitFor(() =>
+      expect(within(github).getAllByRole("listitem")).toHaveLength(8),
+    )
   })
 
   test("asks for GitHub owners instead of showing an empty stream", async () => {

@@ -74,7 +74,7 @@
     <div class="grp-head">
       <h2 class="grp-title">{group.title}</h2>
 
-      <div class="grp-tools">
+      <div class="grp-tools hover-tools">
         <SortableHandle
           value={group.id}
           label={`Reorder group ${group.title}`}
@@ -148,7 +148,6 @@
           <Button
             class="add-link"
             aria-label={`Add link to ${group.title}`}
-            title={`Add link to ${group.title}`}
             onclick={() => actions.openTile({ kind: "link", groupId })}
           >
             <PlusIcon aria-hidden="true" />
@@ -197,18 +196,6 @@
     align-items: center;
     gap: 2px;
     margin-left: auto;
-    opacity: 0;
-    transition: opacity 120ms ease;
-  }
-
-  :global(.grp:hover) .grp-tools,
-  :global(.grp:focus-within) .grp-tools {
-    opacity: 1;
-  }
-
-  /* Keep the trigger visible while its menu is open, even though focus leaves. */
-  :global(.grp-tools:has(.grp-menu[data-open])) {
-    opacity: 1;
   }
 
   :global(.grp-tools .grp-grip) {
@@ -271,7 +258,7 @@
     border: 1px dashed var(--border);
     border-radius: 6px;
     background: transparent;
-    color: #ff6600;
+    color: var(--accent-warm);
     cursor: pointer;
     transition: border-color 120ms ease;
   }

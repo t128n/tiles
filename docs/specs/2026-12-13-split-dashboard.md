@@ -99,7 +99,7 @@ grey meta, hairline rules, no cards, no shadows, no accent fills.
 - **No header.** The centred page title, the stream headers with their rules and the
   group heading rules are removed. A stream is identified by its small uppercase
   label only; a group by its uppercase label only. The `tiles` wordmark stays as a
-  fixed bottom-right watermark.
+  fixed bottom-right watermark, in the dock.
 - **Board cell.** One cell is a 72 px site picture with 6 px radius, the tile title at
   14/18 in ink with a two-line clamp, and the same picture-and-name pairing for
   folder tiles (folder icon, folder name). The cell is the tile's link. The add cell
@@ -110,21 +110,27 @@ grey meta, hairline rules, no cards, no shadows, no accent fills.
   hover and on keyboard focus, in ink only, never as a bordered card.
 - **Stream row.** A row is a headline, one grey meta line and a 72 px site picture on
   the right, separated by a hairline. Hacker News meta reads
-  `host · points · comments`; GitHub meta reads `owner/repo · age`. The GitHub
-  picture is the owner avatar from `github.com/<owner>.png`. No third-party
-  resolver, no og:image, no proxy.
+  `host · points · comments`, then the TL;DR link; GitHub meta reads
+  `owner/repo · age · stars`, then the TL;DR link. The GitHub picture is the owner
+  avatar from `github.com/<owner>.png?size=144`, hidden when it fails to load. No
+  third-party resolver, no og:image, no proxy. The row text itself comes from one
+  pure mapping module so it can be tested without rendering.
 - **Stream states.** While a stream is loading its rows are hairline-separated
-  placeholder rows with no animation. A failed stream shows one quiet line. A
+  placeholder rows with no animation and the column is marked busy. A stream that
+  fails outright shows one quiet line, with a retry on Hacker News. Per-owner
+  GitHub failures keep surfacing in a status line beside the rows, as today. A
   GitHub column with no owners says to set them in Settings. An empty ready stream
   says so in one line.
 - **TL;DR and refresh.** Each stream keeps its AI TL;DR affordance per story and a
   refresh control beside the stream label. Both are glyph-first and ink-only; the
   accent appears as an arrow glyph at most.
-- **Tokens.** Paper `#ffffff`, ink `#000000`, meta `#5e5e5e`, quiet `#8a8a8a`, row
-  hairline `#ebebeb`, bar rule `#dcdcdc`, accent `#ff6600`, radius 6. Accent is
-  allowed only as a 3 px bar, a plus, or a chevron — never a filled button, never a
-  text link. Type: section and headline 17/20 at 700 with -0.02em, meta 14/18, caps
-  labels 11/14 at .05em, all on the system sans.
+- **Tokens.** The canvas literals (paper `#ffffff`, ink `#000000`) are the
+  reference for proportion and rhythm, not a second theme: the dashboard keeps the
+  app's existing light-dark tokens (`--bg`, `--text`, `--muted`, `--border`,
+  `--surface-2`, `--read`) so dialogs, settings and the board stay one surface. The
+  one addition is `--accent-warm: #ff6600`, used only as the add cell's plus —
+  never a filled button, never a text link. Type: headline 17/20 at 700 with
+  -0.02em, meta 14/18, caps labels 11/14 at .05em, radius 6.
 - **Interactions preserved.** Palette, dock, settings, help, undo, bulk add, import
   and export are untouched and keep their entry points. Board writes still go
   through `BoardStore`.
@@ -151,8 +157,9 @@ Modules tested:
   line and stops at its cap, loading shows placeholders, error shows the quiet line,
   no owners shows the settings hint, group and tile menus still open, drag order
   still persists, palette still adds a link.
-- `feedData` mapping for the new row shape (host, points, comments, age), staying a
-  pure function test.
+- The row mapping for the new row shape (host, points, comments, age) lives in one
+  pure module and is tested without rendering: host without `www`, `discuss` at zero
+  comments, `owner/repo` and a relative age.
 - The rewritten `AGENTS.md` invariant is a documentation change, not a test.
 
 Prior art: the app render tests already seed `localStorage` and stub fetch, and the

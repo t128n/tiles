@@ -102,7 +102,7 @@
       <FolderPopover folderId={tile.id} {groupId} />
     {/if}
 
-    <div class="cell-tools">
+    <div class="cell-tools hover-tools">
       <Menu>
         <MenuTrigger
           class="cell-menu"
@@ -170,70 +170,6 @@
     Shared with the folder trigger in FolderPopover.svelte, which renders the
     same picture-and-name cell as a popover trigger; keep these global.
   */
-  :global(.cell-link) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: stretch;
-    justify-items: stretch;
-    align-items: start;
-    gap: 7px;
-    width: 100%;
-    height: auto;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    text-decoration: none;
-    white-space: normal;
-    cursor: pointer;
-  }
-
-  :global(.cell-pic) {
-    display: grid;
-    place-items: center;
-    width: 72px;
-    height: 72px;
-    border-radius: 6px;
-    overflow: hidden;
-  }
-
-  :global(.cell-pic .site-icon) {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  /* The letter fallback carries the cell's only surface. */
-  :global(.cell-pic .site-icon-letter) {
-    border: 0;
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  :global(.cell-name) {
-    display: -webkit-box;
-    width: 100%;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 14px;
-    line-height: 18px;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  :global(.cell-link:hover .cell-name),
-  :global(.cell-link:focus-visible .cell-name) {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
-  }
-
   .cell-tools {
     position: absolute;
     top: 2px;
@@ -242,18 +178,6 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    opacity: 0;
-    transition: opacity 120ms ease;
-  }
-
-  :global(.cell:hover) .cell-tools,
-  :global(.cell:focus-within) .cell-tools {
-    opacity: 1;
-  }
-
-  /* Keep the trigger visible while its menu is open, even though focus leaves. */
-  :global(.cell-tools:has(.cell-menu[data-open])) {
-    opacity: 1;
   }
 
   :global(.cell-tools .cell-grip) {
@@ -294,10 +218,4 @@
     height: 14px;
   }
 
-  /* Touch has no hover, so the quiet chrome stays visible there. */
-  @media (hover: none) {
-    .cell-tools {
-      opacity: 1;
-    }
-  }
 </style>

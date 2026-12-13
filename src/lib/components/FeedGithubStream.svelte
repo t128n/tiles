@@ -3,7 +3,8 @@
   import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
   import { formatStars } from "../feedMeta"
-  import { relativeTime, type GithubItem } from "../github"
+  import type { GithubItem } from "../github"
+  import { githubRowMeta } from "../feedRow"
   import AiLink from "./AiLink.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
@@ -43,7 +44,7 @@
   }
 </script>
 
-<section class="stream" aria-label="GitHub">
+<section class="stream dashboard-stream" aria-label="GitHub" aria-busy={feed.githubStatus === "loading"}>
   <div class="stream-head">
     <h2 class="stream-label">GitHub</h2>
     <FeedRefresh
@@ -71,9 +72,9 @@
               {titleOf(item)}
             </a>
             <p class="row-meta">
-              <span class="row-repo">{item.owner}/{item.repo}</span>
+              <span class="row-repo">{githubRowMeta(item).repo}</span>
               <span class="row-sep" aria-hidden="true">·</span>
-              <span>{relativeTime(item.createdAt)}</span>
+              <span>{githubRowMeta(item).age}</span>
               {#if feed.starsFor(item) > 0}
                 <span class="row-sep" aria-hidden="true">·</span>
                 <span
@@ -130,86 +131,6 @@
 </section>
 
 <style>
-  .stream {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .stream-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 9px;
-  }
-
-  .stream-label {
-    margin: 0;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 400;
-    letter-spacing: 0.05em;
-    line-height: 14px;
-    text-transform: uppercase;
-  }
-
-  .rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 72px;
-    column-gap: 14px;
-    align-items: start;
-    padding: 12px 0 13px;
-    border-top: 1px solid var(--border);
-  }
-
-  .rows > .row:first-child {
-    border-top: 0;
-  }
-
-  .row-text {
-    min-width: 0;
-  }
-
-  .row-title {
-    display: -webkit-box;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 20px;
-    text-decoration: none;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
-
-  .row-title:hover {
-    color: var(--muted);
-  }
-
-  .row-title:visited {
-    color: var(--read);
-  }
-
-  .row-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px;
-    margin: 4px 0 0;
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 18px;
-  }
-
   .row-repo {
     overflow: hidden;
     max-width: 24ch;
@@ -217,74 +138,11 @@
     white-space: nowrap;
   }
 
-  .row-sep {
-    font-size: 12px;
-  }
-
   .row-stars {
     font-variant-numeric: tabular-nums;
   }
 
-  .row-ai {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-
-  /* AiLink keeps its own classes; the stream gives them the row's type. */
-  .row-meta :global(.feed-tldr) {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    color: var(--text);
-    text-decoration: none;
-  }
-
-  .row-meta :global(.feed-tldr:hover) {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  .row-meta :global(.feed-tldr svg) {
-    width: 12px;
-    height: 12px;
-  }
-
-  .row-pic {
-    display: block;
-    overflow: hidden;
-    width: 72px;
-    height: 72px;
-    border-radius: 6px;
-    background: var(--surface-2);
-    object-fit: cover;
-  }
-
   :global(.row-pic[hidden]) {
     display: none;
-  }
-
-  .row-wait {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 18px;
-  }
-
-  .skeleton {
-    display: block;
-    border-radius: 2px;
-    background: var(--surface-2);
-  }
-
-  .skeleton-title {
-    width: 92%;
-    height: 13px;
-    margin: 3px 0 8px;
-  }
-
-  .skeleton-meta {
-    width: 58%;
-    height: 10px;
   }
 </style>

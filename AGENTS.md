@@ -28,7 +28,7 @@ bun run build
 - URLs are http or https only.
 - The old `tiles_app_data` key is deliberately not imported.
 - The folder hierarchy is one level deep.
-- The dashboard has no header. The board is the first of three equal workspace columns: one third board, two thirds feed. A board cell is a 72px site picture with the tile name under it, two lines at most, grouped under an 11px uppercase group label with no rule; the tile menu and drag handle appear on hover and on focus only.
+- The dashboard has no header. The board is the first of three equal workspace columns: one third board, two thirds feed. A board cell is a 72px site picture with the tile name under it, two lines at most, grouped under an 11px uppercase group label with no rule; the tile menu and drag handle appear on hover and on focus only. The `tiles` wordmark is a fixed bottom-right watermark.
 - Add link lives in a dashed 72px cell with a single `#ff6600` plus at the end of each group (`Add link to <group>`) and in the command palette. Do not reintroduce a header Add button and do not give the add cell a text label.
 - One palette holds search and commands: typing outside a field, `/`, Ctrl/Cmd+F and Ctrl/Cmd+K open it. It lists matching tiles, a web search for the query and commands, and never filters the board behind it.
 - Site icons try `/apple-touch-icon.png`, `/favicon.ico`, `/assets/favicon.ico`, then a letter tile. No favicon resolver or third-party icon service.
