@@ -1,77 +1,47 @@
 export interface PwaStore {
-  readonly needRefresh: boolean
   readonly offlineReady: boolean
   readonly isProduction: boolean
-  update: () => Promise<void>
+  /** Asks the browser to fetch and install a newer service worker, if any. */
+  checkForUpdate: () => Promise<void>
 }
 
-const WAITING_TIMEOUT_MS = 5_000
-const WAITING_POLL_MS = 100
+export interface ReloadWhenSafeOptions {
+  reload: () => void
+  isSafe: () => boolean
+  pollMs?: number
+}
 
-export async function waitForWaitingWorker(
-  registration: ServiceWorkerRegistration,
-  timeoutMs = WAITING_TIMEOUT_MS,
-  intervalMs = WAITING_POLL_MS,
-): Promise<boolean> {
-  if (registration.waiting) return true
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, intervalMs))
-    if (registration.waiting) return true
-  }
-  return false
+const RELOAD_POLL_MS = 1_000
+
+/** True while a dialog is open, so a silent reload never discards form input. */
+export function hasOpenDialog(doc: Document = document): boolean {
+  return doc.querySelector('[role="dialog"], dialog[open]') !== null
 }
 
 /**
- * Activates the waiting worker and waits for the page to be controlled by it,
- * so the caller reloads once the new build serves the navigation.
+ * Reloads once the page is safe to reload. Polls until `isSafe` holds;
+ * a dialog left open defers the update until it closes (or the next load).
  */
-export async function activateWaitingWorker(
-  registration: ServiceWorkerRegistration,
-  timeoutMs = WAITING_TIMEOUT_MS,
-): Promise<void> {
-  const waiting = registration.waiting
-  if (!waiting) return
-  await new Promise<void>((resolve) => {
-    let settled = false
-    const done = () => {
-      if (settled) return
-      settled = true
-      navigator.serviceWorker.removeEventListener("controllerchange", done)
-      resolve()
-    }
-    navigator.serviceWorker.addEventListener("controllerchange", done)
-    setTimeout(done, timeoutMs)
-    waiting.postMessage({ type: "SKIP_WAITING" })
-  })
+export async function reloadWhenSafe({
+  reload,
+  isSafe,
+  pollMs = RELOAD_POLL_MS,
+}: ReloadWhenSafeOptions): Promise<void> {
+  while (!isSafe()) {
+    await new Promise((resolve) => setTimeout(resolve, pollMs))
+  }
+  reload()
 }
 
-/**
- * Drops the app's own service workers so the reload fetches fresh HTML.
- * Nothing in localStorage is touched.
- */
-export async function unregisterAppWorkers(
-  registration: ServiceWorkerRegistration | undefined,
-): Promise<void> {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
-    return
-  }
-  let registrations: readonly ServiceWorkerRegistration[]
-  try {
-    registrations = await navigator.serviceWorker.getRegistrations()
-  } catch {
-    return
-  }
-  const scope = new URL(import.meta.env.BASE_URL, window.location.href).href
-  await Promise.all(
-    registrations
-      .filter((item) => item === registration || item.scope.startsWith(scope))
-      .map((item) => item.unregister().catch(() => false)),
-  )
+export interface PwaStoreOptions {
+  reload?: () => void
+  isSafeToReload?: () => boolean
+  pollMs?: number
 }
 
-export function createPwaStore(): PwaStore {
-  let needRefresh = $state(false)
+export function createPwaStore(options: PwaStoreOptions = {}): PwaStore {
+  const reload = options.reload ?? (() => window.location.reload())
+  const isSafeToReload = options.isSafeToReload ?? (() => !hasOpenDialog())
   let offlineReady = $state(false)
   let registration: ServiceWorkerRegistration | undefined
 
@@ -84,8 +54,14 @@ export function createPwaStore(): PwaStore {
       .then(({ registerSW: register }) => {
         register({
           immediate: true,
-          onNeedRefresh() {
-            needRefresh = true
+          onNeedReload() {
+            // autoUpdate: the new worker has taken control. Reload silently,
+            // unless a dialog with unsaved input is open.
+            void reloadWhenSafe({
+              reload,
+              isSafe: isSafeToReload,
+              pollMs: options.pollMs,
+            })
           },
           onOfflineReady() {
             offlineReady = true
@@ -101,36 +77,19 @@ export function createPwaStore(): PwaStore {
   }
 
   return {
-    get needRefresh() {
-      return needRefresh
-    },
     get offlineReady() {
       return offlineReady
     },
     get isProduction() {
       return import.meta.env.PROD
     },
-    async update() {
-      const current = registration
-      if (current) {
-        try {
-          await current.update()
-        } catch {
-          // Offline or a failed registration check; the fallback below still runs.
-        }
-        const waiting = await waitForWaitingWorker(current)
-        if (waiting) {
-          // The new worker takes over first; one reload then serves its build.
-          await activateWaitingWorker(current)
-          window.location.reload()
-          return
-        }
+    async checkForUpdate() {
+      if (!registration) return
+      try {
+        await registration.update()
+      } catch {
+        // Offline or a failed check; the next passive check retries.
       }
-
-      // No waiting worker arrived: remove the app's workers and reload so the
-      // browser fetches fresh HTML instead of the cached shell.
-      await unregisterAppWorkers(current)
-      window.location.reload()
     },
   }
 }

@@ -1,4 +1,3 @@
-import { didUpdateTake } from "./update"
 import {
   fetchRemoteVersion,
   localVersion,
@@ -11,8 +10,8 @@ export const CHECK_INTERVAL_MS = 30 * 60 * 1000
 export const LAUNCH_CHECK_DELAY_MS = 3_000
 
 export interface UpdatesRuntime {
-  readonly needRefresh: boolean
-  update: () => Promise<void>
+  /** Asks the browser to fetch and install a newer service worker, if any. */
+  checkForUpdate: () => Promise<void>
 }
 
 export interface UpdatesStoreOptions {
@@ -45,12 +44,11 @@ export class UpdatesStore {
   remote = $state.raw<RemoteVersion | null>(null)
   error = $state<string | null>(null)
   checkedAt = $state<number | null>(null)
-  updating = $state(false)
   readonly local = localVersion
 
-  /** A check found a newer build, or the browser already reports a waiting worker. */
+  /** The last check found a newer build; its install runs in the background. */
   get available(): boolean {
-    return this.state === "available" || this.runtime?.needRefresh === true
+    return this.state === "available"
   }
 
   private readonly runtime: UpdatesRuntime | undefined
@@ -84,34 +82,26 @@ export class UpdatesStore {
     try {
       const next = await this.checkRemote()
       this.remote = next
-      const available =
-        Boolean(next && didUpdateTake(this.local.buildId, next.buildId)) ||
-        this.runtime?.needRefresh === true
+      const available = Boolean(
+        next && next.buildId !== this.local.buildId,
+      )
       this.state = available ? "available" : "current"
+      if (available) {
+        // Silent background update: fetch and install the new service
+        // worker now. It activates and reloads the page by itself; a
+        // failure here is retried by the next passive check.
+        try {
+          await this.runtime?.checkForUpdate()
+        } catch {
+          // Retried on the next check; never surface a version error for it.
+        }
+      }
     } catch (cause) {
       this.remote = null
-      if (this.runtime?.needRefresh) {
-        this.state = "available"
-      } else {
-        this.state = "error"
-        this.error = message(cause)
-      }
-    } finally {
-      this.checkedAt = this.now()
-    }
-  }
-
-  async update(): Promise<void> {
-    if (!this.runtime || this.updating) return
-    this.updating = true
-    this.error = null
-    try {
-      await this.runtime.update()
-    } catch (cause) {
       this.state = "error"
       this.error = message(cause)
     } finally {
-      this.updating = false
+      this.checkedAt = this.now()
     }
   }
 

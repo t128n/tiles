@@ -70,7 +70,7 @@ export default defineConfig({
     userDocs(),
     svelte(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       injectRegister: null,
       manifest: {
         name: 'tiles',
