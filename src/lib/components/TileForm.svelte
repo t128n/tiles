@@ -17,7 +17,7 @@
     SelectTrigger,
     SelectValue,
   } from "@ui-sdk/svelte/select"
-  import { findFolder } from "../board"
+  import { MAX_TITLE, findFolder } from "../board"
   import {
     getAppActions,
     getBoardStore,
@@ -25,7 +25,7 @@
   import { looksLikeMarkdownBoard } from "../markdown"
   import { hasMultipleUrls } from "../search/paste"
   import type { FolderLink, Tile, TilePayload } from "../types"
-  import { normalizeUrl } from "../url"
+  import { MAX_URL, normalizeUrl } from "../url"
 
   interface Props {
     payload: TilePayload
@@ -57,8 +57,11 @@
   // svelte-ignore state_referenced_locally
   let groupId = $state(payload.groupId ?? store.board.groups[0]?.id ?? "")
   let urlError = $state("")
+  let titleError = $state("")
+  let formError = $state("")
 
   const urlInput = createInputController()
+  const titleInput = createInputController()
 
   const groupItems = $derived(
     store.board.groups.map((entry) => ({
@@ -82,14 +85,34 @@
   function save(event: SubmitEvent) {
     event.preventDefault()
     urlError = ""
+    titleError = ""
+    formError = ""
 
     if (payload.kind === "folder") {
+      if (!title.trim()) {
+        titleError = "Enter a folder name."
+        titleInput.focus()
+        return
+      }
+      if (title.trim().length > MAX_TITLE) {
+        titleError = `Keep it to ${MAX_TITLE} characters or fewer.`
+        titleInput.focus()
+        return
+      }
+      let saved: boolean | string | null
       if (payload.tileId && payload.groupId) {
-        store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
+        saved = store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
         const targetGroupId = groupId || actions.ensureGroup()
-        if (!targetGroupId) return
-        store.addFolder(targetGroupId, title)
+        if (!targetGroupId) {
+          formError = "Couldn’t save this folder."
+          return
+        }
+        saved = store.addFolder(targetGroupId, title)
+      }
+      if (!saved) {
+        formError = "Couldn’t save this folder."
+        return
       }
       onclose()
       return
@@ -97,50 +120,82 @@
 
     const normalized = normalizeUrl(url)
     if (!normalized) {
-      urlError = "Enter an address like example.com."
+      urlError =
+        url.trim().length > MAX_URL
+          ? `This address is too long. Use an address of ${MAX_URL} characters or fewer.`
+          : "Enter an address like example.com."
       urlInput.focus()
       return
     }
 
+    // A whitespace-only link title is fine: it falls back to the site name.
+    // Over-long titles are an error, never a silent truncation.
+    if (title.trim().length > MAX_TITLE) {
+      titleError = `Keep it to ${MAX_TITLE} characters or fewer.`
+      titleInput.focus()
+      return
+    }
+
+    let saved: boolean | string | null
     if (payload.folderId && payload.tileId && payload.groupId) {
-      store.updateFolderLink(payload.folderId, payload.tileId, {
+      saved = store.updateFolderLink(payload.folderId, payload.tileId, {
         title,
         url: normalized,
       })
     } else if (payload.folderId && payload.groupId) {
-      store.addFolderLink(payload.groupId, payload.folderId, {
+      saved = store.addFolderLink(payload.groupId, payload.folderId, {
         title,
         url: normalized,
       })
     } else if (payload.tileId && payload.groupId) {
-      store.updateTile(
+      saved = store.updateTile(
         payload.groupId,
         payload.tileId,
         { title, url: normalized },
         groupId,
       )
+    } else if (payload.folderId || payload.tileId) {
+      // A folder/tile destination without its group must never fall
+      // through to a top-level add, which would silently misplace it.
+      // (The deeplink shell rejects such routes; this is defense in depth.)
+      formError = "Couldn’t save this link."
+      return
     } else {
       const targetGroupId = groupId || actions.ensureGroup()
-      if (!targetGroupId) return
-      store.addLink(targetGroupId, { title, url: normalized })
+      if (!targetGroupId) {
+        formError = "Couldn’t save this link."
+        return
+      }
+      saved = store.addLink(targetGroupId, { title, url: normalized })
+    }
+    if (!saved) {
+      formError = "Couldn’t save this link."
+      return
     }
     onclose()
   }
 </script>
 
-<form class="dialog-form" onsubmit={save}>
+<form class="dialog-form" novalidate onsubmit={save}>
   {#if isFolder}
-    <Field>
+    <Field invalid={titleError ? true : undefined}>
       <FieldLabel>Folder name</FieldLabel>
       <Input
+        controller={titleInput}
         value={title}
-        onValueChange={(value) => (title = value)}
-        required
-        maxlength={120}
+        onValueChange={(value) => {
+          title = value
+          titleError = ""
+          formError = ""
+        }}
         placeholder="Dev tools"
         autocomplete="off"
       />
-      <FieldDescription>Shown above the folder’s links.</FieldDescription>
+      {#if titleError}
+        <FieldError match>{titleError}</FieldError>
+      {:else}
+        <FieldDescription>Shown above the folder’s links.</FieldDescription>
+      {/if}
     </Field>
   {:else}
     <Field invalid={urlError ? true : undefined}>
@@ -151,12 +206,12 @@
         onValueChange={(value) => {
           url = value
           urlError = ""
+          formError = ""
         }}
         inputmode="url"
         autocomplete="off"
         spellcheck={false}
         placeholder="github.com"
-        required
         onpaste={onUrlPaste}
       />
       {#if urlError}
@@ -166,15 +221,22 @@
       {/if}
     </Field>
 
-    <Field>
+    <Field invalid={titleError ? true : undefined}>
       <FieldLabel>Title</FieldLabel>
       <Input
+        controller={titleInput}
         value={title}
-        onValueChange={(value) => (title = value)}
-        maxlength={120}
+        onValueChange={(value) => {
+          title = value
+          titleError = ""
+          formError = ""
+        }}
         autocomplete="off"
         placeholder="Leave empty to use the site name"
       />
+      {#if titleError}
+        <FieldError match>{titleError}</FieldError>
+      {/if}
     </Field>
   {/if}
 
@@ -184,7 +246,12 @@
       <Select
         items={groupItems}
         value={groupId}
-        onValueChange={(value) => value && (groupId = value)}
+        onValueChange={(value) => {
+          if (value) {
+            groupId = value
+            formError = ""
+          }
+        }}
       >
         <SelectTrigger>
           <SelectValue placeholder="Choose a group" />
@@ -201,6 +268,10 @@
         </SelectContent>
       </Select>
     </Field>
+  {/if}
+
+  {#if formError}
+    <p class="dialog-error" role="alert">{formError}</p>
   {/if}
 
   <div class="dialog-footer">

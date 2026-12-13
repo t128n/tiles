@@ -35,7 +35,7 @@
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 0;
+    border-radius: var(--radius-s);
     background: none;
     color: var(--text);
     cursor: pointer;
@@ -69,6 +69,16 @@
   @keyframes stream-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  /* Coarse pointers get a 44px hit area; the glyph and the quiet fine-pointer
+     20px box above are unchanged. Coordinated with the tile-tool targets in
+     #50: this is the one sizing rule for the stream refresh buttons. */
+  @media (pointer: coarse) {
+    :global(.stream-refresh) {
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 

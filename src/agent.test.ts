@@ -82,7 +82,7 @@ describe("agent bridge", () => {
     const remove = {
       steps: [
         {
-          ref: "Actions for GitHub",
+          ref: "Actions for GitHub, github.com in Pinned",
           action: "press",
           args: ["Delete link…"],
         },

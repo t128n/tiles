@@ -150,7 +150,27 @@
           closeDialogsExcept("palette")
           paletteRequest = { query: link.query, nonce: ++routeNonce }
           break
-        case "add-link":
+        case "add-link": {
+          const group = link.groupId
+            ? store.board.groups.find((entry) => entry.id === link.groupId)
+            : undefined
+          const folder =
+            link.folderId && group
+              ? group.tiles.find(
+                  (entry) =>
+                    entry.id === link.folderId && entry.kind === "folder",
+                )
+              : undefined
+          // An unknown group, or a folder destination that is not a folder
+          // in that group (a folder without its group included), is an
+          // invalid route — fall back to the board like edit-group/
+          // edit-tile do for unknown ids, instead of opening a dialog
+          // whose Save would silently go nowhere.
+          if ((link.groupId && !group) || (link.folderId && !folder)) {
+            closeDialogsExcept()
+            writeRoute({ type: "board" }, "replace")
+            break
+          }
           closeDialogsExcept("tile")
           captureDialogReturnFocus("tile")
           tileDialog.open({
@@ -161,25 +181,44 @@
             },
           })
           break
-        case "add-folder":
+        }
+        case "add-folder": {
+          const group = link.groupId
+            ? store.board.groups.find((entry) => entry.id === link.groupId)
+            : undefined
+          if (link.groupId && !group) {
+            closeDialogsExcept()
+            writeRoute({ type: "board" }, "replace")
+            break
+          }
           closeDialogsExcept("tile")
           captureDialogReturnFocus("tile")
           tileDialog.open({
             payload: { kind: "folder", groupId: link.groupId },
           })
           break
+        }
         case "add-group":
           closeDialogsExcept("group")
           captureDialogReturnFocus("group")
           groupDialog.open({ payload: {} })
           break
-        case "add-bulk":
+        case "add-bulk": {
+          const group = link.groupId
+            ? store.board.groups.find((entry) => entry.id === link.groupId)
+            : undefined
+          if (link.groupId && !group) {
+            closeDialogsExcept()
+            writeRoute({ type: "board" }, "replace")
+            break
+          }
           closeDialogsExcept("bulk")
           captureDialogReturnFocus("bulk")
           bulkAddDialog.open({
             payload: { seed: link.seed, groupId: link.groupId },
           })
           break
+        }
         case "edit-group": {
           const group = store.board.groups.find(
             (entry) => entry.id === link.groupId,

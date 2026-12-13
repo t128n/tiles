@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SparklesIcon } from "@lucide/svelte"
   import {
+    aiLinkTitle,
     aiProvider,
     buildAiLink,
     type PromptVariables,
@@ -48,11 +49,7 @@
       href = link.href || fallbackHref
       prompt = link.prompt
       copyPrompt = link.copyPrompt
-      title = link.error
-        ? `TL;DR — ${link.error}`
-        : link.copyPrompt
-          ? `TL;DR — copies the prompt and opens ${provider.label}`
-          : `TL;DR — opens ${provider.label} with the prompt`
+      title = aiLinkTitle(link, provider)
     })
   })
 
