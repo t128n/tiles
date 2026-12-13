@@ -7,13 +7,14 @@ import type {
   Tile,
   TilePayload,
 } from "./types"
-import { normalizeUrl, titleFromUrl } from "./url"
+import { MAX_URL, normalizeUrl, titleFromUrl } from "./url"
+
+export { MAX_URL }
 
 export const MAX_GROUPS = 100
 export const MAX_TILES = 500
 export const MAX_LINKS = 500
 export const MAX_TITLE = 120
-export const MAX_URL = 4096
 
 export type Result = { ok: true; board: Board } | { ok: false; error: string }
 
