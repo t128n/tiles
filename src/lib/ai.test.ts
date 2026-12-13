@@ -2,10 +2,12 @@ import { describe, expect, test } from "vitest"
 import {
   AI_PROVIDERS,
   DEFAULT_AI_PROMPTS,
+  PROMPT_VARIABLES_BY_STREAM,
   buildAiLink,
   githubVariables,
   hnVariables,
   releaseTag,
+  validateAiPrompt,
   validCustomUrl,
 } from "./ai"
 import type { GithubItem } from "./github"
@@ -164,5 +166,164 @@ describe("AI deep links", () => {
     expect(repo.tag).toBe("")
     expect(repo.compare).toBe("")
     expect(repo.kind).toBe("repo")
+  })
+})
+
+describe("AI prompt validation (#44)", () => {
+  test("accepts the default prompts and each stream's own variables", () => {
+    expect(validateAiPrompt("hn", DEFAULT_AI_PROMPTS.hn)).toBeNull()
+    expect(validateAiPrompt("repo", DEFAULT_AI_PROMPTS.repo)).toBeNull()
+    expect(validateAiPrompt("release", DEFAULT_AI_PROMPTS.release)).toBeNull()
+
+    expect(
+      validateAiPrompt(
+        "hn",
+        "{{ title }} {{ url }} {{ discussion }} {{ host }} {{ points }} {{ comments }} {{ kind }}",
+      ),
+    ).toBeNull()
+    expect(
+      validateAiPrompt(
+        "repo",
+        "{{ title }} {{ url }} {{ owner }}/{{ repo }} {{ kind }}",
+      ),
+    ).toBeNull()
+    expect(
+      validateAiPrompt(
+        "release",
+        "{{ title }} {{ url }} {{ owner }}/{{ repo }} {{ tag }} {{ previous }} {{ compare }} {{ kind }}",
+      ),
+    ).toBeNull()
+  })
+
+  test("names an unclosed tag and its position", () => {
+    expect(validateAiPrompt("hn", "{{ title")).toBe(
+      "Missing closing }} (line 1, column 9).",
+    )
+    expect(validateAiPrompt("release", "{% if compare %}x")).not.toBeNull()
+  })
+
+  test("names an unknown variable in every stream", () => {
+    for (const stream of ["hn", "repo", "release"] as const) {
+      expect(validateAiPrompt(stream, "{{ nosuchvar }}")).toContain(
+        'Unknown variable "nosuchvar"',
+      )
+      expect(validateAiPrompt(stream, "{{ title }} {{ nosuchvar }} end")).toContain(
+        'Unknown variable "nosuchvar"',
+      )
+    }
+  })
+
+  test("rejects variables from another stream", () => {
+    expect(validateAiPrompt("hn", "{{ tag }}")).toContain(
+      'Unknown variable "tag"',
+    )
+    expect(validateAiPrompt("hn", "{{ owner }}")).toContain(
+      'Unknown variable "owner"',
+    )
+    expect(validateAiPrompt("repo", "{{ tag }}")).toContain(
+      'Unknown variable "tag"',
+    )
+    expect(validateAiPrompt("repo", "{{ points }}")).toContain(
+      'Unknown variable "points"',
+    )
+    expect(validateAiPrompt("release", "{{ discussion }}")).toContain(
+      'Unknown variable "discussion"',
+    )
+  })
+
+  test("accepts valid if blocks and names unknown variables inside them", () => {
+    expect(
+      validateAiPrompt(
+        "release",
+        "{% if compare %}since {{ previous }}: {{ compare }}{% else %}first{% endif %}",
+      ),
+    ).toBeNull()
+    expect(
+      validateAiPrompt(
+        "hn",
+        "{% if points %}{{ points }} points{% endif %}",
+      ),
+    ).toBeNull()
+    expect(
+      validateAiPrompt("hn", "{% if nosuchvar %}x{% endif %}"),
+    ).toContain('Unknown variable "nosuchvar"')
+  })
+
+  test("names unknown filters and honours set-defined variables", () => {
+    expect(validateAiPrompt("hn", "{{ title | nosuchfilter }}")).toContain(
+      'Unknown filter "nosuchfilter"',
+    )
+    expect(
+      validateAiPrompt("hn", "{% set heading = title %}{{ heading }}"),
+    ).toBeNull()
+    expect(
+      validateAiPrompt("hn", "{% set heading = nosuchvar %}{{ heading }}"),
+    ).toContain('Unknown variable "nosuchvar"')
+  })
+
+  test("keeps the per-stream lists in step with the variable builders", () => {
+    expect([...PROMPT_VARIABLES_BY_STREAM.hn].sort()).toEqual(
+      Object.keys(hnVariables(story)).sort(),
+    )
+    expect([...PROMPT_VARIABLES_BY_STREAM.release].sort()).toEqual(
+      Object.keys(githubVariables(release)).sort(),
+    )
+    expect(PROMPT_VARIABLES_BY_STREAM.repo).toEqual(
+      PROMPT_VARIABLES_BY_STREAM.release.filter(
+        (name) => !["tag", "previous", "compare"].includes(name),
+      ),
+    )
+  })
+
+  test("does not treat an empty template as a syntax error", () => {
+    // Emptiness is storage behaviour (#43); buildAiLink reports the empty
+    // render downstream, so validation has nothing to name here.
+    expect(validateAiPrompt("hn", "")).toBeNull()
+    expect(validateAiPrompt("repo", "   ")).toBeNull()
+  })
+
+  test("buildAiLink names an unknown variable instead of sending a holed prompt", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: "{{ title }} {{ nosuchvar }} end",
+      variables: hnVariables(story),
+    })
+    expect(link.error).toContain('Unknown variable "nosuchvar"')
+    expect(link.prompt).toBe("")
+    expect(link.href).toBe("")
+  })
+
+  test("buildAiLink names a cross-stream variable for the TL;DR title", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: "Read {{ title }} ({{ tag }})",
+      variables: hnVariables(story),
+    })
+    expect(link.error).toContain('Unknown variable "tag"')
+    expect(link.prompt).toBe("")
+
+    const repoLink = await buildAiLink({
+      providerId: "gemini",
+      customUrl: "",
+      template: "Read {{ url }} {{ tag }}",
+      variables: githubVariables({ ...release, kind: "repository" }),
+    })
+    expect(repoLink.error).toContain('Unknown variable "tag"')
+    expect(repoLink.href).toBe("https://gemini.google.com/app")
+    expect(repoLink.copyPrompt).toBe(true)
+  })
+
+  test("buildAiLink still renders a valid guarded release template", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template:
+        "{% if compare %}since {{ previous }}: {{ compare }}{% else %}first release{% endif %}",
+      variables: githubVariables(release),
+    })
+    expect(link.error).toBeNull()
+    expect(promptOf(link.href)).toContain("since v1.9.0")
   })
 })

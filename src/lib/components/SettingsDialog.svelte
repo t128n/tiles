@@ -53,7 +53,9 @@
     AI_PROVIDERS,
     DEFAULT_AI_PROMPTS,
     PROMPT_VARIABLES,
+    PROMPT_VARIABLES_BY_STREAM,
     aiProvider,
+    validateAiPrompt,
     validCustomUrl,
     type AiPrompts,
   } from "../ai"
@@ -110,6 +112,9 @@
     { key: "release", label: "Release" },
   ]
 
+  // Prompts save as they are typed, like the custom deep link, so an invalid
+  // template warns inline below instead of blocking or reverting the text;
+  // buildAiLink repeats the check so a TL;DR never sends it with holes.
   function updatePrompt(key: keyof AiPrompts, value: string) {
     settings.update({
       aiPrompts: { ...settings.value.aiPrompts, [key]: value },
@@ -690,13 +695,21 @@
 
               {#each promptRows as row (row.key)}
                 {#if show("prompt", "template", "variables", "knap", "structured")}
-                  <Field class="settings-row settings-row-prompt">
+                  {@const promptError = validateAiPrompt(
+                    row.key,
+                    settings.value.aiPrompts[row.key],
+                  )}
+                  <Field
+                    class="settings-row settings-row-prompt"
+                    invalid={promptError ? true : undefined}
+                  >
                     <div class="settings-row-text">
                       <FieldLabel class="settings-row-label">
                         {row.label} prompt
                       </FieldLabel>
                       <FieldDescription class="settings-row-description">
-                        knap template for the TL;DR link.
+                        knap template for the TL;DR link. Variables:
+                        {PROMPT_VARIABLES_BY_STREAM[row.key].join(", ")}.
                       </FieldDescription>
                     </div>
                     <Textarea
@@ -707,6 +720,11 @@
                       spellcheck={false}
                       aria-label={`${row.label} prompt`}
                     />
+                    {#if promptError}
+                      <FieldError match class="settings-import-error">
+                        {promptError}
+                      </FieldError>
+                    {/if}
                   </Field>
                 {/if}
               {/each}

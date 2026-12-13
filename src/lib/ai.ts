@@ -3,7 +3,12 @@
  * with knap, and the variables each stream offers to that template.
  */
 
-import { createEngine, standardFilters } from "knap"
+import {
+  createEngine,
+  standardFilters,
+  type ASTNode,
+  type Expression,
+} from "knap"
 import type { GithubItem } from "./github"
 import type { HnStory } from "./hn"
 import { hostnameOf } from "./url"
@@ -153,6 +158,32 @@ export const PROMPT_VARIABLES: { name: string; description: string }[] = [
   { name: "kind", description: "story, repo or release" },
 ]
 
+/**
+ * The variables each prompt may use (#44). `hnVariables` and
+ * `githubVariables` below supply these keys at render time; a name outside
+ * a stream's list renders as empty text there, so validation rejects it
+ * instead. Repository prompts never carry a tag, previous tag or compare
+ * URL (`githubVariables` only fills those for releases), so the release
+ * names are release-only even though the keys exist in the record.
+ */
+export const PROMPT_VARIABLES_BY_STREAM: Record<
+  keyof AiPrompts,
+  readonly string[]
+> = {
+  hn: ["title", "url", "discussion", "host", "points", "comments", "kind"],
+  repo: ["title", "url", "owner", "repo", "kind"],
+  release: [
+    "title",
+    "url",
+    "owner",
+    "repo",
+    "tag",
+    "previous",
+    "compare",
+    "kind",
+  ],
+}
+
 export type PromptVariables = Record<string, string | number>
 
 /** Parses a release tag out of its tag URL. */
@@ -199,6 +230,160 @@ export function githubVariables(item: GithubItem): PromptVariables {
   }
 }
 
+/** A variable reference in a parsed template, with the names in scope there. */
+interface VariableReference {
+  name: string
+  line: number
+  column: number
+  defined: ReadonlySet<string>
+}
+
+function collectExpressionReferences(
+  expression: Expression,
+  defined: ReadonlySet<string>,
+  references: VariableReference[],
+): void {
+  switch (expression.type) {
+    case "identifier":
+      references.push({
+        name: expression.name,
+        line: expression.line,
+        column: expression.column,
+        defined: new Set(defined),
+      })
+      break
+    case "filter":
+      collectExpressionReferences(expression.value, defined, references)
+      for (const arg of expression.args) {
+        collectExpressionReferences(arg, defined, references)
+      }
+      break
+    case "binary":
+      collectExpressionReferences(expression.left, defined, references)
+      collectExpressionReferences(expression.right, defined, references)
+      break
+    case "unary":
+      collectExpressionReferences(expression.argument, defined, references)
+      break
+    case "group":
+      collectExpressionReferences(expression.expression, defined, references)
+      break
+    case "member":
+      collectExpressionReferences(expression.object, defined, references)
+      if (expression.computed) {
+        collectExpressionReferences(expression.property, defined, references)
+      }
+      break
+    case "literal":
+      break
+  }
+}
+
+function collectNodeReferences(
+  nodes: readonly ASTNode[],
+  defined: Set<string>,
+  references: VariableReference[],
+): void {
+  for (const node of nodes) {
+    switch (node.type) {
+      case "variable":
+        collectExpressionReferences(node.expression, defined, references)
+        break
+      case "set":
+        // The value is read before the name exists (`{% set y = y %}` is unknown).
+        collectExpressionReferences(node.value, defined, references)
+        defined.add(node.variable)
+        break
+      case "if":
+        collectExpressionReferences(node.condition, defined, references)
+        collectNodeReferences(node.consequent, defined, references)
+        for (const branch of node.elseifs) {
+          collectExpressionReferences(branch.condition, defined, references)
+          collectNodeReferences(branch.body, defined, references)
+        }
+        if (node.alternate) {
+          collectNodeReferences(node.alternate, defined, references)
+        }
+        break
+      case "for": {
+        collectExpressionReferences(node.iterable, defined, references)
+        const loopDefined = new Set(defined)
+        loopDefined.add(node.iterator)
+        loopDefined.add(`${node.iterator}_index`)
+        loopDefined.add("loop")
+        collectNodeReferences(node.body, loopDefined, references)
+        break
+      }
+      case "text":
+        break
+    }
+  }
+}
+
+function formatTemplateError(error: {
+  message: string
+  line: number
+  column: number
+}): string {
+  return `${error.message.replace(/\.$/, "")} (line ${error.line}, column ${error.column}).`
+}
+
+/**
+ * The first problem with a prompt template, or null when it can be used.
+ * knap supplies the parse and filter errors; variable references are then
+ * checked against the names this caller can actually supply, because knap
+ * renders an unknown name as empty text instead of reporting it. An empty
+ * template is not a syntax error here: emptiness is storage behaviour, and
+ * `buildAiLink` already reports the empty render downstream.
+ */
+export function validateAiPromptTemplate(
+  template: string,
+  allowedVariables: readonly string[],
+): string | null {
+  if (!template.trim()) return null
+  const parsed = engine.parse(template)
+  const knapError = parsed.errors[0] ?? engine.validate(template)[0]
+  if (knapError) return formatTemplateError(knapError)
+
+  const allowed = new Set(allowedVariables)
+  const references: VariableReference[] = []
+  collectNodeReferences(parsed.ast, new Set(), references)
+  const unknown = references.find((reference) => {
+    if (reference.name.startsWith('"')) return false
+    const base = reference.name.split(".")[0].split("[")[0]
+    return !allowed.has(base) && !reference.defined.has(base)
+  })
+  return unknown
+    ? `Unknown variable "${unknown.name}" (line ${unknown.line}, column ${unknown.column}).`
+    : null
+}
+
+/** Validates one stream's prompt template against that stream's variables. */
+export function validateAiPrompt(
+  stream: keyof AiPrompts,
+  template: string,
+): string | null {
+  return validateAiPromptTemplate(
+    template,
+    PROMPT_VARIABLES_BY_STREAM[stream],
+  )
+}
+
+function streamForVariables(
+  variables: PromptVariables,
+): keyof AiPrompts | null {
+  switch (variables.kind) {
+    case "story":
+      return "hn"
+    case "repo":
+      return "repo"
+    case "release":
+      return "release"
+    default:
+      return null
+  }
+}
+
 export interface AiLinkRequest {
   providerId: string
   customUrl: string
@@ -219,6 +404,26 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
   const provider = aiProvider(request.providerId)
   const template =
     provider.id === "custom" ? request.customUrl : provider.url
+
+  // knap renders an unknown variable as empty text with no error, and an
+  // unknown filter can still leave a non-empty prompt, so a template that
+  // validation rejects must not reach the provider with holes in it. The
+  // TL;DR link shows this message instead of claiming the prompt was sent.
+  const stream = streamForVariables(request.variables)
+  const templateError = validateAiPromptTemplate(
+    request.template,
+    stream
+      ? PROMPT_VARIABLES_BY_STREAM[stream]
+      : Object.keys(request.variables),
+  )
+  if (templateError) {
+    return {
+      href: provider.prefill ? "" : provider.url,
+      prompt: "",
+      copyPrompt: !provider.prefill,
+      error: templateError,
+    }
+  }
 
   const result = await engine.render(request.template, {
     variables: request.variables,
