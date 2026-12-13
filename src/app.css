@@ -463,6 +463,8 @@ body {
 }
 
 .dashboard-stream .row {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 72px;
   column-gap: 14px;
@@ -499,6 +501,34 @@ body {
 
 .dashboard-stream .row-title:visited {
   color: var(--read);
+}
+
+/* #39: privacy rules let :visited restyle only the link itself, so the
+   invariant's row background is painted two ways: :has() on the row, and
+   the title's ::after stretched over the whole row. The ::after geometry
+   lives in the base rule below; the :visited rule only flips its
+   background-color, an allowed :visited property. No row hover background
+   exists to override either paint — the read marker persists while
+   hovering a read row, and the title hover colour wins over the read
+   colour. */
+.dashboard-stream .row:has(.row-title:visited) {
+  background: var(--surface-2);
+}
+
+.dashboard-stream .row-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dashboard-stream .row-title:visited::after {
+  background-color: var(--surface-2);
+}
+
+.dashboard-stream .row-title:visited:hover {
+  color: var(--muted);
 }
 
 .dashboard-stream .row-meta {
