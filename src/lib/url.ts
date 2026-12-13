@@ -53,6 +53,7 @@ export function iconUrlsFor(url: string): string[] {
     const origin = new URL(url).origin
     return [
       `${origin}/apple-touch-icon.png`,
+      `${origin}/favicon.svg`,
       `${origin}/favicon.ico`,
       `${origin}/assets/favicon.ico`,
     ]

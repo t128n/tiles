@@ -36,6 +36,7 @@ describe("URLs", () => {
     )
     expect(iconUrlsFor("https://github.com/a")).toEqual([
       "https://github.com/apple-touch-icon.png",
+      "https://github.com/favicon.svg",
       "https://github.com/favicon.ico",
       "https://github.com/assets/favicon.ico",
     ])

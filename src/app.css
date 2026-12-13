@@ -389,6 +389,8 @@ body {
 
 /* The letter fallback carries the cell's only surface. */
 .groups-column .cell-pic .site-icon-letter {
+  display: grid;
+  place-items: center;
   border: 0;
   background: var(--surface-2);
   color: var(--text);
@@ -556,9 +558,15 @@ body {
   object-fit: cover;
 }
 
-.dashboard-stream .row-pic img,
-.dashboard-stream .row-pic .site-icon-letter {
+.dashboard-stream .row-pic img {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dashboard-stream .row-pic .site-icon-letter {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
 }
@@ -650,6 +658,11 @@ body {
 
 .site-icon-wrap > .site-icon-letter {
   border-radius: 0;
+}
+
+/* Low-res icons sit inset on the tile surface, never blown up to fill it. */
+.site-icon-wrap[data-low-res] {
+  background: var(--surface-2);
 }
 
 .site-icon-wrap > img.site-icon[data-loading] {
