@@ -50,17 +50,14 @@ describe("agent bridge", () => {
       expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy()
     }
     const labels = entries.map((entry) => entry.label)
-    for (const label of [
-      "Add link to Pinned",
-      "Tiles in Pinned",
-      "Actions for Pinned",
-    ]) {
+    // Landing-first (#49): a first run names the landing CTA, not a seeded group.
+    for (const label of ["Add your first link"]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label)
     }
 
     const result = await agent.act({
       steps: [
-        { ref: "Add link to Pinned", action: "press" },
+        { ref: "Add your first link", action: "press" },
         { ref: "URL", action: "setValue", args: ["github.com"] },
         { ref: "Title", action: "setValue", args: ["GitHub"] },
         { ref: "Save", action: "press" },

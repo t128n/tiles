@@ -187,7 +187,7 @@ describe("board validation", () => {
   test("counts tiles incl. folder-nested links for reset confirms", () => {
     // seedBoard: 1 link tile + 1 folder holding 1 link = 3 user-facing tiles.
     expect(countTiles(seedBoard())).toBe(3)
-    expect(countTiles(createInitialBoard(ids()))).toBe(0)
+    expect(countTiles(createInitialBoard())).toBe(0)
     expect(countTiles({ version: 1, groups: [] })).toBe(0)
   })
 
@@ -198,8 +198,8 @@ describe("board validation", () => {
       links: 2,
       folders: 1,
     })
-    expect(countBoard(createInitialBoard(ids()))).toEqual({
-      groups: 1,
+    expect(countBoard(createInitialBoard())).toEqual({
+      groups: 0,
       tiles: 0,
       links: 0,
       folders: 0,
@@ -233,13 +233,19 @@ describe("board validation", () => {
 })
 
 describe("board store", () => {
-  test("starts with one empty group and persists every change", () => {
+  test("starts with zero groups on absent storage and persists the first save (#49)", () => {
     const storage = memory()
     const store = createBoardStore({ storage, createId: ids() })
-    expect(store.board.groups).toHaveLength(1)
-    expect(store.board.groups[0].title).toBe("Pinned")
+    // Landing-first: no seeded Pinned group, and nothing is written until
+    // the first edit.
+    expect(store.board.groups).toEqual([])
+    expect(storage.value).toBeNull()
 
-    const groupId = store.board.groups[0].id
+    const groupId = store.ensureGroup()
+    expect(groupId).toBeTruthy()
+    if (!groupId) return
+    expect(store.board.groups).toEqual([{ id: groupId, title: "Pinned", tiles: [] }])
+
     const linkId = store.addLink(groupId, { title: "GitHub", url: "github.com" })
     expect(linkId).toBeTruthy()
     expect(store.board.groups[0].tiles).toHaveLength(1)
@@ -249,10 +255,29 @@ describe("board store", () => {
       title: "GitHub",
       url: "https://github.com/",
     })
+
+    // Reloading from the same storage keeps the created Pinned group.
+    const reloaded = createBoardStore({ storage, createId: ids() })
+    expect(reloaded.board.groups[0].title).toBe("Pinned")
+    expect(reloaded.board.groups[0].tiles[0]).toMatchObject({
+      title: "GitHub",
+      url: "https://github.com/",
+    })
+  })
+
+  test("loads a stored zero-groups board unchanged", () => {
+    const storage = memory({ version: 1, groups: [] })
+    const store = createBoardStore({ storage, createId: ids() })
+    expect(store.loadError).toBeNull()
+    expect(store.board).toEqual({ version: 1, groups: [] })
+    expect(storage.value).toBe(JSON.stringify({ version: 1, groups: [] }))
   })
 
   test("adds folders and links, and reorders folder links", () => {
-    const store = createBoardStore({ storage: memory(), createId: ids() })
+    const store = createBoardStore({
+      storage: memory({ version: 1, groups: [{ id: "g1", title: "Pinned", tiles: [] }] }),
+      createId: ids(),
+    })
     const groupId = store.board.groups[0].id
     const folderId = store.addFolder(groupId, "Dev")
     expect(folderId).toBeTruthy()
@@ -310,7 +335,9 @@ describe("board store", () => {
 
     store.startFresh()
     expect(store.loadError).toBeNull()
-    expect(store.board.groups).toHaveLength(1)
+    // Landing-first (#49): Start fresh clears to a zero-groups board.
+    expect(store.board.groups).toEqual([])
+    expect(JSON.parse(storage.value ?? "{}").groups).toEqual([])
     expect(storage.value).not.toBe("{broken")
   })
 
@@ -322,7 +349,9 @@ describe("board store", () => {
       },
     }
     const store = createBoardStore({ storage, createId: ids() })
-    const groupId = store.board.groups[0].id
+    const groupId = store.ensureGroup()
+    expect(groupId).toBeTruthy()
+    if (!groupId) return
     store.addLink(groupId, { title: "GitHub", url: "github.com" })
     expect(store.board.groups[0].tiles).toHaveLength(1)
     expect(store.saveError).toBeTruthy()
@@ -360,7 +389,8 @@ describe("board store", () => {
 
     store.startFresh()
     expect(store.undoEntry?.label).toBe("Reset the board")
-    expect(store.board.groups).toHaveLength(1)
+    // Landing-first (#49): a reset board has zero groups, not a seeded Pinned.
+    expect(store.board.groups).toHaveLength(0)
     expect(store.undo()).toBe(true)
     expect(store.board.groups).toHaveLength(groupCount)
   })

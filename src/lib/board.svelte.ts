@@ -124,27 +124,27 @@ export class BoardStore {
     if (!this.storage) {
       this.storageAvailable = false
       this.saveError = "This browser is blocking local storage. Changes stay in this tab only."
-      this.board = createInitialBoard(this.nextId)
+      this.board = createInitialBoard()
       return
     }
 
     try {
       const raw = this.storage.getItem(STORAGE_KEY)
       if (raw === null) {
-        this.board = createInitialBoard(this.nextId)
+        this.board = createInitialBoard()
         return
       }
       const parsed = parseBoard(raw)
       if (!parsed.ok) {
         this.loadError = { raw, message: parsed.error }
-        this.board = createInitialBoard(this.nextId)
+        this.board = createInitialBoard()
         return
       }
       this.board = parsed.board
     } catch {
       this.storageAvailable = false
       this.saveError = "This browser is blocking local storage. Changes stay in this tab only."
-      this.board = createInitialBoard(this.nextId)
+      this.board = createInitialBoard()
     }
   }
 
@@ -227,7 +227,7 @@ export class BoardStore {
   }
 
   startFresh(): boolean {
-    const next = createInitialBoard(this.nextId)
+    const next = createInitialBoard()
     this.rememberUndo("Reset the board")
     this.loadError = null
     this.board = next
