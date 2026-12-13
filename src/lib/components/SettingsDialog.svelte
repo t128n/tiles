@@ -60,7 +60,6 @@
   import type { PwaStore } from "../pwa.svelte"
   import type { UpdatesStore } from "../updates.svelte"
   import { formatBuiltAt } from "../version"
-  import { markUpdateRequested, type UpdateResult } from "../update"
   import type { SettingsSectionId } from "../deeplink"
 
   interface Props {
@@ -68,7 +67,6 @@
     pwa: PwaStore
     updates: UpdatesStore
     request?: SettingsRequest | null
-    updated?: UpdateResult | null
     onOpenChange?: (open: boolean, section: string) => void
     onSectionChange?: (section: string) => void
   }
@@ -78,7 +76,6 @@
     pwa,
     updates,
     request = null,
-    updated = null,
     onOpenChange,
     onSectionChange,
   }: Props = $props()
@@ -86,7 +83,6 @@
   const settings = getSettingsStore()
   const store = getBoardStore()
 
-  let showUpdated = $state(false)
   let search = $state("")
   let active = $state("general")
   let isOpen = $state(false)
@@ -149,16 +145,6 @@
   function chooseSection(section: SettingsSectionId) {
     active = section
     if (controller.isOpen()) onSectionChange?.(section)
-  }
-
-  $effect(() => {
-    if (updated) showUpdated = true
-  })
-
-  async function updateNow() {
-    if (updates.updating) return
-    markUpdateRequested()
-    await updates.update()
   }
 
   function chooseImportFile() {
@@ -312,9 +298,7 @@
       return "Development build; the service worker is not active."
     }
     if (updates.state === "checking") return "Checking for updates…"
-    if (updates.available) {
-      return updates.remote ? "Update available." : "A new version is ready."
-    }
+    if (updates.available) return "Updating in the background…"
     if (updates.state === "error") {
       return `Couldn't check for updates: ${updates.error ?? "unknown error"}`
     }
@@ -322,21 +306,14 @@
     return "Not checked yet."
   })
 
-  const updateActionLabel = $derived.by(() => {
-    if (updates.updating) return "Updating…"
-    if (updates.state === "checking") return "Checking…"
-    if (updates.available) return "Update now"
-    if (updates.state === "error") return "Try again"
-    return "Check for updates"
-  })
-
-  const updateActionDisabled = $derived(
-    updates.updating || updates.state === "checking",
+  const updateActionLabel = $derived(
+    updates.state === "checking" ? "Checking…" : "Check for updates",
   )
 
+  const updateActionDisabled = $derived(updates.state === "checking")
+
   function runUpdateAction() {
-    if (updates.available) void updateNow()
-    else void checkUpdates()
+    void checkUpdates()
   }
 
   async function checkUpdates() {
@@ -373,7 +350,6 @@
     onOpenChange?.(open, active)
     if (!open) {
       checkedThisOpen = false
-      showUpdated = false
       importPreview = null
       importError = ""
       ownerInput = ""
@@ -845,32 +821,6 @@
                           7,
                         )}{#if remoteBuiltAt} · {remoteBuiltAt}{/if}
                       </span>
-                    {/if}
-                    {#if showUpdated && updated}
-                      {#if updated.updated}
-                        <span class="settings-updated" role="status">
-                          <CheckIcon aria-hidden="true" />
-                          Updated from build {updated.previousBuildId.slice(0, 7)} to build {updates.local.buildId.slice(
-                            0,
-                            7,
-                          )}.
-                        </span>
-                      {:else}
-                        <div class="settings-updated is-muted">
-                          <span role="status">
-                            Still on build {updates.local.buildId.slice(
-                              0,
-                              7,
-                            )} — the update did not take yet.
-                          </span>
-                          <Button
-                            class="text-button settings-update-retry"
-                            onclick={updateNow}
-                          >
-                            Try again
-                          </Button>
-                        </div>
-                      {/if}
                     {/if}
                   </div>
                   {#if pwa.isProduction}

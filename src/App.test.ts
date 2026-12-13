@@ -252,15 +252,14 @@ describe("tiles app", () => {
     expect(await screen.findByRole("dialog", { name: "Help" })).toBeInTheDocument()
   })
 
-  test("reopens settings after an update and confirms it", async () => {
+  test("does not reopen settings after a silent update", async () => {
     sessionStorage.setItem("tiles:update-from:v1", "an-older-build")
     render(App)
 
-    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await screen.findByRole("button", { name: "Open command palette" })
     expect(
-      within(settings).getByRole("heading", { name: "About" }),
-    ).toBeInTheDocument()
-    expect(within(settings).getByText(/Updated from build/)).toBeInTheDocument()
+      screen.queryByRole("dialog", { name: "Settings" }),
+    ).not.toBeInTheDocument()
   })
 
   test("opens help from the command palette", async () => {
