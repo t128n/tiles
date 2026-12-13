@@ -1302,27 +1302,6 @@ body {
   background: color-mix(in srgb, var(--surface-raised) 90%, var(--text) 10%);
 }
 
-.settings-updated {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--success);
-  font-size: 11.5px;
-  font-weight: 550;
-  line-height: 1.4;
-}
-
-.settings-updated svg {
-  width: 13px;
-  height: 13px;
-  flex: none;
-}
-
-.settings-updated.is-muted {
-  color: var(--muted);
-  font-weight: 400;
-}
-
 .settings-row-import {
   align-items: flex-start;
 }
@@ -1794,31 +1773,6 @@ body {
   color: var(--muted);
   pointer-events: none;
   user-select: none;
-}
-
-.update-pill {
-  position: fixed;
-  right: 20px;
-  bottom: 16px;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.update-pill:hover,
-.update-pill:focus-visible {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
-  color: var(--surface);
 }
 
 /* Command palette */
@@ -2621,10 +2575,6 @@ body {
   box-shadow: none;
 }
 
-.settings-updated {
-  font-weight: 400;
-}
-
 .settings-update-status {
   display: inline-flex;
   align-items: center;
@@ -2652,10 +2602,6 @@ body {
 
 .settings-update-status.is-error {
   color: var(--danger);
-}
-
-.settings-update-retry {
-  margin-left: 4px;
 }
 
 @media (max-width: 720px) {

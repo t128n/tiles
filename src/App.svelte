@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte"
   import { createAlertDialogController } from "@ui-sdk/svelte/alert-dialog"
-  import { Button } from "@ui-sdk/svelte/button"
   import { createDialogController } from "@ui-sdk/svelte/dialog"
   import { createBoardStore, type BoardStore } from "./lib/board.svelte"
   import {
@@ -25,7 +24,6 @@
   import { createSettingsStore } from "./lib/settings.svelte"
   import { createPwaStore } from "./lib/pwa.svelte"
   import { createUpdatesStore } from "./lib/updates.svelte"
-  import { consumeUpdateRequest, type UpdateResult } from "./lib/update"
   import type {
     BulkAddPayload,
     ConfirmPayload,
@@ -72,10 +70,9 @@
   let helpRequest = $state<HelpRequest | null>(null)
   let paletteRequest = $state<PaletteRequest | null>(null)
   let pendingBulk = $state<BulkAddPayload | null>(null)
-  let updateResult = $state<UpdateResult | null>(null)
 
-  // A reload after "Update now" comes back here: reopen Settings and say
-  // whether the build changed. Passive update checks start at the same time.
+  // Passive version checks start on mount; a newer build updates silently
+  // in the background and reloads the page by itself.
   // Deeplink shell: App is the only place hashes are written or applied.
 // Dialogs report open/close/nav changes through callbacks; `applying`
   // suppresses those reports while an inbound route is being applied.
@@ -212,20 +209,10 @@
 
   onMount(() => {
     const detach = updates.attach()
-    const result = consumeUpdateRequest()
-    if (result) {
-      updateResult = result
-      settingsRequest = { section: "about" }
-    }
-    // A deeplink on the initial URL wins over the post-update About reopen;
-    // the update result still shows when About is opened later.
     const link = parseDeepLink(window.location.hash)
     if (link && link.type !== "board") {
       lastHash = window.location.hash
       applyLink(link)
-    } else if (result) {
-      writeRoute({ type: "settings", section: "about" }, "push")
-      settingsDialog.open()
     }
     window.addEventListener("popstate", applyCurrentHash)
     window.addEventListener("hashchange", applyCurrentHash)
@@ -326,17 +313,6 @@
     {/if}
 
     <span class="brand-watermark" aria-hidden="true">tiles</span>
-
-    {#if updates.available}
-      <Button
-        class="update-pill"
-        aria-label="Update tiles"
-        onclick={() => actions.openSettings("about")}
-      >
-        Update
-      </Button>
-    {/if}
-
     <UndoToast />
   </div>
 {/if}
@@ -368,7 +344,6 @@
   {pwa}
   {updates}
   request={settingsRequest}
-  updated={updateResult}
   onOpenChange={(open, section) => {
     if (applying) return
     if (open) {

@@ -10,8 +10,7 @@ import { formatBuiltAt, localVersion, type RemoteVersion } from "./version"
 
 function runtime(overrides: Partial<UpdatesRuntime> = {}): UpdatesRuntime {
   return {
-    needRefresh: false,
-    update: vi.fn(async () => {}),
+    checkForUpdate: vi.fn(async () => {}),
     ...overrides,
   }
 }
@@ -74,11 +73,13 @@ describe("updates store", () => {
     expect(store.checkedAt).toBe(5_000)
   })
 
-  test("marks a different remote build as available", async () => {
+  test("starts a background service-worker check when the remote build differs", async () => {
+    const checkForUpdate = vi.fn(async () => {})
     const store = createUpdatesStore({
       production: true,
       checkRemote: async () =>
         sameVersion({ version: "2.0.0", buildId: "newer-build" }),
+      runtime: runtime({ checkForUpdate }),
     })
 
     await store.check()
@@ -86,35 +87,42 @@ describe("updates store", () => {
     expect(store.state).toBe("available")
     expect(store.remote?.buildId).toBe("newer-build")
     expect(store.error).toBeNull()
+    expect(checkForUpdate).toHaveBeenCalledTimes(1)
   })
 
-  test("marks a waiting service worker as available when version.json matches", async () => {
+  test("does not start a background check when the remote build matches", async () => {
+    const checkForUpdate = vi.fn(async () => {})
     const store = createUpdatesStore({
       production: true,
       checkRemote: async () => sameVersion(),
-      runtime: runtime({ needRefresh: true }),
+      runtime: runtime({ checkForUpdate }),
     })
 
     await store.check()
 
-    expect(store.state).toBe("available")
+    expect(store.state).toBe("current")
+    expect(store.available).toBe(false)
+    expect(checkForUpdate).not.toHaveBeenCalled()
   })
 
-  test("surfaces a waiting worker before any check runs", () => {
+  test("swallows a failed background check so the next check can retry", async () => {
+    const checkForUpdate = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined)
     const store = createUpdatesStore({
       production: true,
-      checkRemote: async () => sameVersion(),
-      runtime: runtime({ needRefresh: true }),
+      checkRemote: async () =>
+        sameVersion({ version: "2.0.0", buildId: "newer-build" }),
+      runtime: runtime({ checkForUpdate }),
     })
 
-    expect(store.state).toBe("idle")
-    expect(store.available).toBe(true)
+    await store.check()
+    expect(store.state).toBe("available")
+    expect(store.error).toBeNull()
 
-    const quiet = createUpdatesStore({
-      production: true,
-      runtime: runtime(),
-    })
-    expect(quiet.available).toBe(false)
+    await store.check({ force: true })
+    expect(checkForUpdate).toHaveBeenCalledTimes(2)
   })
 
   test("reports an error and recovers on a forced retry", async () => {
@@ -183,20 +191,15 @@ describe("updates store", () => {
     detach()
   })
 
-  test("delegates updating to the runtime", async () => {
-    const update = vi.fn(async () => {})
+  test("never starts a background check outside check()", () => {
+    const checkForUpdate = vi.fn(async () => {})
     const store = createUpdatesStore({
       production: true,
-      runtime: runtime({ update }),
+      runtime: runtime({ checkForUpdate }),
     })
 
-    const pending = store.update()
-    expect(store.updating).toBe(true)
-
-    await pending
-
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(store.updating).toBe(false)
+    expect(store.available).toBe(false)
+    expect(checkForUpdate).not.toHaveBeenCalled()
   })
 })
 
