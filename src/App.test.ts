@@ -2113,6 +2113,67 @@ describe("tiles app", () => {
     expect(gripBase).toContain("width: 24px;")
   })
 
+  test("gives visited feed rows the --surface-2 background (#39)", () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+
+    // Both streams share the li.row > a.row-title markup the :has() rule
+    // keys on, so one rule covers Hacker News and GitHub rows alike.
+    for (const path of [
+      "src/lib/components/FeedHnStream.svelte",
+      "src/lib/components/FeedGithubStream.svelte",
+    ]) {
+      const source = readFileSync(path, "utf8")
+      expect(source, path).toContain('<li class="row">')
+      expect(source, path).toContain('class="row-title"')
+    }
+
+    // The row background the AGENTS invariant promises: :visited privacy
+    // rules confine direct restyling to the link, hence :has() on the row.
+    const visitedRow = appCss.match(
+      /\.dashboard-stream \.row:has\(\.row-title:visited\)\s*\{[^}]*\}/,
+    )
+    expect(visitedRow?.[0]).toContain("background: var(--surface-2);")
+
+    // Engines that refuse to style ancestors of a visited link get the same
+    // paint from the title's ::after: geometry in the base rule (clicks
+    // pass through, the row is the containing stacking context), and the
+    // :visited rule flips only background-color, an allowed property.
+    const rowBase = appCss.match(/^\.dashboard-stream \.row \{[^}]*\}/m)
+    expect(rowBase?.[0]).toContain("position: relative;")
+    expect(rowBase?.[0]).toContain("isolation: isolate;")
+    const afterBase = appCss.match(
+      /\.dashboard-stream \.row-title::after\s*\{[^}]*\}/,
+    )
+    expect(afterBase?.[0]).toContain("position: absolute;")
+    expect(afterBase?.[0]).toContain("inset: 0;")
+    expect(afterBase?.[0]).toContain("pointer-events: none;")
+    const visitedAfter = appCss.match(
+      /\.dashboard-stream \.row-title:visited::after\s*\{[^}]*\}/,
+    )
+    expect(visitedAfter?.[0]).toContain("background-color: var(--surface-2);")
+
+    // The title still drops to the dim --read colour…
+    const visitedTitle = appCss.match(
+      /\.dashboard-stream \.row-title:visited\s*\{[^}]*\}/,
+    )
+    expect(visitedTitle?.[0]).toContain("color: var(--read);")
+
+    // …and --surface-2 is a light-dark() token, so dark mode needs no
+    // separate visited rule.
+    expect(appCss).toContain("--surface-2: light-dark(")
+
+    // Hover precedence: there is no row hover background to fight the read
+    // marker (it persists on hover), but the title hover colour wins over
+    // the read colour through the more specific :visited:hover rule.
+    const visitedHover = appCss.match(
+      /\.dashboard-stream \.row-title:visited:hover\s*\{[^}]*\}/,
+    )
+    expect(visitedHover?.[0]).toContain("color: var(--muted);")
+    expect(appCss.indexOf(".row-title:visited:hover")).toBeGreaterThan(
+      appCss.indexOf(".dashboard-stream .row-title:visited {"),
+    )
+  })
+
   test("renders no dock controls and opens the palette from the keyboard", async () => {
     const user = userEvent.setup()
     render(App)
