@@ -11,7 +11,17 @@ export const SETTINGS_KEY = "tiles:settings:v1"
 export type Theme = "system" | "light" | "dark"
 
 export const GITHUB_OWNER_LIMIT = 10
-export const DEFAULT_GITHUB_OWNERS = ["vercel-labs", "anomalyco"]
+export const DEFAULT_GITHUB_OWNERS = [
+  "vercel-labs",
+  "anomalyco",
+  "coollabsio",
+  "anthropics",
+  "openai",
+  "pithings",
+  "prime-radiant-inc",
+  "R44VC0RP",
+  "kitlangton",
+]
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 

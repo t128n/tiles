@@ -551,13 +551,22 @@ describe("tiles app", () => {
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const settings = await screen.findByRole("dialog", { name: "Settings" })
 
-    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
-    await user.click(
-      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
-    )
-    await user.click(
-      within(settings).getByRole("button", { name: "Remove anomalyco" }),
-    )
+    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
+    for (const owner of [
+      "vercel-labs",
+      "anomalyco",
+      "coollabsio",
+      "anthropics",
+      "openai",
+      "pithings",
+      "prime-radiant-inc",
+      "R44VC0RP",
+      "kitlangton",
+    ]) {
+      await user.click(
+        within(settings).getByRole("button", { name: `Remove ${owner}` }),
+      )
+    }
 
     const owners = await within(settings).findByLabelText("GitHub owners")
     await user.type(owners, "acme, new-org{Enter}")
@@ -630,6 +639,19 @@ describe("tiles app", () => {
             }),
           }
         }
+        if (url.includes("api.github.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                full_name: "acme/lib",
+                created_at: "2020-01-01T00:00:00Z",
+                pushed_at: "2026-11-14T10:00:00Z",
+              },
+            ],
+          }
+        }
         return {
           ok: true,
           status: 200,
@@ -669,7 +691,7 @@ describe("tiles app", () => {
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.getByText(/acme\/lib/)).toBeInTheDocument()
     expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /Lib 2.0/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "acme/lib" })).toHaveAttribute(
       "href",
       "https://github.com/acme/lib/releases/tag/v2.0.0",
     )
@@ -727,7 +749,7 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
-  test("stops each stream at its row cap", async () => {
+  test("caps Hacker News rows while GitHub loads a full tranche", async () => {
     localStorage.setItem(
       SETTINGS_KEY,
       JSON.stringify({ githubOwners: ["acme"] }),
@@ -746,6 +768,18 @@ describe("tiles app", () => {
                 { tag: "v1.0.0", name: "Lib 1.0", publishedAt: nowIso },
               ],
             }),
+          }
+        }
+        if (url.includes("api.github.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () =>
+              Array.from({ length: 15 }, (_, index) => ({
+                full_name: `acme/lib${index}`,
+                created_at: "2020-01-01T00:00:00Z",
+                pushed_at: nowIso,
+              })),
           }
         }
         if (url.includes("ungh.cc")) {
@@ -783,11 +817,11 @@ describe("tiles app", () => {
     await waitFor(() =>
       expect(within(hn).getAllByRole("listitem")).toHaveLength(18),
     )
-    // The tracker reads releases for the eight most recently pushed repos,
-    // so the GitHub column is capped by that, not only by its twelve rows.
+    // The first GitHub tranche covers fifteen candidates, so all fifteen
+    // release rows render; the rest load as the reader scrolls.
     const github = screen.getByRole("region", { name: "GitHub" })
     await waitFor(() =>
-      expect(within(github).getAllByRole("listitem")).toHaveLength(8),
+      expect(within(github).getAllByRole("listitem")).toHaveLength(15),
     )
   })
 
@@ -825,7 +859,7 @@ describe("tiles app", () => {
     expect(screen.queryByText("Nothing recent.")).not.toBeInTheDocument()
   })
 
-  test("shows deduplicated GitHub count and disables refresh while loading", async () => {
+  test("shows only the newest same-day GitHub release and disables refresh while loading", async () => {
     localStorage.setItem(
       "tiles:settings:v1",
       JSON.stringify({
@@ -833,16 +867,14 @@ describe("tiles app", () => {
       }),
     )
     const nowIso = new Date().toISOString()
-    const deferred: { resolve: ((value: Response) => void) | null } = {
-      resolve: null,
-    }
+    const deferred: Array<(value: Response) => void> = []
     let holdNext = false
 
     const githubFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (holdNext) {
         return new Promise<Response>((resolve) => {
-          deferred.resolve = resolve
+          deferred.push(resolve)
         })
       }
       if (url.includes("/releases")) {
@@ -855,6 +887,19 @@ describe("tiles app", () => {
               { tag: "v1.9.0", name: "Lib 1.9", publishedAt: nowIso },
             ],
           }),
+        } as Response
+      }
+      if (url.includes("api.github.com")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              full_name: "acme/lib",
+              created_at: "2020-01-01T00:00:00Z",
+              pushed_at: nowIso,
+            },
+          ],
         } as Response
       }
       return {
@@ -875,7 +920,14 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     const { container } = render(App)
 
-    expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
+    // Same repository, same day: only the newest release renders, headlined
+    // by the repository, with the release name in its meta line.
+    const link = await screen.findByRole("link", { name: "acme/lib" })
+    expect(link).toHaveAttribute(
+      "href",
+      "https://github.com/acme/lib/releases/tag/v2.0.0",
+    )
+    expect(screen.getByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
     const github = container.querySelector('section[aria-label="GitHub"]')
     expect(github).not.toBeNull()
@@ -891,11 +943,13 @@ describe("tiles app", () => {
     expect(refresh.querySelector("svg")).toHaveClass("feed-refresh-spin")
 
     holdNext = false
-    deferred.resolve?.({
-      ok: true,
-      status: 200,
-      json: async () => ({ repos: [] }),
-    } as Response)
+    for (const resolve of deferred) {
+      resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ repos: [] }),
+      } as Response)
+    }
 
     await waitFor(() => expect(refresh).toBeEnabled())
     expect(refresh.querySelector("svg")).not.toHaveClass("feed-refresh-spin")
@@ -1363,12 +1417,12 @@ describe("tiles app", () => {
     expect(
       within(settings).queryByText("Invalid GitHub handle “-bad”."),
     ).not.toBeInTheDocument()
-    expect(within(settings).getByText(/\(2\/10\)/)).toBeInTheDocument()
+    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
     expect(
       within(settings).getByRole("button", { name: "Remove vercel-labs" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove anomalyco" }),
+      within(settings).getByRole("button", { name: "Remove kitlangton" }),
     ).toBeInTheDocument()
 
     await user.type(resetOwners, "-still-bad{Enter}")
@@ -1387,7 +1441,17 @@ describe("tiles app", () => {
     ).not.toBeInTheDocument()
 
     const stored = JSON.parse(localStorage.getItem("tiles:settings:v1") ?? "{}")
-    expect(stored.githubOwners).toEqual(["vercel-labs", "anomalyco"])
+    expect(stored.githubOwners).toEqual([
+      "vercel-labs",
+      "anomalyco",
+      "coollabsio",
+      "anthropics",
+      "openai",
+      "pithings",
+      "prime-radiant-inc",
+      "R44VC0RP",
+      "kitlangton",
+    ])
   })
 
   test("disables Add when ten GitHub owners are configured", async () => {

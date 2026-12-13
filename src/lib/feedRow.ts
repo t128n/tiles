@@ -14,6 +14,8 @@ export interface HnRowMeta {
 
 export interface GithubRowMeta {
   repo: string
+  /** Release name or tag for releases; empty for repository items. */
+  label: string
   age: string
 }
 
@@ -25,9 +27,26 @@ export function hnRowMeta(story: HnStory): HnRowMeta {
   }
 }
 
+/**
+ * Keeps only the newest release of each repository per UTC day; later
+ * same-day releases are filtered out. Repository items are never filtered.
+ * Input is newest-first, so the first occurrence per key wins.
+ */
+export function collapseSameDayReleases(items: GithubItem[]): GithubItem[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    if (item.kind !== "release") return true
+    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 export function githubRowMeta(item: GithubItem, now = Date.now()): GithubRowMeta {
   return {
     repo: `${item.owner}/${item.repo}`,
+    label: item.kind === "release" ? item.title : "",
     age: relativeTime(item.createdAt, now),
   }
 }

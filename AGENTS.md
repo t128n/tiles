@@ -40,12 +40,19 @@ bun run build
 - Feed links use the browser's `:visited` for their read state: the row takes a `--surface-2` background and the title drops to the dim `--read` colour. `:visited` cannot animate or dim through opacity, so the difference is colour, not weight.
 - Bulk paste and the calculator write nothing outside `BoardStore.addLinks`; pasting a Markdown board into Add links writes only through `BoardStore.appendBoard`. Each method commits once and keeps one undo snapshot for the whole batch.
 - A stream row is a 17/20 700 headline, one 14/18 meta line and a 72px picture on the right, separated by 1px hairlines: Hacker News rows use the site icon, GitHub rows the owner avatar from `https://github.com/<owner>.png`. There is no separate source line, no per-stream badge and no stream count. Do not add an og:image resolver, a proxy or any third-party metadata service.
-- The GitHub tracker reads ungh.cc: one repository list per owner plus releases
-  for the eight most recently pushed repositories, 30-day window, ten-minute
-  cache under `tiles:github:v1`, owners capped at ten. Only the newest release of
-  each repository is listed (`latestPerRepo`). See
-  `docs/adrs/0002-github-tracker-uses-ungh.md`. Do not go back to the public
-  events feed; it is too sparse to fill the panel.
+- The GitHub tracker lists repositories through the direct GitHub API
+  (`sort=created` and `sort=pushed`, newest first), falling back to the ungh
+  list when the direct API fails or is rate-limited; releases come from ungh
+  per repository. Candidates are repositories pushed or created within 30
+  days, fetched in tranches of fifteen per owner as the reader scrolls — every
+  listed non-draft, non-prerelease release is kept (no per-repository
+  collapse, no item cap), except that only the newest release per repository
+  per day is shown (`collapseSameDayReleases`). GitHub rows headline the
+  repository (`owner/repo`); the release name sits in the meta line. The
+  ten-minute cache under
+  `tiles:github:v2` stores the session (candidates, tranche progress, items),
+  owners capped at ten. See `docs/adrs/0003-github-feed-tranches.md`. Do not
+  go back to the public events feed; it is too sparse to fill the panel.
 - `--accent`, `--accent-hover`, `--focus` and `--ring-soft` are ink-derived; `--danger` is the only red. Primary and destructive actions are ink fill with paper text; do not use rust for links, marks, underlines or focus. The one warm colour on the dashboard is `#ff6600`, and only as the add cell's plus.
 - The feed's TL;DR links open the provider chosen in Settings → AI, Duck.ai by default, with a prompt rendered by knap. A provider is a deep link with `{{ prompt }}`; ChatGPT, Claude, Mistral and Perplexity prefill their composer, Gemini, Copilot, Grok and a custom link without the placeholder get the prompt copied instead. All three prompts share one bottom-line-first skeleton and stay editable in Settings → AI, so keep their defaults aligned.
 - The settings dialog is a two-pane modal (search, sidebar sections, card rows) with General, Appearance, AI, Data and About. Keep new settings as rows with a label and a one-line description; no experimental or feature-toggle rows. Settings and help share the `.panel-*` layout classes; settings-only parts stay in `.settings-*`.

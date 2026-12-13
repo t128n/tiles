@@ -2,17 +2,16 @@ import { describe, expect, test, vi } from "vitest"
 import {
   GITHUB_CACHE_KEY,
   GITHUB_CACHE_MS,
-  GITHUB_RELEASE_REPOS,
-  fetchOwner,
-  fetchOwners,
-  latestPerRepo,
-  loadFeed,
+  GITHUB_TRANCHE_REPOS,
+  candidateRepos,
+  extendGithubFeed,
+  parseGithubRepos,
   parseReleases,
   parseRepos,
-  refreshFeed,
+  refreshGithubFeed,
   relativeTime,
   repoItems,
-  type GithubItem,
+  startGithubFeed,
 } from "./github"
 
 type Storage = {
@@ -62,10 +61,16 @@ const repos = {
     {
       repo: "acme/silent",
       createdAt: "2020-02-01T00:00:00Z",
-      pushedAt: "2026-11-12T00:00:00Z",
+      pushedAt: "2020-03-01T00:00:00Z",
     },
   ],
 }
+
+const apiRepos = repos.repos.map((repo) => ({
+  full_name: repo.repo,
+  created_at: repo.createdAt,
+  pushed_at: repo.pushedAt,
+}))
 
 const releases = {
   releases: [
@@ -75,22 +80,44 @@ const releases = {
 }
 
 function router(options: {
-  org?: "repos" | 404
-  user?: "repos" | 404
+  apiOrg?: number
+  apiUser?: number
+  unghOrg?: number
+  unghUser?: number
+  apiPayload?: unknown
+  unghPayload?: unknown
   release?: unknown
 }) {
   return vi.fn(async (url: string | URL | Request) => {
     const target = String(url)
+    if (target.includes("api.github.com")) {
+      if (target.includes("/orgs/") && options.apiOrg) {
+        return response({}, options.apiOrg)
+      }
+      if (target.includes("/users/") && options.apiUser) {
+        return response({}, options.apiUser)
+      }
+      return response(options.apiPayload ?? apiRepos)
+    }
+    if (target.includes("/releases")) {
+      return response(options.release ?? releases)
+    }
     if (target.includes("/orgs/")) {
-      if (options.org === 404) return response({}, 404)
-      return response(repos)
+      if (options.unghOrg) return response({}, options.unghOrg)
+      return response(options.unghPayload ?? repos)
     }
     if (target.includes("/users/")) {
-      if (options.user === 404) return response({}, 404)
-      return response(repos)
+      if (options.unghUser) return response({}, options.unghUser)
+      return response(options.unghPayload ?? repos)
     }
-    return response(options.release ?? releases)
+    return response({})
   }) as unknown as typeof fetch
+}
+
+type Fetcher = typeof fetch
+
+function calls(fetcher: Fetcher): unknown[][] {
+  return (fetcher as unknown as { mock: { calls: unknown[][] } }).mock.calls
 }
 
 describe("GitHub repositories and releases", () => {
@@ -109,7 +136,7 @@ describe("GitHub repositories and releases", () => {
       {
         repo: "acme/silent",
         createdAt: "2020-02-01T00:00:00Z",
-        pushedAt: "2026-11-12T00:00:00Z",
+        pushedAt: "2020-03-01T00:00:00Z",
       },
     ])
     expect(parseRepos({ repos: [null, {}, { repo: "" }] })).toEqual([])
@@ -130,8 +157,8 @@ describe("GitHub repositories and releases", () => {
     ])
   })
 
-  test("keeps recent releases and builds the tag URL", () => {
-    const items = parseReleases("acme/lib", releases, now)
+  test("keeps every listed release and builds the tag URL", () => {
+    const items = parseReleases("acme/lib", releases)
     expect(items).toEqual([
       {
         id: "release:acme/lib:v2.0.0",
@@ -143,122 +170,181 @@ describe("GitHub repositories and releases", () => {
         createdAt: "2026-11-13T00:00:00Z",
         previousTag: "v0.1.0",
       },
-    ])
-    expect(parseReleases("acme/lib", { releases: [] }, now)).toEqual([])
-  })
-
-  test("keeps the previous tag even when that release is outside the window", () => {
-    const items = parseReleases(
-      "acme/lib",
       {
-        releases: [
-          { tag: "v3.0.0", publishedAt: "2026-11-13T00:00:00Z" },
-          { tag: "v2.0.0", publishedAt: "2024-01-01T00:00:00Z" },
-        ],
+        id: "release:acme/lib:v0.1.0",
+        kind: "release",
+        owner: "acme",
+        repo: "lib",
+        title: "v0.1.0",
+        url: "https://github.com/acme/lib/releases/tag/v0.1.0",
+        createdAt: "2020-01-01T00:00:00Z",
       },
-      now,
-    )
-    expect(items).toHaveLength(1)
-    expect(items[0].previousTag).toBe("v2.0.0")
+    ])
+    expect(parseReleases("acme/lib", { releases: [] })).toEqual([])
   })
 
-  test("falls back from the org endpoint to the user endpoint", async () => {
-    const fetcher = router({ org: 404, user: "repos" })
-    const feed = await fetchOwner("acme", { fetcher, now })
-    expect(feed.items.some((item) => item.kind === "repository")).toBe(true)
+  test("excludes drafts and prereleases", () => {
+    const items = parseReleases("acme/lib", {
+      releases: [
+        { tag: "v3.0.0", publishedAt: "2026-11-13T00:00:00Z" },
+        { tag: "v3.0.0-rc.1", publishedAt: "2026-11-12T00:00:00Z", prerelease: true },
+        { tag: "v4.0.0", publishedAt: null, createdAt: "2026-11-13T00:00:00Z", draft: true },
+      ],
+    })
+    expect(items.map((item) => item.title)).toEqual(["v3.0.0"])
+    expect(items[0].previousTag).toBeUndefined()
+  })
+
+  test("reads repository dates from the GitHub API payload", () => {
     expect(
-      (fetcher as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0],
-    ).toContain("/orgs/acme/repos")
+      parseGithubRepos([
+        {
+          full_name: "acme/lib",
+          created_at: "2026-11-10T00:00:00Z",
+          pushed_at: "2026-11-14T00:00:00Z",
+        },
+        null,
+        { full_name: "" },
+      ]),
+    ).toEqual([
+      {
+        repo: "acme/lib",
+        createdAt: "2026-11-10T00:00:00Z",
+        pushedAt: "2026-11-14T00:00:00Z",
+      },
+    ])
+    expect(parseGithubRepos({ nope: true })).toEqual([])
   })
 
-  test("reports an unknown owner when both endpoints miss", async () => {
-    const fetcher = router({ org: 404, user: 404 })
-    const feed = await fetchOwner("ghost", { fetcher, now })
+  test("candidates are repos pushed or created in the window, newest activity first", () => {
+    const refs = [
+      { repo: "acme/stale", createdAt: "2020-01-01T00:00:00Z", pushedAt: "2020-06-01T00:00:00Z" },
+      { repo: "acme/old", createdAt: "2020-01-01T00:00:00Z", pushedAt: "2026-11-13T00:00:00Z" },
+      { repo: "acme/lib", createdAt: "2026-11-10T00:00:00Z", pushedAt: "2026-11-14T00:00:00Z" },
+      { repo: "acme/new", createdAt: "2026-11-14T00:00:00Z", pushedAt: "2020-01-01T00:00:00Z" },
+    ]
+    expect(candidateRepos(refs, now).map((repo) => repo.repo)).toEqual([
+      "acme/lib",
+      "acme/new",
+      "acme/old",
+    ])
+  })
+
+  test("formats relative time from an explicit clock", () => {
+    expect(relativeTime("2026-11-14T11:30:00Z", now)).toContain("30")
+    expect(relativeTime("2026-11-14T09:00:00Z", now)).toContain("3")
+    expect(relativeTime("2026-11-10T12:00:00Z", now)).toContain("4")
+    expect(relativeTime("not a date", now)).toBe("")
+  })
+})
+
+describe("GitHub feed tranches", () => {
+  test("falls back from the org endpoint to the user endpoint", async () => {
+    const fetcher = router({ apiOrg: 404 })
+    const feed = await startGithubFeed(["acme"], { fetcher, now, storage: memory() })
+    expect(feed.items.some((item) => item.kind === "repository")).toBe(true)
+    expect(String(calls(fetcher)[0][0])).toContain("/orgs/acme/repos")
+  })
+
+  test("falls back to ungh when the direct API fails", async () => {
+    const fetcher = router({ apiOrg: 403, apiUser: 403 })
+    const feed = await startGithubFeed(["acme"], { fetcher, now, storage: memory() })
+    expect(feed.errors).toEqual([])
+    expect(feed.items.some((item) => item.repo === "lib")).toBe(true)
+    expect(calls(fetcher).some(([url]) => String(url).includes("ungh.cc/orgs/"))).toBe(true)
+  })
+
+  test("reports an unknown owner when every endpoint misses", async () => {
+    const fetcher = router({ apiOrg: 404, apiUser: 404, unghOrg: 404, unghUser: 404 })
+    const feed = await startGithubFeed(["ghost"], { fetcher, now, storage: memory() })
     expect(feed.errors).toEqual([
       { owner: "ghost", message: "Unknown GitHub owner “ghost”." },
     ])
   })
 
-  test("asks for releases of the most recently pushed repositories only", async () => {
-    const many = {
-      repos: Array.from({ length: 12 }, (_, index) => ({
-        repo: `acme/repo-${index}`,
-        createdAt: "2020-01-01T00:00:00Z",
-        pushedAt: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
-      })),
-    }
-    const fetcher = vi.fn(async (url: string | URL | Request) => {
+  test("fetches one tranche first, then the rest on extend", async () => {
+    const many = Array.from({ length: GITHUB_TRANCHE_REPOS + 5 }, (_, index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const fetcher = router({ apiPayload: many })
+    const first = await startGithubFeed(["acme"], { fetcher, now, storage: memory() })
+    const releaseCalls = () =>
+      calls(fetcher).filter(([url]) => String(url).includes("/releases")).length
+    expect(releaseCalls()).toBe(GITHUB_TRANCHE_REPOS)
+    expect(first.hasMore).toBe(true)
+    // repo-0 was pushed longest ago, so it sits in the second tranche
+    expect(first.items.some((item) => item.url.includes("repo-0/"))).toBe(false)
+
+    const extended = await extendGithubFeed(first, { fetcher, now })
+    expect(releaseCalls()).toBe(GITHUB_TRANCHE_REPOS + 5)
+    expect(extended.hasMore).toBe(false)
+    expect(extended.items.some((item) => item.url.includes("repo-0/"))).toBe(true)
+  })
+
+  test("retries a failed repository on the next tranche instead of skipping it", async () => {
+    const trio = [2, 1, 0].map((index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const flaky = vi.fn(async (url: string | URL | Request) => {
       const target = String(url)
-      if (target.includes("/repos/")) return response(releases)
-      return response(many)
+      if (target.includes("/releases") && target.includes("repo-2")) {
+        return response({}, 500)
+      }
+      if (target.includes("/releases")) return response(releases)
+      if (target.includes("api.github.com")) return response(trio)
+      return response(repos)
     }) as unknown as typeof fetch
 
-    await fetchOwner("acme", { fetcher, now })
-    const releaseCalls = (
-      fetcher as unknown as { mock: { calls: unknown[][] } }
-    ).mock.calls.filter(([url]) => String(url).includes("/releases")).length
-    expect(releaseCalls).toBe(GITHUB_RELEASE_REPOS)
+    const first = await startGithubFeed(["acme"], { fetcher: flaky, now, storage: memory() })
+    expect(first.hasMore).toBe(true)
+    expect(first.items.some((item) => item.url.includes("repo-2"))).toBe(false)
+
+    const healthy = router({ apiPayload: trio })
+    const extended = await extendGithubFeed(first, { fetcher: healthy, now })
+    expect(extended.items.some((item) => item.url.includes("repo-2"))).toBe(true)
+    expect(extended.hasMore).toBe(false)
   })
 
   test("keeps repository items when a release request fails", async () => {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
       const target = String(url)
-      if (target.includes("/repos/")) throw new Error("offline")
+      if (target.includes("/releases")) throw new Error("offline")
+      if (target.includes("api.github.com")) return response(apiRepos)
       return response(repos)
     }) as unknown as typeof fetch
 
-    const feed = await fetchOwner("acme", { fetcher, now })
+    const feed = await startGithubFeed(["acme"], { fetcher, now, storage: memory() })
     expect(feed.items).toEqual(repoItems(parseRepos(repos), now))
     expect(feed.errors).toEqual([])
   })
 
-  test("merges, sorts and caps the feed", async () => {
-    const many = {
-      repos: Array.from({ length: 30 }, (_, index) => ({
-        repo: `acme/repo-${index}`,
-        createdAt: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
-        pushedAt: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
-      })),
-    }
-    const fetcher = vi.fn(async (url: string | URL | Request) => {
-      const target = String(url)
-      if (target.includes("/releases")) return response({ releases: [] })
-      return response(many)
-    }) as unknown as typeof fetch
-
-    const feed = await fetchOwners(["acme"], { fetcher, now })
-    expect(feed.items).toHaveLength(30)
-    expect(feed.items[0].createdAt).toBe("2026-11-01T00:29:00.000Z")
-
-    const wide = {
-      repos: Array.from({ length: 60 }, (_, index) => ({
-        repo: `acme/repo-${index}`,
-        createdAt: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
-        pushedAt: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
-      })),
-    }
-    const wideFetch = vi.fn(async (url: string | URL | Request) => {
-      if (String(url).includes("/releases")) return response({ releases: [] })
-      return response(wide)
-    }) as unknown as typeof fetch
-
-    const capped = await fetchOwners(["acme"], {
-      fetcher: wideFetch,
-      now,
-    })
-    expect(capped.items).toHaveLength(40)
+  test("merges and sorts across owners without a cap", async () => {
+    const many = Array.from({ length: 60 }, (_, index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
+      pushed_at: new Date(Date.UTC(2026, 10, 1, 0, index)).toISOString(),
+    }))
+    const fetcher = router({ apiPayload: many, release: { releases: [] } })
+    const feed = await startGithubFeed(["acme"], { fetcher, now, storage: memory() })
+    expect(feed.items).toHaveLength(60)
+    expect(feed.items[0].createdAt).toBe("2026-11-01T00:59:00.000Z")
+    expect(feed.hasMore).toBe(true)
   })
 
   test("isolates a failing owner from the others", async () => {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
       const target = String(url)
-      if (target.includes("/orgs/ghost/")) return response({}, 404)
-      if (target.includes("/users/ghost/")) return response({}, 404)
+      if (target.includes("ghost")) return response({}, 404)
       if (target.includes("/releases")) return response({ releases: [] })
+      if (target.includes("api.github.com")) return response(apiRepos)
       return response(repos)
     }) as unknown as typeof fetch
 
-    const feed = await fetchOwners(["ghost", "acme"], { fetcher, now })
+    const feed = await startGithubFeed(["ghost", "acme"], { fetcher, now, storage: memory() })
     expect(feed.errors).toEqual([
       { owner: "ghost", message: "Unknown GitHub owner “ghost”." },
     ])
@@ -275,28 +361,31 @@ describe("GitHub repositories and releases", () => {
         return Promise.resolve(response({ releases: [] }))
       }
       const owner = target.match(/\/orgs\/([^/]+)\/repos/)?.[1] ?? ""
-      started.push(owner)
+      if (!started.includes(owner)) started.push(owner)
       return new Promise<Response>((resolve) => {
-        resolvers.set(owner, resolve)
+        resolvers.set(`${owner}:${target.includes("sort=pushed") ? "pushed" : "created"}`, resolve)
       })
     }) as unknown as typeof fetch
 
-    const pending = fetchOwners(["alpha", "beta", "gamma"], { fetcher, now })
+    const pending = startGithubFeed(["alpha", "beta", "gamma"], {
+      fetcher,
+      now,
+      storage: memory(),
+    })
     await Promise.resolve()
 
     expect(started).toEqual(["alpha", "beta", "gamma"])
 
-    for (const [owner, resolve] of resolvers) {
+    for (const [key, resolve] of resolvers) {
+      const owner = key.split(":")[0]
       resolve(
-        response({
-          repos: [
-            {
-              repo: `${owner}/lib`,
-              createdAt: "2026-11-10T00:00:00Z",
-              pushedAt: "2026-11-14T00:00:00Z",
-            },
-          ],
-        }),
+        response([
+          {
+            full_name: `${owner}/lib`,
+            created_at: "2026-11-10T00:00:00Z",
+            pushed_at: "2026-11-14T00:00:00Z",
+          },
+        ]),
       )
     }
 
@@ -308,52 +397,22 @@ describe("GitHub repositories and releases", () => {
     ])
   })
 
-  test("keeps only the newest release of each repository", () => {
-    const release = (repo: string, tag: string, createdAt: string): GithubItem => ({
-      id: `release:${repo}:${tag}`,
-      kind: "release",
-      owner: repo.split("/")[0],
-      repo: repo.split("/")[1],
-      title: tag,
-      url: `https://github.com/${repo}/releases/tag/${tag}`,
-      createdAt,
-    })
-    const created: GithubItem = {
-      id: "repo:acme/lib",
-      kind: "repository",
-      owner: "acme",
-      repo: "lib",
-      title: "lib",
-      url: "https://github.com/acme/lib",
-      createdAt: "2026-11-14T00:00:00Z",
-    }
-
-    const kept = latestPerRepo([
-      release("acme/strobe", "0.41.0", "2026-11-14T10:00:00Z"),
-      release("acme/strobe", "0.40.0", "2026-11-14T08:00:00Z"),
-      release("acme/strobe", "0.39.0", "2026-11-14T06:00:00Z"),
-      release("acme/other", "1.0.0", "2026-11-14T09:00:00Z"),
-      created,
-    ])
-
-    expect(kept.map((item) => item.title)).toEqual([
-      "0.41.0",
-      "1.0.0",
-      "lib",
-    ])
-    expect(kept[0].url).toBe("https://github.com/acme/strobe/releases/tag/0.41.0")
+  test("makes no request without owners", async () => {
+    const fetcher = vi.fn() as unknown as typeof fetch
+    const feed = await startGithubFeed([], { storage: memory(), fetcher })
+    // session shape beyond items/errors is internal to the feed
+    expect(feed.items).toEqual([])
+    expect(feed.errors).toEqual([])
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
-  test("formats relative time from an explicit clock", () => {
-    expect(relativeTime("2026-11-14T11:30:00Z", now)).toContain("30")
-    expect(relativeTime("2026-11-14T09:00:00Z", now)).toContain("3")
-    expect(relativeTime("2026-11-10T12:00:00Z", now)).toContain("4")
-    expect(relativeTime("not a date", now)).toBe("")
+  test("uses its own cache key", () => {
+    expect(GITHUB_CACHE_KEY).toBe("tiles:github:v2")
   })
 })
 
 describe("GitHub cache", () => {
-  const cached: GithubItem[] = [
+  const cached = [
     {
       id: "release:acme/lib:v2",
       kind: "release",
@@ -369,6 +428,12 @@ describe("GitHub cache", () => {
     return JSON.stringify({
       fetchedAt: 1_000,
       owners: ["acme"],
+      candidatesByOwner: {
+        acme: [
+          { repo: "acme/lib", createdAt: "2026-11-10T00:00:00Z", pushedAt: "2026-11-14T00:00:00Z" },
+        ],
+      },
+      fetchedByOwner: { acme: 1 },
       items: cached,
       errors: [],
       ...overrides,
@@ -379,12 +444,14 @@ describe("GitHub cache", () => {
     const storage = memory(entry())
     const fetcher = vi.fn() as unknown as typeof fetch
 
-    const feed = await loadFeed(["acme"], {
+    const feed = await startGithubFeed(["acme"], {
       storage,
       fetcher,
       now: 1_000 + GITHUB_CACHE_MS - 1,
     })
-    expect(feed).toEqual({ items: cached, errors: [] })
+    expect(feed.items).toEqual(cached)
+    expect(feed.errors).toEqual([])
+    expect(feed.hasMore).toBe(false)
     expect(fetcher).not.toHaveBeenCalled()
   })
 
@@ -394,7 +461,7 @@ describe("GitHub cache", () => {
     )
     const fetcher = vi.fn() as unknown as typeof fetch
 
-    const feed = await loadFeed(["acme"], { storage, fetcher, now: 1_001 })
+    const feed = await startGithubFeed(["acme"], { storage, fetcher, now: 1_001 })
     expect(feed.errors[0].message).toBe("GitHub returned 500.")
     expect(fetcher).not.toHaveBeenCalled()
   })
@@ -402,67 +469,19 @@ describe("GitHub cache", () => {
   test("ignores a cache for a different owner set", async () => {
     const storage = memory(entry())
     const fetcher = router({})
-    const feed = await loadFeed(["other"], { storage, fetcher, now: 1_001 })
+    const feed = await startGithubFeed(["other"], { storage, fetcher, now: 1_001 })
     expect(fetcher).toHaveBeenCalled()
     expect(feed.items.some((item) => item.repo === "lib")).toBe(true)
-  })
-
-  test("fetches owners in parallel", async () => {
-    const started: string[] = []
-    const resolvers = new Map<string, (value: Response) => void>()
-
-    const fetcher = vi.fn((url: string | URL | Request) => {
-      const target = String(url)
-      if (target.includes("/releases")) {
-        return Promise.resolve(response({ releases: [] }))
-      }
-      const owner = target.match(/\/orgs\/([^/]+)\/repos/)?.[1] ?? ""
-      started.push(owner)
-      return new Promise<Response>((resolve) => {
-        resolvers.set(owner, resolve)
-      })
-    }) as unknown as typeof fetch
-
-    const pending = fetchOwners(["alpha", "beta", "gamma"], { fetcher, now })
-    await Promise.resolve()
-
-    expect(started).toEqual(["alpha", "beta", "gamma"])
-
-    for (const [owner, resolve] of resolvers) {
-      resolve(
-        response({
-          repos: [
-            {
-              repo: `${owner}/lib`,
-              createdAt: "2026-11-10T00:00:00Z",
-              pushedAt: "2026-11-14T00:00:00Z",
-            },
-          ],
-        }),
-      )
-    }
-
-    const feed = await pending
-    expect(feed.items.map((item) => item.owner).sort()).toEqual([
-      "alpha",
-      "beta",
-      "gamma",
-    ])
   })
 
   test("rejects a poisoned cache", async () => {
     const storage = memory(
       entry({
-        items: [
-          {
-            ...cached[0],
-            url: "javascript:alert(1)",
-          },
-        ],
+        items: [{ ...cached[0], url: "javascript:alert(1)" }],
       }),
     )
     const fetcher = router({})
-    const feed = await loadFeed(["acme"], { storage, fetcher, now: 1_001 })
+    const feed = await startGithubFeed(["acme"], { storage, fetcher, now: 1_001 })
     expect(fetcher).toHaveBeenCalled()
     expect(feed.items.every((item) => item.url.startsWith("http"))).toBe(true)
   })
@@ -471,23 +490,20 @@ describe("GitHub cache", () => {
     const storage = memory()
     const quiet = vi.fn(async (url: string | URL | Request) => {
       if (String(url).includes("/releases")) return response({ releases: [] })
+      if (String(url).includes("api.github.com")) return response([])
       return response({ repos: [] })
     }) as unknown as typeof fetch
 
-    await loadFeed(["acme"], { storage, fetcher: quiet, now: 5_000 })
+    await startGithubFeed(["acme"], { storage, fetcher: quiet, now: 5_000 })
     expect(storage.value).toContain("\"owners\":[\"acme\"]")
 
-    const before = (
-      quiet as unknown as { mock: { calls: unknown[][] } }
-    ).mock.calls.length
-    await loadFeed(["acme"], { storage, fetcher: quiet, now: 5_001 })
-    expect(
-      (quiet as unknown as { mock: { calls: unknown[][] } }).mock.calls.length,
-    ).toBe(before)
+    const before = calls(quiet).length
+    await startGithubFeed(["acme"], { storage, fetcher: quiet, now: 5_001 })
+    expect(calls(quiet).length).toBe(before)
 
     const failing = vi.fn(async () => response({}, 404)) as unknown as typeof fetch
     const broken = memory()
-    const feed = await refreshFeed(["acme"], {
+    const feed = await refreshGithubFeed(["acme"], {
       storage: broken,
       fetcher: failing,
       now: 5_000,
@@ -501,10 +517,11 @@ describe("GitHub cache", () => {
     const storage = memory()
     const fetcher = vi.fn(async () => {
       controller.abort()
-      return response(repos)
+      if (!controller.signal.aborted) return response(apiRepos)
+      return response(apiRepos)
     }) as unknown as typeof fetch
 
-    await refreshFeed(["acme"], {
+    await refreshGithubFeed(["acme"], {
       storage,
       fetcher,
       signal: controller.signal,
@@ -517,7 +534,7 @@ describe("GitHub cache", () => {
     const storage = memory(entry({ fetchedAt: 0 }))
     const fetcher = vi.fn(async () => response({}, 404)) as unknown as typeof fetch
 
-    const feed = await loadFeed(["acme"], {
+    const feed = await startGithubFeed(["acme"], {
       storage,
       fetcher,
       now: GITHUB_CACHE_MS * 2,
@@ -531,7 +548,7 @@ describe("GitHub cache", () => {
     const failing = vi.fn(async () => response({}, 404)) as unknown as typeof fetch
     const expiredAt = 1_000 + GITHUB_CACHE_MS + 1
 
-    const failed = await loadFeed(["acme"], {
+    const failed = await startGithubFeed(["acme"], {
       storage,
       fetcher: failing,
       now: expiredAt,
@@ -541,7 +558,7 @@ describe("GitHub cache", () => {
     expect(JSON.parse(storage.value!).fetchedAt).toBe(1_000)
 
     const recovering = router({})
-    const recovered = await loadFeed(["acme"], {
+    const recovered = await startGithubFeed(["acme"], {
       storage,
       fetcher: recovering,
       now: expiredAt + 1,
@@ -551,14 +568,26 @@ describe("GitHub cache", () => {
     expect(recovered.items.some((item) => item.repo === "lib")).toBe(true)
   })
 
-  test("makes no request without owners", async () => {
-    const fetcher = vi.fn() as unknown as typeof fetch
-    const feed = await loadFeed([], { storage: memory(), fetcher })
-    expect(feed).toEqual({ items: [], errors: [] })
-    expect(fetcher).not.toHaveBeenCalled()
-  })
+  test("an extended feed is what the cache restores", async () => {
+    const many = Array.from({ length: GITHUB_TRANCHE_REPOS + 5 }, (_, index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const storage = memory()
+    const fetcher = router({ apiPayload: many })
+    const first = await startGithubFeed(["acme"], { fetcher, now, storage })
+    const extended = await extendGithubFeed(first, { fetcher, now, storage })
+    expect(extended.hasMore).toBe(false)
 
-  test("uses its own cache key", () => {
-    expect(GITHUB_CACHE_KEY).toBe("tiles:github:v1")
+    const silent = vi.fn() as unknown as typeof fetch
+    const restored = await startGithubFeed(["acme"], {
+      storage,
+      fetcher: silent,
+      now: now + 1_000,
+    })
+    expect(silent).not.toHaveBeenCalled()
+    expect(restored.items).toEqual(extended.items)
+    expect(restored.hasMore).toBe(false)
   })
 })
