@@ -12,6 +12,7 @@
     RefreshCwIcon,
     SearchIcon,
     SettingsIcon,
+    Trash2Icon,
     UploadIcon,
   } from "@lucide/svelte"
   import { onMount } from "svelte"
@@ -41,6 +42,7 @@
     getSettingsStore,
     type PaletteRequest,
   } from "../context"
+  import { countTiles } from "../board"
   import { matchesPaletteQuery, parsePaletteQuery } from "../search/keywords"
   import { resolveQuery } from "../search/route"
   import { collectLinks } from "../palette"
@@ -151,6 +153,16 @@
     }
   }
 
+  function resetAll() {
+    actions.confirm({
+      title: "Reset all tiles?",
+      description: `This deletes all ${store.board.groups.length} groups and ${countTiles(store.board)} tiles in this browser.`,
+      confirmLabel: "Reset everything",
+      agentConfirm: "Deletes every group and tile on the start page",
+      onConfirm: () => store.startFresh(),
+    })
+  }
+
   function run(value: string) {
     if (value.startsWith("link:")) {
       const link = links.find((entry) => entry.id === value.slice(5))
@@ -215,6 +227,10 @@
       later(() => actions.openSettings("data"))
       return
     }
+    if (value === "reset-board") {
+      later(() => resetAll())
+      return
+    }
     if (value === "check-updates") {
       later(() => actions.openSettings("about", true))
     }
@@ -268,15 +284,9 @@
       open(event.key === "/" ? "" : event.key)
     }
 
-    function onPalette() {
-      open()
-    }
-
     window.addEventListener("keydown", onKeydown)
-    window.addEventListener("tiles:palette", onPalette)
     return () => {
       window.removeEventListener("keydown", onKeydown)
-      window.removeEventListener("tiles:palette", onPalette)
     }
   })
 </script>
@@ -424,6 +434,12 @@
               <UploadIcon aria-hidden="true" />
             </CommandItemIcon>
             <CommandItemText>Import board</CommandItemText>
+          </CommandItem>
+          <CommandItem value="reset-board" keywords={["reset", "delete", "clear"]}>
+            <CommandItemIcon>
+              <Trash2Icon aria-hidden="true" />
+            </CommandItemIcon>
+            <CommandItemText>Reset all tiles…</CommandItemText>
           </CommandItem>
         </CommandGroup>
 

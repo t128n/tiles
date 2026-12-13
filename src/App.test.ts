@@ -20,6 +20,11 @@ function paletteSearchField(palette: HTMLElement) {
   return host.shadowRoot?.querySelector("input") ?? host
 }
 
+/** Open the palette the way a user does: Ctrl+K (there is no dock button any more). */
+async function openPalette(user: ReturnType<typeof userEvent.setup>) {
+  await user.keyboard("{Control>}k{/Control}")
+}
+
 const seeded: Board = {
   version: 1,
   groups: [
@@ -148,7 +153,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -163,7 +168,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -267,7 +272,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -280,7 +285,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -388,7 +393,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -427,7 +432,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -466,7 +471,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -488,7 +493,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -983,7 +988,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     render(App)
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1368,7 +1373,7 @@ describe("tiles app", () => {
 
     expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1382,7 +1387,7 @@ describe("tiles app", () => {
     expect(screen.getByText("Your start page is empty")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Pinned" })).not.toBeInTheDocument()
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     const palette2 = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
@@ -1597,10 +1602,38 @@ describe("tiles app", () => {
     expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument()
     expect(document.querySelector(".brand-watermark")?.textContent).toBe("tiles")
 
-    await user.keyboard("{Control>}k{/Control}")
+    await openPalette(user)
     expect(
       await screen.findByRole("dialog", { name: "Search and commands" }),
     ).toBeTruthy()
+  })
+
+  test("resets all tiles from the command palette", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    await openPalette(user)
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    await user.click(within(palette).getByText("Reset all tiles…"))
+
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Reset all tiles?",
+    })
+    await user.click(
+      within(confirm).getByRole("button", { name: "Reset everything" }),
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: "Open GitHub" }),
+      ).not.toBeInTheDocument(),
+    )
+    // startFresh clears every tile; the (now empty) groups stay.
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
+    expect(stored.groups.every((g: { tiles: unknown[] }) => g.tiles.length === 0)).toBe(true)
   })
 })
 
