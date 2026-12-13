@@ -40,4 +40,4 @@ After the reload, Settings → About reopens: it confirms the build you came fro
 
 ## Site icons
 
-Each tile requests the site's own icon in this order: `/apple-touch-icon.png`, `/favicon.ico`, `/assets/favicon.ico`. If none answers, the tile shows a letter instead. No icon service is involved, so these requests go directly to the sites you save.
+Each tile requests the site's own icon in this order: `/apple-touch-icon.png`, `/favicon.svg`, `/favicon.ico`, `/assets/favicon.ico`. If none answers, the tile shows a letter instead. No icon service is involved, so these requests go directly to the sites you save. A site that only offers a small icon shows it at its own size in the middle of the tile, rather than stretched blurry across it.

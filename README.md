@@ -78,7 +78,7 @@ The board is stored as JSON in `localStorage` under `tiles:v1`.
 - A corrupt saved board is not overwritten. The app offers to download the raw value or start fresh.
 - Export and import move the board between browsers and between `localhost` and the deployed origin, which keep separate storage.
 - If the browser blocks storage or is out of space, changes stay in the current tab and a warning appears.
-- Site icons try `/apple-touch-icon.png`, `/favicon.ico`, then `/assets/favicon.ico`, and finally a letter tile; no favicon resolver or third-party icon service is used.
+- Site icons try `/apple-touch-icon.png`, `/favicon.svg`, `/favicon.ico`, then `/assets/favicon.ico`, and finally a letter tile; no favicon resolver or third-party icon service is used. Small icons are shown inset at their own size rather than stretched to fill the tile.
 - The previous bits-ui version stored notes and tiles under `tiles_app_data`. This is a clean rebuild and does not import that key.
 - Settings live under `tiles:settings:v1`.
 
