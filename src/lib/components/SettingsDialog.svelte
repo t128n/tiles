@@ -38,6 +38,7 @@
   import { parseMarkdownBoard } from "../markdown"
   import { boardSummary, exportBoard } from "../backup"
   import {
+    getAppActions,
     getBoardStore,
     getSettingsStore,
     type SettingsRequest,
@@ -82,6 +83,7 @@
 
   const settings = getSettingsStore()
   const store = getBoardStore()
+  const actions = getAppActions()
 
   let search = $state("")
   let active = $state("general")
@@ -187,6 +189,22 @@
     }
     importPreview = null
     controller.close()
+  }
+
+  function resetSettings() {
+    actions.confirm({
+      title: "Reset settings to defaults?",
+      description:
+        "This replaces your theme, search engine, GitHub owners, AI provider, custom URL and prompts with the defaults. You can undo this for 10 seconds.",
+      confirmLabel: "Reset to defaults",
+      agentConfirm: "Resets all settings to the defaults",
+      onConfirm: () => {
+        settings.reset()
+        ownerInput = ""
+        ownerError = null
+        controller.close()
+      },
+    })
   }
 
   const query = $derived(search.trim().toLowerCase())
@@ -858,14 +876,7 @@
         </div>
 
         <footer class="panel-footer">
-          <Button
-            class="text-button"
-            onclick={() => {
-              settings.reset()
-              ownerInput = ""
-              ownerError = null
-            }}
-          >
+          <Button class="text-button" onclick={resetSettings}>
             Reset to defaults
           </Button>
           <DialogClose class="text-button">Done</DialogClose>

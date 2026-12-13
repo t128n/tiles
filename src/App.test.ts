@@ -1416,28 +1416,78 @@ describe("tiles app", () => {
       within(settings).getByText("Invalid GitHub handle “-bad”."),
     ).toBeInTheDocument()
 
+    const footerReset = within(settings).getByRole("button", {
+      name: "Reset to defaults",
+    })
+    await user.click(footerReset)
+
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    const cancel = within(confirm).getByRole("button", { name: "Cancel" })
+    await waitFor(() => expect(document.activeElement).toBe(cancel))
+    expect(
+      within(confirm).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveAttribute("data-agent-confirm", "Resets all settings to the defaults")
+    // Nothing changes until the reset is confirmed.
+    expect(
+      await within(settings).findByLabelText("GitHub owners"),
+    ).toHaveValue("-bad")
+    expect(
+      within(settings).getByText("Invalid GitHub handle “-bad”."),
+    ).toBeInTheDocument()
+    expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
+
+    await user.click(cancel)
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(settings).getByRole("button", { name: "Reset to defaults" }),
+      ),
+    )
+    expect(
+      await within(settings).findByLabelText("GitHub owners"),
+    ).toHaveValue("-bad")
+
     await user.click(
       within(settings).getByRole("button", { name: "Reset to defaults" }),
     )
+    const resetConfirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    await user.click(
+      within(resetConfirm).getByRole("button", { name: "Reset to defaults" }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+    expect(
+      await screen.findByText("Reset settings to defaults"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument()
 
-    const resetOwners = await within(settings).findByLabelText("GitHub owners")
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const resetSettings = await screen.findByRole("dialog", { name: "Settings" })
+    const resetOwners = await within(resetSettings).findByLabelText("GitHub owners")
     expect(resetOwners).toHaveValue("")
     expect(
-      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+      within(resetSettings).queryByText("Invalid GitHub handle “-bad”."),
     ).not.toBeInTheDocument()
-    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
+    expect(within(resetSettings).getByText(/\(9\/10\)/)).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
+      within(resetSettings).getByRole("button", { name: "Remove vercel-labs" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove kitlangton" }),
+      within(resetSettings).getByRole("button", { name: "Remove kitlangton" }),
     ).toBeInTheDocument()
 
     await user.type(resetOwners, "-still-bad{Enter}")
     expect(
-      within(settings).getByText("Invalid GitHub handle “-still-bad”."),
+      within(resetSettings).getByText("Invalid GitHub handle “-still-bad”."),
     ).toBeInTheDocument()
-    await user.click(within(settings).getByRole("button", { name: "Done" }))
+    await user.click(within(resetSettings).getByRole("button", { name: "Done" }))
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const reopened = await screen.findByRole("dialog", { name: "Settings" })
@@ -1460,6 +1510,95 @@ describe("tiles app", () => {
       "R44VC0RP",
       "kitlangton",
     ])
+  })
+
+  test("asks before resetting settings, cancels byte-identical and undoes a reset", async () => {
+    const custom = JSON.stringify({
+      searchEngine: "brave",
+      theme: "dark",
+      openLinksInNewTab: true,
+      githubOwners: ["acme"],
+      aiProvider: "claude",
+      aiCustomUrl: "",
+      aiPrompts: {
+        hn: "custom hn prompt",
+        repo: "custom repo prompt",
+        release: "custom release prompt",
+      },
+    })
+    localStorage.setItem(SETTINGS_KEY, custom)
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    expect(
+      within(settings).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
+    expect(document.documentElement.dataset.theme).toBe("dark")
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Reset to defaults" }),
+    )
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    expect(
+      within(confirm).getByText(/theme, search engine, GitHub owners/),
+    ).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveAttribute("data-agent-confirm")
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    expect(localStorage.getItem(SETTINGS_KEY)).toBe(custom)
+    expect(document.documentElement.dataset.theme).toBe("dark")
+    expect(
+      within(settings).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Reset to defaults" }),
+    )
+    const resetConfirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    await user.click(
+      within(resetConfirm).getByRole("button", { name: "Reset to defaults" }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+
+    const resetStored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")
+    expect(resetStored.theme).toBe("system")
+    expect(resetStored.searchEngine).toBe("duckduckgo")
+    expect(resetStored.aiProvider).toBe("duck")
+    expect(resetStored.githubOwners).not.toContain("acme")
+    expect(resetStored.aiPrompts.hn).not.toBe("custom hn prompt")
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+
+    expect(
+      await screen.findByText("Reset settings to defaults"),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Reset settings to defaults"),
+      ).not.toBeInTheDocument(),
+    )
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).toEqual(
+      JSON.parse(custom),
+    )
+    expect(document.documentElement.dataset.theme).toBe("dark")
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const reopened = await screen.findByRole("dialog", { name: "Settings" })
+    expect(
+      within(reopened).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
   })
 
   test("disables Add when ten GitHub owners are configured", async () => {

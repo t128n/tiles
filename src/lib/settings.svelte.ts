@@ -144,6 +144,14 @@ function defaults(): Settings {
   }
 }
 
+function cloneSettings(settings: Settings): Settings {
+  return {
+    ...settings,
+    githubOwners: [...settings.githubOwners],
+    aiPrompts: { ...settings.aiPrompts },
+  }
+}
+
 const THEMES: Theme[] = ["system", "light", "dark"]
 const ENGINES = new Set(SEARCH_ENGINES.map((engine) => engine.value))
 const PROVIDERS = new Set(AI_PROVIDERS.map((provider) => provider.id))
@@ -211,8 +219,10 @@ function read(value: unknown): Settings {
 
 export class SettingsStore {
   value = $state.raw<Settings>(defaults())
+  undoEntry = $state.raw<{ label: string } | null>(null)
 
   private storage: StorageLike | null
+  private undoSettings: Settings | null = null
 
   constructor(options: SettingsStoreOptions = {}) {
     this.storage =
@@ -232,7 +242,12 @@ export class SettingsStore {
   }
 
   update(patch: Partial<Settings>): void {
-    this.value = read({ ...this.value, ...patch })
+    this.clearUndo()
+    this.apply(read({ ...this.value, ...patch }))
+  }
+
+  private apply(next: Settings): void {
+    this.value = next
     this.applyTheme()
     if (!this.storage) return
     try {
@@ -243,7 +258,32 @@ export class SettingsStore {
   }
 
   reset(): void {
-    this.update(DEFAULT_SETTINGS)
+    this.rememberUndo("Reset settings to defaults")
+    this.apply(read(defaults()))
+  }
+
+  undo(): boolean {
+    if (!this.undoSettings) return false
+    const snapshot = this.undoSettings
+    this.undoSettings = null
+    this.undoEntry = null
+    this.apply(read(snapshot))
+    return true
+  }
+
+  dismissUndo(): void {
+    this.clearUndo()
+  }
+
+  private rememberUndo(label: string, snapshot: Settings = cloneSettings(this.value)) {
+    this.undoSettings = snapshot
+    this.undoEntry = { label }
+  }
+
+  private clearUndo() {
+    if (!this.undoSettings && !this.undoEntry) return
+    this.undoSettings = null
+    this.undoEntry = null
   }
 
   applyTheme(): void {
