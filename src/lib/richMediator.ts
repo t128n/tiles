@@ -29,6 +29,13 @@
  * of rich-input's caret anchoring, which strands them mid-list.
  */
 import { isKeywordValueContext } from "./search/keywords"
+
+/** Dismiss any open rich-input suggestions (e.g. after an external query sync). */
+export function hideRichInputSuggestions(el: HTMLElement): void {
+  const rich = el as HTMLElement & { hideSuggestions?: () => void }
+  if (typeof rich.hideSuggestions === "function") rich.hideSuggestions()
+}
+
 export function attachRichInputMediator(el: HTMLElement): () => void {
   const root = el.shadowRoot
   if (!root) return () => {}
@@ -43,10 +50,7 @@ export function attachRichInputMediator(el: HTMLElement): () => void {
       return false
     }
   }
-  const hideSuggestions = () => {
-    const rich = el as HTMLElement & { hideSuggestions?: () => void }
-    if (typeof rich.hideSuggestions === "function") rich.hideSuggestions()
-  }
+  const hideSuggestions = () => hideRichInputSuggestions(el)
   const onCapture = (rawEvent: Event) => {
     const event = rawEvent as KeyboardEvent
     wasOpen = popoverOpen()

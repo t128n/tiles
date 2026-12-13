@@ -69,7 +69,6 @@
   const actions = getAppActions()
 
   let query = $state("")
-  let initial = $state("")
   let pending: (() => void) | null = null
 
   const groups = $derived(store.board.groups)
@@ -103,7 +102,9 @@
   })
 
   function open(value = "") {
-    initial = value
+    // `query` is bound to the Command below (not just its initial text), so
+    // a deeplink request arriving while the palette is already open resyncs
+    // the field, the filtered list and the highlight to the new query.
     query = value
     controller.open()
     onOpen?.(value)
@@ -270,7 +271,9 @@
           close()
           return
         }
-        if (key === "f" && popupOpen()) return
+        // The palette itself is handled above; any other popup or dialog
+        // (e.g. Settings) owns the shortcut, so never stack over it.
+        if (popupOpen()) return
         event.preventDefault()
         open()
         return
@@ -303,7 +306,7 @@
   >
     <DialogTitle class="visually-hidden">Search and commands</DialogTitle>
     <Command
-      defaultQuery={initial}
+      bind:query
       onQueryChange={(value) => {
         query = value
         onQueryChange?.(value)
@@ -321,6 +324,7 @@
           groups={groupNames}
           {hosts}
           {folders}
+          syncKey={request?.nonce}
         />
         <kbd class="command-esc" aria-hidden="true">esc</kbd>
       </div>

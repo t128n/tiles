@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { Button } from "@ui-sdk/svelte/button"
   import { githubVariables } from "../ai"
   import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
-  import { formatStars } from "../feedMeta"
+  import { formatStars, summarizeGithubErrors } from "../feedMeta"
   import type { GithubItem } from "../github"
   import { collapseSameDayReleases, githubRowMeta } from "../feedRow"
   import AiLink from "./AiLink.svelte"
@@ -19,6 +20,13 @@
   const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
 
   const items = $derived(collapseSameDayReleases(feed.githubItems))
+
+  // A failed refresh is announced once at the column head, above any stale
+  // rows, instead of one generic sentence per owner buried at the end.
+  const errorText = $derived(
+    summarizeGithubErrors(feed.githubErrors) ||
+      (feed.githubStatus === "error" ? "Couldn’t load GitHub." : ""),
+  )
 
   let sentinel = $state<HTMLDivElement | null>(null)
 
@@ -130,6 +138,19 @@
     />
   </div>
 
+  {#if errorText}
+    <p class="row-wait" role="status">
+      {errorText}
+      <Button
+        class="row-retry"
+        disabled={feed.githubStatus === "loading"}
+        onclick={() => feed.refreshGithub()}
+      >
+        Try again
+      </Button>
+    </p>
+  {/if}
+
   {#if feed.owners.length === 0}
     <p class="row-wait">
       No GitHub accounts yet. Add one in Settings → General.
@@ -140,8 +161,6 @@
         {@render rowItem(item)}
       {/each}
     </ul>
-  {:else if feed.githubStatus === "error"}
-    <p class="row-wait">Couldn’t load GitHub.</p>
   {:else if feed.githubStatus === "loading"}
     <ul class="rows" aria-hidden="true">
       {#each SKELETON_ROWS as row (row)}
@@ -154,7 +173,7 @@
         </li>
       {/each}
     </ul>
-  {:else if feed.githubErrors.length === 0 && !feed.githubHasMore}
+  {:else if feed.githubStatus === "ready" && feed.githubErrors.length === 0 && !feed.githubHasMore}
     <p class="row-wait">
       Nothing recent. Follow an account in Settings → General.
     </p>
@@ -170,10 +189,6 @@
 
   {#if items.length > 0}
     <div id="github-results-end" class="stream-end" tabindex="-1"></div>
-  {/if}
-
-  {#if feed.githubErrors.length > 0}
-    <p class="row-wait" role="status">{feed.githubErrors.join(" ")}</p>
   {/if}
 </section>
 
@@ -198,6 +213,28 @@
   }
 
   .stream-end:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* ui-sdk renders the button, so this one class is global. */
+  :global(.row-retry) {
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  :global(.row-retry:disabled) {
+    cursor: default;
+  }
+
+  :global(.row-retry:focus-visible) {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
