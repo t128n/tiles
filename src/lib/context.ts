@@ -2,6 +2,7 @@ import { getContext, setContext } from "svelte"
 import type { BoardStore } from "./board.svelte"
 import type { SettingsStore } from "./settings.svelte"
 import type { ConfirmPayload, GroupPayload, TilePayload } from "./types"
+import type { HelpTopicId } from "./deeplink"
 
 const BOARD_KEY = Symbol("tiles:board")
 const ACTIONS_KEY = Symbol("tiles:actions")
@@ -13,12 +14,24 @@ export interface SettingsRequest {
   forceCheck?: boolean
 }
 
+export interface HelpRequest {
+  topic: HelpTopicId
+  /** Incremented per request so opening the same topic again re-applies. */
+  nonce: number
+}
+
+export interface PaletteRequest {
+  query: string
+  /** Incremented per request so reopening with the same query re-applies. */
+  nonce: number
+}
+
 export interface AppActions {
   openTile: (payload: TilePayload) => void
   openGroup: (payload: GroupPayload) => void
   openSettings: (section?: string, forceCheck?: boolean) => void
   exportBoard: () => void
-  openHelp: () => void
+  openHelp: (topic?: HelpTopicId) => void
   openBulkAdd: (seed?: string, groupId?: string) => void
   confirm: (payload: ConfirmPayload) => void
   ensureGroup: () => string | null

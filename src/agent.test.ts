@@ -29,6 +29,7 @@ const seeded: Board = {
 }
 
 beforeEach(() => {
+  history.replaceState(null, "", "/")
   approve = false
   localStorage.clear()
 })

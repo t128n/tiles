@@ -33,13 +33,34 @@
     DialogContent,
     DialogTitle,
     createDialogController,
-  } from "@ui-sdk/svelte/dialog"
-  import { getAppActions, getBoardStore, getSettingsStore } from "../context"
+      type DialogController,
+    } from "@ui-sdk/svelte/dialog"
+  import {
+    getAppActions,
+    getBoardStore,
+    getSettingsStore,
+    type PaletteRequest,
+  } from "../context"
   import { resolveQuery } from "../search/route"
   import { collectLinks } from "../palette"
   import { SEARCH_ENGINES, looksLikeUrl, navigate, normalizeUrl } from "../url"
 
-  const controller = createDialogController()
+  interface Props {
+    controller?: DialogController
+    request?: PaletteRequest | null
+    onOpen?: (query: string) => void
+    onClose?: () => void
+    onQueryChange?: (query: string) => void
+  }
+  let {
+    controller: providedController,
+    request = null,
+    onOpen,
+    onClose,
+    onQueryChange,
+  }: Props = $props()
+  // svelte-ignore state_referenced_locally
+  const controller = providedController ?? createDialogController()
   const store = getBoardStore()
   const settings = getSettingsStore()
   const actions = getAppActions()
@@ -75,14 +96,22 @@
     initial = value
     query = value
     controller.open()
+    onOpen?.(value)
   }
+
+  $effect(() => {
+    if (request) open(request.query)
+  })
 
   function close() {
     controller.close()
   }
 
   function onOpenChange(isOpen: boolean) {
-    if (!isOpen) query = ""
+    if (!isOpen) {
+      query = ""
+      onClose?.()
+    }
   }
 
   function onCloseComplete(isOpen: boolean) {
@@ -265,7 +294,10 @@
     <DialogTitle class="visually-hidden">Search and commands</DialogTitle>
     <Command
       defaultQuery={initial}
-      onQueryChange={(value) => (query = value)}
+      onQueryChange={(value) => {
+        query = value
+        onQueryChange?.(value)
+      }}
       onAction={run}
       autoHighlight
       filter={filterCommand}

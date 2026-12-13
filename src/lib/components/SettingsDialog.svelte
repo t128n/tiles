@@ -61,6 +61,7 @@
   import type { UpdatesStore } from "../updates.svelte"
   import { formatBuiltAt } from "../version"
   import { markUpdateRequested, type UpdateResult } from "../update"
+  import type { SettingsSectionId } from "../deeplink"
 
   interface Props {
     controller: DialogController
@@ -68,9 +69,19 @@
     updates: UpdatesStore
     request?: SettingsRequest | null
     updated?: UpdateResult | null
+    onOpenChange?: (open: boolean, section: string) => void
+    onSectionChange?: (section: string) => void
   }
 
-  let { controller, pwa, updates, request = null, updated = null }: Props = $props()
+  let {
+    controller,
+    pwa,
+    updates,
+    request = null,
+    updated = null,
+    onOpenChange,
+    onSectionChange,
+  }: Props = $props()
 
   const settings = getSettingsStore()
   const store = getBoardStore()
@@ -135,6 +146,11 @@
     if (request?.section) active = request.section
   })
 
+  function chooseSection(section: SettingsSectionId) {
+    active = section
+    if (controller.isOpen()) onSectionChange?.(section)
+  }
+
   $effect(() => {
     if (updated) showUpdated = true
   })
@@ -189,7 +205,7 @@
 
   const query = $derived(search.trim().toLowerCase())
 
-  const sections = [
+  const sections: { id: SettingsSectionId; label: string; terms: string[] }[] = [
     {
       id: "general",
       label: "General",
@@ -354,6 +370,7 @@
   {controller}
   onOpenChange={(open) => {
     isOpen = open
+    onOpenChange?.(open, active)
     if (!open) {
       checkedThisOpen = false
       showUpdated = false
@@ -397,7 +414,7 @@
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "general" ? "page" : undefined}
-              onclick={() => (active = "general")}
+              onclick={() => chooseSection("general")}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
               General
@@ -407,7 +424,7 @@
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "appearance" ? "page" : undefined}
-              onclick={() => (active = "appearance")}
+              onclick={() => chooseSection("appearance")}
             >
               <PaletteIcon aria-hidden="true" />
               Appearance
@@ -417,7 +434,7 @@
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "ai" ? "page" : undefined}
-              onclick={() => (active = "ai")}
+              onclick={() => chooseSection("ai")}
             >
               <SparklesIcon aria-hidden="true" />
               AI
@@ -427,7 +444,7 @@
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "data" ? "page" : undefined}
-              onclick={() => (active = "data")}
+              onclick={() => chooseSection("data")}
             >
               <DatabaseIcon aria-hidden="true" />
               Data
@@ -439,7 +456,7 @@
             <Button
               class="panel-nav-item"
               aria-current={current?.id === "about" ? "page" : undefined}
-              onclick={() => (active = "about")}
+              onclick={() => chooseSection("about")}
             >
               <InfoIcon aria-hidden="true" />
               About
