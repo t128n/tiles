@@ -130,8 +130,8 @@ export function validateBoard(value: unknown): Result {
     const groups = value.groups.map((entry, index) =>
       group(entry, `groups[${index}]`, seen),
     )
-    const tiles = groups.reduce((count, entry) => count + entry.tiles.length, 0)
-    if (tiles > MAX_TILES) throw new Error("The file has too many tiles.")
+    if (countBoard({ version: 1, groups }).tiles > MAX_TILES)
+      throw new Error("The file has too many tiles.")
     return { ok: true, board: { version: 1, groups } }
   } catch (error) {
     return {
@@ -162,8 +162,58 @@ export function createInitialBoard(create: () => string = createId): Board {
   }
 }
 
+export interface BoardCounts {
+  groups: number
+  /** Top-level tiles: link tiles plus folder tiles. */
+  tiles: number
+  /** Every link, including links nested in folders. */
+  links: number
+  folders: number
+}
+
+function countGroup(group: Group): Omit<BoardCounts, "groups"> {
+  let tiles = 0
+  let links = 0
+  let folders = 0
+  for (const tile of group.tiles) {
+    tiles += 1
+    if (tile.kind === "link") {
+      links += 1
+    } else {
+      folders += 1
+      links += tile.links.length
+    }
+  }
+  return { tiles, links, folders }
+}
+
+/** Single source for every board count shown to the user. */
+export function countBoard(board: Board): BoardCounts {
+  let tiles = 0
+  let links = 0
+  let folders = 0
+  for (const group of board.groups) {
+    const counts = countGroup(group)
+    tiles += counts.tiles
+    links += counts.links
+    folders += counts.folders
+  }
+  return { groups: board.groups.length, tiles, links, folders }
+}
+
+/**
+ * User-facing tile total for delete/reset confirms: top-level tiles plus
+ * folder-nested links, so a confirm never understates what will be deleted.
+ * Validation caps use `countBoard().tiles`, the top-level model count.
+ */
 export function countTiles(board: Board): number {
-  return board.groups.reduce((count, group) => count + group.tiles.length, 0)
+  const counts = countBoard(board)
+  return counts.links + counts.folders
+}
+
+export function countGroupTiles(group: Group): number {
+  const counts = countGroup(group)
+  return counts.links + counts.folders
 }
 
 export function findFolder(
