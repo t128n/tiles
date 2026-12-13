@@ -7,7 +7,7 @@ import {
   parseOwnerInput,
   type StorageLike,
 } from "./settings.svelte"
-import { DEFAULT_AI_PROMPTS } from "./ai"
+import { DEFAULT_AI_PROMPTS, validateAiPrompt } from "./ai"
 import {
   PALETTE_PRESETS,
   PALETTE_VAR_NAMES,
@@ -302,5 +302,31 @@ describe("settings", () => {
       added: [],
       error: "Up to 10 GitHub owners can be followed.",
     })
+  })
+
+  test("stores an invalid prompt verbatim so it can be fixed in place (#44)", () => {
+    // Settings warns inline but does not block the edit (prompts save while
+    // typed, like the custom deep link); the stored text stays editable and
+    // validation names what is wrong with it.
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({
+      aiPrompts: {
+        ...settings.value.aiPrompts,
+        hn: "{{ nosuchvar }}",
+        repo: "{{ title",
+      },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("{{ nosuchvar }}")
+    expect(settings.value.aiPrompts.repo).toBe("{{ title")
+    expect(validateAiPrompt("hn", settings.value.aiPrompts.hn)).toContain(
+      'Unknown variable "nosuchvar"',
+    )
+    expect(validateAiPrompt("repo", settings.value.aiPrompts.repo)).toContain(
+      "Missing closing }}",
+    )
+    expect(
+      validateAiPrompt("release", settings.value.aiPrompts.release),
+    ).toBeNull()
   })
 })
