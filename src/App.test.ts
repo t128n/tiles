@@ -473,6 +473,41 @@ describe("tiles app", () => {
     expect(within(settings).getByText("GitHub owners")).toBeInTheDocument()
   })
 
+  test("applies a palette preset and customizes its colors", async () => {
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await user.click(within(settings).getByRole("button", { name: "Appearance" }))
+    await user.click(
+      within(settings).getByRole("button", { name: "Midnight palette" }),
+    )
+
+    const root = document.documentElement
+    expect(root.style.getPropertyValue("--bg")).toBe("#1a2338")
+    expect(root.dataset.theme).toBe("dark")
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}").palette).toEqual(
+      {
+        canvas: "#1a2338",
+        panel: "#0f172a",
+        selected: "#2e4a7d",
+        accent: "#f2458f",
+      },
+    )
+
+    fireEvent.input(within(settings).getByLabelText("Canvas hex color"), {
+      target: { value: "#ffffff" },
+    })
+    expect(root.style.getPropertyValue("--bg")).toBe("#ffffff")
+    expect(root.dataset.theme).toBe("light")
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Use Tiles default" }),
+    )
+    expect(root.style.getPropertyValue("--bg")).toBe("")
+  })
+
   test("evaluates an expression in the palette and copies it", async () => {
     const user = userEvent.setup()
     const writeText = vi
@@ -870,6 +905,93 @@ describe("tiles app", () => {
     ).toBeInTheDocument()
   })
 
+  test("keeps Hacker News rows and shows a stale notice when a refresh fails", async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: [] }),
+    )
+    let hnCalls = 0
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (!url.includes("hn.algolia.com")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ hits: [], repos: [], releases: [] }),
+          }
+        }
+        hnCalls += 1
+        if (hnCalls === 2) {
+          return {
+            ok: false,
+            status: 503,
+            json: async () => ({}),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hits: [
+              {
+                objectID: "1",
+                title: "A front page story",
+                url: "https://example.com/story",
+                points: 42,
+                num_comments: 7,
+                author: "pg",
+              },
+            ],
+          }),
+        }
+      }),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(
+      await within(hn).findByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).queryByText(/Couldn’t refresh Hacker News/),
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Refresh Hacker News" }),
+    )
+
+    expect(
+      await within(hn).findByText(
+        /Couldn’t refresh Hacker News\. Showing older stories\./,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(hn).getByRole("status"),
+    ).toHaveTextContent(/Couldn’t refresh Hacker News/)
+    // The stale rows stay, and retry stays reachable in that state.
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hn).toHaveAttribute("aria-busy", "false")
+
+    await user.click(
+      within(hn).getByRole("button", { name: "Try again" }),
+    )
+
+    await waitFor(() =>
+      expect(
+        within(hn).queryByText(/Couldn’t refresh Hacker News/),
+      ).not.toBeInTheDocument(),
+    )
+    expect(
+      within(hn).getByText("A front page story"),
+    ).toBeInTheDocument()
+    expect(hnCalls).toBe(3)
+  })
+
   test("caps Hacker News rows while GitHub loads a full tranche", async () => {
     localStorage.setItem(
       SETTINGS_KEY,
@@ -1144,6 +1266,49 @@ describe("tiles app", () => {
       expect(screen.queryByRole("link", { name: "Open GitHub" })).not.toBeInTheDocument(),
     )
     expect(localStorage.getItem(STORAGE_KEY)).not.toContain("GitHub")
+  })
+
+  test("keeps the full long name on the delete confirm button", async () => {
+    const longTitle = "A".repeat(120)
+    seed({
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [
+            { id: "l1", kind: "link", title: longTitle, url: "https://example.com/" },
+          ],
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    render(App)
+
+    // Tile menu labels carry host/group context since #31 (`tileLabel`).
+    await user.click(
+      screen.getByRole("button", {
+        name: `Actions for ${longTitle}, example.com in Pinned`,
+      }),
+    )
+    await user.click(await screen.findByRole("menuitem", { name: "Delete link…" }))
+
+    const confirm = await screen.findByRole("button", {
+      name: `Delete ${longTitle}`,
+    })
+    // The label may ellipsize visually, but the full name stays available.
+    expect(confirm).toHaveAttribute("title", `Delete ${longTitle}`)
+    expect(confirm).toHaveAttribute("aria-label", `Delete ${longTitle}`)
+    expect(confirm.querySelector(".confirm-label")).toHaveTextContent(
+      `Delete ${longTitle}`,
+    )
+    expect(confirm).toHaveAttribute(
+      "data-agent-confirm",
+      expect.stringContaining(longTitle),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(screen.getByRole("link", { name: `Open ${longTitle}` })).toBeInTheDocument()
   })
 
   test("reorders groups with the keyboard", async () => {
@@ -1468,6 +1633,58 @@ describe("tiles app", () => {
     )
   })
 
+  test("does not open the palette on Meta+K or Ctrl+K over Settings", async () => {
+    seed(seeded)
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    await waitFor(() => expect(location.hash).toBe("#/settings/general"))
+
+    const search = within(settings).getByLabelText("Search settings")
+    search.focus()
+    await waitFor(() => expect(document.activeElement).toBe(search))
+
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+      fireEvent.keyDown(search, { key: "k", ...modifier })
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument()
+      expect(location.hash).toBe("#/settings/general")
+      expect(settings.contains(document.activeElement)).toBe(true)
+    }
+
+    // Bare typing and Ctrl+F must likewise stay inert over an open dialog.
+    fireEvent.keyDown(search, { key: "f", ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: "g" })
+    expect(
+      screen.queryByRole("dialog", { name: "Search and commands" }),
+    ).not.toBeInTheDocument()
+    expect(location.hash).toBe("#/settings/general")
+    expect(settings.contains(document.activeElement)).toBe(true)
+  })
+
+  test("opens the palette on a bare k and closes it on Meta+K", async () => {
+    seed(seeded)
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: "k" })
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    expect(
+      within(palette).getByLabelText("Search tiles, the web, or run a command"),
+    ).toHaveValue("k")
+
+    fireEvent.keyDown(document.body, { key: "k", metaKey: true })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
   test("does not open the palette on the Recovery screen", async () => {
     localStorage.setItem(STORAGE_KEY, "{broken")
     render(App)
@@ -1528,32 +1745,87 @@ describe("tiles app", () => {
     const owners = await within(settings).findByLabelText("GitHub owners")
     await user.type(owners, "acme{Enter}")
     await user.type(owners, "-bad{Enter}")
+    // acme filled the last slot (10/10): Enter is now a no-op there, like
+    // the disabled Add button — no error, and the pending text stays (#38 F5).
+    expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
+    expect(owners).toHaveValue("-bad")
     expect(
-      within(settings).getByText("Invalid GitHub handle “-bad”."),
-    ).toBeInTheDocument()
+      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+    ).not.toBeInTheDocument()
+
+    const footerReset = within(settings).getByRole("button", {
+      name: "Reset to defaults",
+    })
+    await user.click(footerReset)
+
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    const cancel = within(confirm).getByRole("button", { name: "Cancel" })
+    await waitFor(() => expect(document.activeElement).toBe(cancel))
+    expect(
+      within(confirm).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveAttribute("data-agent-confirm", "Resets all settings to the defaults")
+    // Nothing changes until the reset is confirmed. (The "-bad" Enter at
+    // the cap above was a no-op, so there is still no error to show — #38 F5.)
+    expect(
+      await within(settings).findByLabelText("GitHub owners"),
+    ).toHaveValue("-bad")
+    expect(
+      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+    ).not.toBeInTheDocument()
+    expect(within(settings).getByText(/\(10\/10\)/)).toBeInTheDocument()
+
+    await user.click(cancel)
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(settings).getByRole("button", { name: "Reset to defaults" }),
+      ),
+    )
+    expect(
+      await within(settings).findByLabelText("GitHub owners"),
+    ).toHaveValue("-bad")
 
     await user.click(
       within(settings).getByRole("button", { name: "Reset to defaults" }),
     )
+    const resetConfirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    await user.click(
+      within(resetConfirm).getByRole("button", { name: "Reset to defaults" }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+    expect(
+      await screen.findByText("Reset settings to defaults"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument()
 
-    const resetOwners = await within(settings).findByLabelText("GitHub owners")
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const resetSettings = await screen.findByRole("dialog", { name: "Settings" })
+    const resetOwners = await within(resetSettings).findByLabelText("GitHub owners")
     expect(resetOwners).toHaveValue("")
     expect(
-      within(settings).queryByText("Invalid GitHub handle “-bad”."),
+      within(resetSettings).queryByText("Invalid GitHub handle “-bad”."),
     ).not.toBeInTheDocument()
-    expect(within(settings).getByText(/\(9\/10\)/)).toBeInTheDocument()
+    expect(within(resetSettings).getByText(/\(9\/10\)/)).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove vercel-labs" }),
+      within(resetSettings).getByRole("button", { name: "Remove vercel-labs" }),
     ).toBeInTheDocument()
     expect(
-      within(settings).getByRole("button", { name: "Remove kitlangton" }),
+      within(resetSettings).getByRole("button", { name: "Remove kitlangton" }),
     ).toBeInTheDocument()
 
     await user.type(resetOwners, "-still-bad{Enter}")
     expect(
-      within(settings).getByText("Invalid GitHub handle “-still-bad”."),
+      within(resetSettings).getByText("Invalid GitHub handle “-still-bad”."),
     ).toBeInTheDocument()
-    await user.click(within(settings).getByRole("button", { name: "Done" }))
+    await user.click(within(resetSettings).getByRole("button", { name: "Done" }))
 
     fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
     const reopened = await screen.findByRole("dialog", { name: "Settings" })
@@ -1576,6 +1848,98 @@ describe("tiles app", () => {
       "R44VC0RP",
       "kitlangton",
     ])
+  })
+
+  test("asks before resetting settings, cancels byte-identical and undoes a reset", async () => {
+    const custom = JSON.stringify({
+      searchEngine: "brave",
+      theme: "dark",
+      openLinksInNewTab: true,
+      githubOwners: ["acme"],
+      aiProvider: "claude",
+      aiCustomUrl: "",
+      aiPrompts: {
+        hn: "custom hn prompt",
+        repo: "custom repo prompt",
+        release: "custom release prompt",
+      },
+    })
+    localStorage.setItem(SETTINGS_KEY, custom)
+    const user = userEvent.setup()
+    render(App)
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const settings = await screen.findByRole("dialog", { name: "Settings" })
+    expect(
+      within(settings).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
+    expect(document.documentElement.dataset.theme).toBe("dark")
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Reset to defaults" }),
+    )
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    expect(
+      within(confirm).getByText(/theme, search engine, GitHub owners/),
+    ).toBeInTheDocument()
+    expect(
+      within(confirm).getByRole("button", { name: "Reset to defaults" }),
+    ).toHaveAttribute("data-agent-confirm")
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    )
+    expect(localStorage.getItem(SETTINGS_KEY)).toBe(custom)
+    expect(document.documentElement.dataset.theme).toBe("dark")
+    expect(
+      within(settings).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(settings).getByRole("button", { name: "Reset to defaults" }),
+    )
+    const resetConfirm = await screen.findByRole("alertdialog", {
+      name: "Reset settings to defaults?",
+    })
+    await user.click(
+      within(resetConfirm).getByRole("button", { name: "Reset to defaults" }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument(),
+    )
+
+    const resetStored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")
+    expect(resetStored.theme).toBe("system")
+    expect(resetStored.searchEngine).toBe("duckduckgo")
+    expect(resetStored.aiProvider).toBe("duck")
+    expect(resetStored.githubOwners).not.toContain("acme")
+    expect(resetStored.aiPrompts.hn).not.toBe("custom hn prompt")
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+
+    expect(
+      await screen.findByText("Reset settings to defaults"),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Undo" }))
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Reset settings to defaults"),
+      ).not.toBeInTheDocument(),
+    )
+    // Undo re-persists the normalized settings object, which now carries
+    // the palette field (null = default palette) added after this seed.
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}")).toEqual({
+      ...JSON.parse(custom),
+      palette: null,
+    })
+    expect(document.documentElement.dataset.theme).toBe("dark")
+
+    fireEvent.keyDown(document.body, { key: ",", ctrlKey: true })
+    const reopened = await screen.findByRole("dialog", { name: "Settings" })
+    expect(
+      within(reopened).getByRole("button", { name: "Remove acme" }),
+    ).toBeInTheDocument()
   })
 
   test("disables Add when ten GitHub owners are configured", async () => {
@@ -1707,6 +2071,46 @@ describe("tiles app", () => {
       expect(item).toHaveClass("panel-nav-item")
       expect(item).toHaveAttribute("data-slot", "button")
     }
+  })
+
+  test("enlarges tool hit areas to 44px under coarse pointers only (#50)", () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+    const blockStart = appCss.indexOf("@media (pointer: coarse)")
+    expect(blockStart).toBeGreaterThan(-1)
+    const block = appCss.slice(blockStart).match(/@media \(pointer: coarse\) \{[\s\S]*?\n\}/)?.[0]
+    expect(block).toBeTruthy()
+
+    const ruleFor = (selector: string) =>
+      block?.match(new RegExp(`${selector.replace(".", "\\.")}[^}]*\\}`))?.[0] ?? ""
+
+    // Tile/group menus and the stream refresh: 44px boxes, glyph kept centred
+    // by negative margins that preserve the desktop layout footprint.
+    for (const selector of [".cell-menu", ".grp-menu", ".stream-refresh"]) {
+      const rule = ruleFor(selector)
+      expect(rule, selector).toContain("width: 44px;")
+      expect(rule, selector).toContain("height: 44px;")
+      expect(rule, selector).toContain("margin: -12px;")
+    }
+
+    // Drag grips share the .grip base (24px, touch-action retained) at 44px.
+    expect(ruleFor(".grip")).toContain("width: 44px;")
+    expect(ruleFor(".cell-grip")).toContain("margin: -10px;")
+    expect(appCss).toContain("touch-action: none;")
+
+    // Folder-row tools are absolutely positioned: 44px boxes re-centred on
+    // the old glyph centres instead of margins.
+    const folderMenu = ruleFor(".folder-link-menu")
+    expect(folderMenu).toContain("width: 44px;")
+    expect(folderMenu).toContain("top: -4px;")
+    expect(folderMenu).toContain("right: 18px;")
+    const rowGrip = ruleFor(".row-grip")
+    expect(rowGrip).toContain("width: 44px;")
+    expect(rowGrip).toContain("top: -4px;")
+    expect(rowGrip).toContain("right: -7px;")
+
+    // Desktop base sizes stay quiet: grips remain 24px outside the query.
+    const gripBase = appCss.match(/^\.grip \{[^}]*\}/m)?.[0] ?? ""
+    expect(gripBase).toContain("width: 24px;")
   })
 
   test("renders no dock controls and opens the palette from the keyboard", async () => {

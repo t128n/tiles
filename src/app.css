@@ -62,9 +62,15 @@
   --warning-border: light-dark(rgb(20 20 19 / 0.3), rgb(250 249 245 / 0.3));
   --overlay: light-dark(rgb(20 20 19 / 0.18), rgb(0 0 0 / 0.5));
   --ring-soft: color-mix(in srgb, var(--text) 18%, transparent);
-  --shadow-card: none;
-  --shadow-popup: none;
-  --shadow-dialog: none;
+  --shadow-card: light-dark(0 2px 8px rgb(20 20 19 / 0.08), 0 2px 8px rgb(0 0 0 / 0.4));
+  --shadow-popup: light-dark(0 4px 16px rgb(20 20 19 / 0.12), 0 4px 16px rgb(0 0 0 / 0.5));
+  --shadow-dialog: light-dark(0 12px 40px rgb(20 20 19 / 0.18), 0 12px 40px rgb(0 0 0 / 0.55));
+
+  /* Obsidian-modelled scale: s controls/rows, m popovers/menus, l dialogs; pill toggles/scrollbars */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-pill: 999px;
 
   --ui-background: var(--surface);
   --ui-foreground: var(--text);
@@ -79,7 +85,7 @@
   --ui-ring-border: var(--focus);
   --ui-overlay: var(--overlay);
   --ui-shadow: none;
-  --ui-radius: 0;
+  --ui-radius: var(--radius-s);
   --ui-spacing: 0.25rem;
   --ui-font-size: 0.8125rem;
   --ui-line-height: 1.5;
@@ -153,6 +159,31 @@ body {
   border: 0;
 }
 
+/* Hidden until focused, then revealed in flow above the stream head. */
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 0 8px;
+  clip: auto;
+  white-space: normal;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 18px;
+}
+
 :where(a, button, [role="button"], input, select, textarea):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -165,15 +196,15 @@ body {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
@@ -229,12 +260,12 @@ body {
   min-height: 30px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -251,11 +282,11 @@ body {
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -299,11 +330,11 @@ body {
 .workspace > .dashboard-stream {
   min-width: 0;
   height: 100%;
-  padding: 24px 0 32px;
+  padding: 24px 14px 32px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .groups-column {
@@ -339,7 +370,7 @@ body {
   overflow: hidden;
   width: 72px;
   height: 72px;
-  border-radius: 6px;
+  border-radius: var(--radius-s);
 }
 
 .groups-column .cell-pic .site-icon {
@@ -515,7 +546,7 @@ body {
   overflow: hidden;
   width: 72px;
   height: 72px;
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: var(--surface-2);
   object-fit: cover;
 }
@@ -546,7 +577,7 @@ body {
 
 .dashboard-stream .skeleton {
   display: block;
-  border-radius: 2px;
+  border-radius: var(--radius-s);
   background: var(--surface-2);
 }
 
@@ -567,13 +598,22 @@ body {
 
 .groups-column::-webkit-scrollbar,
 .workspace > .dashboard-stream::-webkit-scrollbar {
-  width: 8px;
+  width: 12px;
 }
 
+/* Floating thumb: transparent border + clip keeps it off the content edge */
 .groups-column::-webkit-scrollbar-thumb,
 .workspace > .dashboard-stream::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--border);
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  background-clip: padding-box;
+}
+
+.groups-column::-webkit-scrollbar-thumb:hover,
+.workspace > .dashboard-stream::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
 }
 
 /* The TL;DR link in a stream row (rendered by AiLink) */
@@ -619,7 +659,7 @@ body {
 }
 
 .site-icon-wrap > .site-icon-letter {
-  border-radius: 0;
+  border-radius: var(--radius-s);
 }
 
 /* Low-res icons sit inset on the tile surface, never blown up to fill it. */
@@ -644,7 +684,7 @@ body {
   place-items: center;
   background: var(--surface-2);
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -661,7 +701,7 @@ body {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--muted);
   cursor: grab;
@@ -742,7 +782,7 @@ body {
 .empty-board h2 {
   margin: 2px 0 0;
   font-size: 21px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -775,7 +815,7 @@ body {
   max-width: none;
   gap: 8px;
   padding: 12px;
-  border-radius: 0;
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-popup);
 }
@@ -790,7 +830,7 @@ body {
 .folder-title {
   margin: 0;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -798,7 +838,7 @@ body {
   margin: 0;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -821,7 +861,7 @@ body {
   margin: 0;
   padding: 12px 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -830,8 +870,8 @@ body {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 36px;
-  border-radius: 0;
+  min-height: 32px;
+  border-radius: var(--radius-s);
 }
 
 .folder-link-row:hover,
@@ -852,7 +892,7 @@ body {
   height: auto;
   padding: 7px 30px 7px 7px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -866,7 +906,7 @@ body {
 
 .folder-link-title {
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -877,7 +917,7 @@ body {
   overflow: hidden;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -911,6 +951,58 @@ body {
   opacity: 1;
 }
 
+/*
+  Coarse pointers: the quiet 20–26px tools above get ≥44px hit areas (#50),
+  coordinated with the feed refresh buttons (#38 item 4). Glyphs keep their
+  desktop size and centre: negative margins keep the in-flow layout footprint
+  (the extra area is transparent), and the absolutely positioned folder-row
+  tools are re-centred on their old glyph centres. Desktop/fine-pointer
+  rules above are untouched. The descendant selectors outrank the
+  components' single-class base rules and the later taste `.icon-button`
+  width, whatever the stylesheet order.
+*/
+@media (pointer: coarse) {
+  .grip {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .cell-tools .cell-grip,
+  .grp-tools .grp-grip {
+    margin: -10px;
+  }
+
+  .cell-tools .cell-menu,
+  .grp-tools .grp-menu,
+  .stream-head .stream-refresh {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -12px;
+  }
+
+  .folder-link-row .folder-link-menu {
+    top: -4px;
+    right: 18px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .folder-link-row .row-grip {
+    top: -4px;
+    right: -7px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .folder-footer {
   display: flex;
   padding-top: 5px;
@@ -920,7 +1012,7 @@ body {
 .menu {
   min-width: 190px;
   padding: 5px;
-  border-radius: 0;
+  border-radius: var(--radius-m);
   background: var(--surface);
   box-shadow: var(--shadow-popup);
   font-size: 13px;
@@ -931,7 +1023,7 @@ body {
   gap: 8px;
   min-height: 32px;
   padding-inline: 8px;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   font-size: 13px;
 }
 
@@ -959,7 +1051,7 @@ body {
   width: min(460px, calc(100vw - 32px));
   gap: 0;
   padding: 22px;
-  border-radius: 0;
+  border-radius: var(--radius-l);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-dialog);
@@ -996,14 +1088,14 @@ body {
 .dialog-description {
   margin: 4px 0 18px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
 .dialog-error {
   margin: 0;
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .dialog-form {
@@ -1014,9 +1106,25 @@ body {
 
 .dialog-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
+}
+
+.dialog-footer .button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Long confirm labels (e.g. "Delete <120-char name>") ellipsize inside the
+   button instead of pushing it outside the dialog; the full label stays in
+   the button's title/aria-label (see ConfirmDialog.svelte). */
+.confirm-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dialog [data-slot="field"] {
@@ -1025,28 +1133,28 @@ body {
 
 .dialog [data-slot="field-label"] {
   color: var(--text);
-  font-size: 12.5px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .dialog [data-slot="field-description"] {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .dialog [data-slot="field-error"] {
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .dialog [data-slot="input"],
 .dialog [data-slot="select-trigger"] {
   width: 100%;
-  height: 36px;
+  height: 32px;
   padding-inline: 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-raised);
   color: var(--text);
   font-size: 13px;
@@ -1061,9 +1169,7 @@ body {
 .dialog [data-slot="select-trigger"]:focus-visible {
   border-color: var(--focus);
   background: var(--surface);
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-  box-shadow: none;
+  box-shadow: 0 0 0 3px var(--ring-soft);
 }
 
 .dialog [data-slot="input"]::placeholder {
@@ -1080,6 +1186,13 @@ body {
 
 .dialog-small {
   width: min(380px, calc(100vw - 32px));
+}
+
+/* Confirm titles/descriptions embed the item name, up to 120 chars and
+   possibly a single unbroken token; let it wrap inside the small dialog. */
+.dialog-small .dialog-title,
+.dialog-small .dialog-description {
+  overflow-wrap: anywhere;
 }
 
 .panel-dialog {
@@ -1136,7 +1249,7 @@ body {
   padding-inline: 30px 8px;
   border-color: var(--border);
   background: var(--surface);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .panel-dialog .settings-search [data-slot="input"]:hover {
@@ -1158,7 +1271,7 @@ body {
 .panel-nav-group {
   margin: 10px 8px 3px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1177,11 +1290,11 @@ body {
   height: 31px;
   padding: 0 9px;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -1204,7 +1317,7 @@ body {
 .panel-nav-item[aria-current="page"] {
   background: var(--surface);
   color: var(--text);
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: none;
 }
 
@@ -1247,7 +1360,7 @@ body {
 
 .settings-card {
   padding: 0 16px;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-2);
 }
 
@@ -1272,8 +1385,8 @@ body {
 }
 
 .settings-row-label {
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .settings-row-description {
@@ -1290,7 +1403,7 @@ body {
 
 .settings-row-actions .button {
   height: 32px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .settings-row-actions .button:not(.primary):not(.destructive) {
@@ -1308,12 +1421,177 @@ body {
 
 .settings-import-preview {
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .settings-import-error {
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
+}
+
+.settings-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px 0;
+  min-width: 0;
+}
+
+/* While a palette/theme is applied, jump straight to the new colours
+   instead of animating through muddy intermediate blends. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}
+
+.palette-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+/* Preset cards override the 32px control height: thumb + name must fit. */
+.palette-preset-grid .palette-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+  overflow: visible;
+}
+
+.palette-preset-grid .palette-preset:hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.palette-thumb {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.palette-preset[aria-pressed="true"] .palette-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.palette-thumb-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 55%;
+  height: 100%;
+  padding: 5px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.palette-thumb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+
+.palette-thumb-bar {
+  width: 70%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+
+.palette-preset-name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.palette-preset[aria-pressed="true"] .palette-preset-name {
+  font-weight: 600;
+}
+
+.palette-color-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 1fr) 32px 124px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.palette-color-label {
+  min-width: 0;
+}
+
+.palette-color-input {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+/* Beats the generic dialog-input surface-raised background: hex text
+   must sit on the canvas-derived surface its colour was derived for. */
+.settings-palette .palette-color-row .palette-hex-input {
+  width: 124px;
+  min-width: 0;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  text-transform: lowercase;
+}
+
+@media (max-width: 560px) {
+  .palette-preset-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .palette-color-row {
+    grid-template-columns: minmax(96px, 1fr) 32px 104px;
+  }
+
+  .settings-palette .palette-color-row .palette-hex-input {
+    width: 104px;
+  }
+}
+
+.palette-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.palette-code-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+
+.settings-palette .palette-code-row .palette-code-input {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.palette-code-row .palette-code-button {
+  height: 32px;
+  font-size: 13px;
+  border-color: var(--border);
+  background: var(--surface-raised);
 }
 
 .settings-row-owners {
@@ -1367,7 +1645,7 @@ body {
   height: 32px;
   border-color: var(--border);
   background: var(--surface-raised);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .settings-owners-input-row .button:not(:disabled):hover {
@@ -1390,7 +1668,7 @@ body {
   height: 26px;
   padding: 0 4px 0 9px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-raised);
   font-size: 12px;
   line-height: 1;
@@ -1399,7 +1677,7 @@ body {
 .settings-owner-chip .icon-button {
   width: 20px;
   height: 20px;
-  border-radius: 0;
+  border-radius: var(--radius-s);
 }
 
 .settings-owner-chip .icon-button svg {
@@ -1417,7 +1695,7 @@ body {
   gap: 6px;
   padding: 14px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-raised);
 }
 
@@ -1451,7 +1729,7 @@ body {
   height: 30px;
   border-color: var(--border);
   background: var(--surface);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .prompt-head .button:hover {
@@ -1461,7 +1739,7 @@ body {
 .prompt-details summary {
   width: fit-content;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -1475,11 +1753,11 @@ body {
   padding: 10px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1491,7 +1769,7 @@ body {
   height: 32px;
   border-color: var(--border);
   background: var(--surface-raised);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .settings-row .settings-control:hover {
@@ -1514,7 +1792,7 @@ body {
 .panel-empty {
   padding: 40px 8px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -1545,7 +1823,7 @@ body {
 .help-doc pre::-webkit-scrollbar-thumb,
 .folder-links::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: var(--border-strong);
   background-clip: content-box;
 }
@@ -1584,7 +1862,7 @@ body {
 .help-lede {
   margin: 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -1604,14 +1882,14 @@ body {
 
 .help-doc h2 {
   margin: 22px 0 7px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .help-doc h3 {
   margin: 16px 0 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1651,10 +1929,10 @@ body {
 .help-doc kbd {
   padding: 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--surface-2);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 
@@ -1663,7 +1941,7 @@ body {
   padding: 10px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-m);
   background: var(--surface-2);
 }
 
@@ -1684,7 +1962,7 @@ body {
   width: 100%;
   margin: 0 0 14px;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .help-doc th,
@@ -1697,7 +1975,7 @@ body {
 
 .help-doc th {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1720,11 +1998,11 @@ body {
   max-width: min(420px, calc(100vw - 32px));
   padding: 7px 8px 7px 12px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-m);
   background: var(--surface-raised);
   box-shadow: var(--shadow-popup);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   transform: translateX(-50%);
   animation: undo-in 100ms ease-out;
 }
@@ -1741,7 +2019,7 @@ body {
   padding: 0 10px;
   border-color: var(--border);
   background: var(--surface);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .undo-action:hover {
@@ -1769,7 +2047,7 @@ body {
   bottom: 16px;
   z-index: 30;
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--muted);
   pointer-events: none;
   user-select: none;
@@ -1782,7 +2060,7 @@ body {
   gap: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: 0;
+  border-radius: var(--radius-l);
   /* Anchored near the top, not centred: filtering shrinks the list, and a
      centred dialog would jump the search field up and down with it. The
      field stays put; the dialog grows downward from it. */
@@ -1824,7 +2102,7 @@ body {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -1887,10 +2165,10 @@ body {
   flex: none;
   padding: 1px 5px;
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .command-list {
@@ -1913,9 +2191,9 @@ body {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 36px;
+  min-height: 32px;
   padding: 7px 9px;
-  border-radius: 0;
+  border-radius: var(--radius-s);
   color: var(--text);
   font-size: 13px;
   cursor: pointer;
@@ -1955,7 +2233,7 @@ body {
   overflow: hidden;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1969,7 +2247,7 @@ body {
 .command-list [data-slot="command-empty"] {
   padding: 20px 12px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -1984,7 +2262,7 @@ body {
   max-width: calc(100vw - 32px);
   padding: 9px 13px;
   border: 1px solid var(--warning-border);
-  border-radius: 0;
+  border-radius: var(--radius-s);
   background: var(--warning-surface);
   color: var(--warning-text);
   box-shadow: var(--shadow-popup);
@@ -2063,30 +2341,30 @@ body {
   }
 }
 
-/* claude.dev taste, ink-only accent: square, paper, hairlines; mono chrome */
+/* Obsidian-modelled chrome, ink-only accent: flat tonal surfaces, hairlines, radius s/m/l; mono chrome */
 
 body {
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
 /* Buttons and links */
 
 .button {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 0;
-  background: transparent;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
 }
 
 .button:hover {
   border-color: var(--border-strong);
-  background: var(--surface-2);
+  background: var(--accent-soft);
   color: var(--text);
 }
 
@@ -2107,15 +2385,15 @@ body {
 }
 
 .button.destructive {
-  border-color: var(--accent);
-  background: #141413;
-  color: #e58a6b;
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--danger-contrast);
 }
 
 .button.destructive:hover {
-  border-color: var(--accent-hover);
-  background: #000;
-  color: #f0a48c;
+  border-color: var(--danger-hover);
+  background: var(--danger-hover);
+  color: var(--danger-contrast);
 }
 
 .text-button {
@@ -2132,8 +2410,8 @@ body {
 }
 
 .icon-button {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 .icon-button:hover,
@@ -2191,7 +2469,7 @@ body {
   margin: 2px 0 0;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11.25px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.02em;
   line-height: 1.5;
@@ -2211,7 +2489,7 @@ body {
   max-width: 38ch;
   margin: 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -2231,31 +2509,32 @@ body {
 
 .folder-popover,
 .menu {
-  border: 1px solid var(--border-strong);
-  border-radius: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
   background: var(--surface);
+  box-shadow: var(--shadow-popup);
 }
 
 .folder-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
 }
 
 .folder-count {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.02em;
 }
 
 .folder-link-title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 400;
 }
 
 .folder-link-host {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.01em;
 }
 
@@ -2265,7 +2544,7 @@ body {
 
 .menu [data-slot="menu-item"],
 .menu [data-slot="select-item"] {
-  min-height: 33px;
+  min-height: 32px;
   padding-inline: 8px;
   font-size: 13px;
 }
@@ -2281,10 +2560,10 @@ body {
 .dialog,
 .panel-dialog,
 .command-dialog {
-  border: 1px solid var(--border-strong);
-  border-radius: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
   background: var(--surface);
-  box-shadow: none;
+  box-shadow: var(--shadow-dialog);
 }
 
 .dialog-title {
@@ -2294,7 +2573,7 @@ body {
 }
 
 .dialog-description {
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -2302,7 +2581,7 @@ body {
 .dialog [data-slot="select-trigger"] {
   border-color: var(--border-strong);
   background: var(--surface-raised);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 /* Settings and help panels */
@@ -2319,7 +2598,7 @@ body {
 
 .panel-nav-title {
   margin: 0 8px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -2327,7 +2606,7 @@ body {
 .panel-nav-group {
   margin: 10px 8px 3px;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.06em;
 }
@@ -2336,15 +2615,13 @@ body {
 .panel-nav-item[data-slot="button"] {
   height: 32px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.01em;
 }
 
 .panel-nav-item[aria-current="page"] {
-  border-left: 2px solid var(--accent);
-  padding-left: 7px;
-  background: var(--surface-2);
+  background: var(--accent-soft);
   color: var(--text);
   font-weight: 400;
 }
@@ -2369,7 +2646,7 @@ body {
 }
 
 .settings-row-label {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -2394,7 +2671,7 @@ body {
   height: 18px;
   padding: 2px;
   border: 1px solid var(--border-strong);
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
 }
 
@@ -2406,7 +2683,7 @@ body {
 .settings-row [data-slot="switch-thumb"] {
   width: 12px;
   height: 12px;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: var(--muted);
 }
 
@@ -2433,7 +2710,7 @@ body {
 
 .help-doc h3 {
   margin: 18px 0 6px;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -2455,7 +2732,7 @@ body {
 
 .help-doc th {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.04em;
 }
@@ -2475,12 +2752,12 @@ body {
 }
 
 .prompt-description {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .prompt-details summary {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.02em;
 }
 
@@ -2507,15 +2784,15 @@ body {
 
 .command-list [data-slot="command-group-label"] {
   padding: 8px 8px 5px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
 }
 
 .command-list [data-slot="command-item"] {
-  min-height: 36px;
+  min-height: 32px;
   padding: 7px 8px 7px 6px;
   border-left: 2px solid transparent;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .command-list [data-slot="command-item"][data-highlighted] {
@@ -2535,14 +2812,14 @@ body {
 }
 
 .command-list .command-meta {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.01em;
 }
 
 .command-esc {
   border-color: var(--border);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 /* Undo and storage */
@@ -2551,7 +2828,7 @@ body {
   border: 1px solid var(--border-strong);
   background: var(--surface);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   box-shadow: none;
 }
 
@@ -2559,7 +2836,7 @@ body {
   border-color: var(--border);
   background: var(--surface-2);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .undo-action:hover {

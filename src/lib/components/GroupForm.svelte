@@ -24,12 +24,14 @@
   // svelte-ignore state_referenced_locally
   let title = $state(existing?.title ?? "")
   let nameError = $state("")
+  let formError = $state("")
 
   const nameInput = createInputController()
 
   function save(event: SubmitEvent) {
     event.preventDefault()
     nameError = ""
+    formError = ""
     if (!title.trim()) {
       nameError = "Enter a group name."
       nameInput.focus()
@@ -42,15 +44,17 @@
     }
     if (payload.groupId) {
       store.renameGroup(payload.groupId, title)
-    } else {
-      store.addGroup(title)
+    } else if (!store.addGroup(title)) {
+      formError =
+        "Couldn’t add this group. The board may have reached its limit."
+      return
     }
     onclose()
   }
 </script>
 
 <form class="dialog-form" novalidate onsubmit={save}>
-  <Field invalid={nameError ? true : undefined}>
+  <Field invalid={nameError || formError ? true : undefined}>
     <FieldLabel>Group name</FieldLabel>
     <Input
       controller={nameInput}
@@ -58,12 +62,15 @@
       onValueChange={(value) => {
         title = value
         nameError = ""
+        formError = ""
       }}
       autocomplete="off"
       placeholder="Work"
     />
     {#if nameError}
       <FieldError match>{nameError}</FieldError>
+    {:else if formError}
+      <FieldError match>{formError}</FieldError>
     {/if}
   </Field>
 

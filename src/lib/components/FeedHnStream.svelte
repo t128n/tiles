@@ -33,6 +33,14 @@
   </div>
 
   {#if stories.length > 0}
+    {#if feed.hnStatus === "error"}
+      <p class="row-wait" role="status">
+        Couldn’t refresh Hacker News. Showing older stories.
+        <Button class="row-retry" onclick={() => feed.refreshHn()}>
+          Try again
+        </Button>
+      </p>
+    {/if}
     <ul class="rows">
       {#each stories as story (story.id)}
         <li class="row">
@@ -74,7 +82,7 @@
       {/each}
     </ul>
   {:else if feed.hnStatus === "error"}
-    <p class="row-wait">
+    <p class="row-wait" role="status">
       Couldn’t load Hacker News.
       <Button class="row-retry" onclick={() => feed.refreshHn()}>
         Try again
@@ -88,6 +96,7 @@
             <span class="skeleton skeleton-title"></span>
             <span class="skeleton skeleton-meta"></span>
           </div>
+          <span class="row-pic skeleton"></span>
         </li>
       {/each}
     </ul>
