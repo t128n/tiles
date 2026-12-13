@@ -605,14 +605,57 @@ describe("tiles app", () => {
 
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
-    expect(await screen.findByText("A small library")).toBeInTheDocument()
+    expect(screen.getByText(/acme\/lib/)).toBeInTheDocument()
     expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /acme\/lib/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Lib 2.0/ })).toHaveAttribute(
       "href",
       "https://github.com/acme/lib/releases/tag/v2.0.0",
     )
     expect(
       screen.getByRole("heading", { name: "Pinned" }),
+    ).toBeInTheDocument()
+  })
+
+  test("renders board cells as pictures with names and one add cell per group", () => {
+    seed(seeded)
+    render(App)
+
+    const board = document.querySelector(".groups-column") as HTMLElement
+    const cell = within(board).getByRole("link", { name: "Open GitHub" })
+    expect(cell).not.toHaveTextContent("github.com")
+    expect(cell.querySelector("img, [data-letter]")).not.toBeNull()
+    expect(
+      within(board).getByRole("button", { name: "Add link to Pinned" }),
+    ).toBeInTheDocument()
+    expect(
+      within(board).getByRole("button", { name: "Add link to Work" }),
+    ).toBeInTheDocument()
+  })
+
+  test("shows placeholder rows while a stream loads", () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: ["acme"] }),
+    )
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    )
+    const { container } = render(App)
+
+    const hn = container.querySelector(
+      'section[aria-label="Hacker News"]',
+    ) as HTMLElement
+    expect(hn.querySelectorAll(".row-skeleton")).toHaveLength(8)
+    expect(within(hn).queryByRole("link")).toBeNull()
+  })
+
+  test("asks for GitHub owners instead of showing an empty stream", async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ githubOwners: [] }))
+    render(App)
+
+    expect(
+      await screen.findByText(/No GitHub accounts yet/),
     ).toBeInTheDocument()
   })
 
@@ -693,11 +736,9 @@ describe("tiles app", () => {
 
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
-    expect(
-      container.querySelector(
-        '.feed-stream[aria-labelledby="activity-github"] .feed-count',
-      ),
-    ).toHaveTextContent("1")
+    const github = container.querySelector('section[aria-label="GitHub"]')
+    expect(github).not.toBeNull()
+    expect(within(github as HTMLElement).getAllByRole("listitem")).toHaveLength(1)
 
     const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
     expect(refresh).toBeEnabled()
@@ -759,7 +800,9 @@ describe("tiles app", () => {
         within(palette).queryByRole("option", { name: /MDN/ }),
       ).not.toBeInTheDocument(),
     )
-    expect(document.querySelectorAll(".tile")).toHaveLength(3)
+    expect(
+      screen.getAllByRole("link", { name: /^Open (GitHub|MDN|Linear)$/ }),
+    ).toHaveLength(3)
   })
 
   test("asks before deleting a link and cancels safely", async () => {
@@ -913,9 +956,9 @@ describe("tiles app", () => {
 
     const links = screen.getAllByRole("link")
     expect(links.map((link) => link.textContent?.trim())).toEqual([
-      "Open GitHub github.com",
-      "Open MDN developer.mozilla.org",
-      "Open Linear linear.app",
+      "Open GitHub",
+      "Open MDN",
+      "Open Linear",
     ])
 
     const handle = screen.getByRole("button", { name: "Reorder GitHub" })
