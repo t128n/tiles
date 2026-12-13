@@ -9,8 +9,18 @@
     setSettingsStore,
     type AppActions,
     type SettingsRequest,
+    type HelpRequest,
+    type PaletteRequest,
   } from "./lib/context"
   import { exportBoard } from "./lib/backup"
+  import { resolveTilePayload } from "./lib/board"
+  import {
+    buildDeepLink,
+    isHelpTopicId,
+    isSettingsSectionId,
+    parseDeepLink,
+    type DeepLink,
+  } from "./lib/deeplink"
   import { createSettingsStore } from "./lib/settings.svelte"
   import { createPwaStore } from "./lib/pwa.svelte"
   import { createUpdatesStore } from "./lib/updates.svelte"
@@ -56,47 +66,232 @@
   const settingsDialog = createDialogController()
   const helpDialog = createDialogController()
   const bulkAddDialog = createDialogController<BulkAddPayload>()
+  const paletteDialog = createDialogController()
 
   let settingsRequest = $state<SettingsRequest | null>(null)
+  let helpRequest = $state<HelpRequest | null>(null)
+  let paletteRequest = $state<PaletteRequest | null>(null)
   let pendingBulk = $state<BulkAddPayload | null>(null)
   let updateResult = $state<UpdateResult | null>(null)
 
   // A reload after "Update now" comes back here: reopen Settings and say
   // whether the build changed. Passive update checks start at the same time.
+  // Deeplink shell: App is the only place hashes are written or applied.
+// Dialogs report open/close/nav changes through callbacks; `applying`
+  // suppresses those reports while an inbound route is being applied.
+  let applying = false
+  let lastHash = ""
+  let routeNonce = 0
+
+  function writeRoute(link: DeepLink, mode: "push" | "replace") {
+    const target = buildDeepLink(link)
+    if (window.location.hash === target) {
+      lastHash = target
+      return
+    }
+    if (mode === "push") history.pushState(null, "", target)
+    else history.replaceState(null, "", target)
+    lastHash = target
+  }
+
+  function clearRoute() {
+    const current = parseDeepLink(window.location.hash)
+    if (current && current.type !== "board") {
+      writeRoute({ type: "board" }, "replace")
+    } else {
+      lastHash = window.location.hash
+    }
+  }
+
+  function onDialogClosed(open: boolean) {
+    if (!applying && !open) clearRoute()
+  }
+
+  function closeDialogsExcept(except?: string) {
+    if (except !== "tile") tileDialog.close()
+    if (except !== "group") groupDialog.close()
+    if (except !== "bulk") bulkAddDialog.close()
+    if (except !== "settings") settingsDialog.close()
+    if (except !== "help") helpDialog.close()
+    if (except !== "palette") paletteDialog.close()
+  }
+
+  function openBulkRoute(payload: BulkAddPayload) {
+    writeRoute(
+      { type: "add-bulk", groupId: payload.groupId, seed: payload.seed },
+      "push",
+    )
+    bulkAddDialog.open({ payload })
+  }
+
+  function applyLink(link: DeepLink) {
+    if (store.loadError && link.type !== "board") return
+    applying = true
+    try {
+      switch (link.type) {
+        case "board":
+          closeDialogsExcept()
+          break
+        case "settings":
+          closeDialogsExcept("settings")
+          settingsRequest = { section: link.section }
+          settingsDialog.open()
+          break
+        case "help":
+          closeDialogsExcept("help")
+          helpRequest = { topic: link.topic, nonce: ++routeNonce }
+          helpDialog.open()
+          break
+        case "palette":
+          closeDialogsExcept("palette")
+          paletteRequest = { query: link.query, nonce: ++routeNonce }
+          break
+        case "add-link":
+          closeDialogsExcept("tile")
+          tileDialog.open({
+            payload: {
+              kind: "link",
+              groupId: link.groupId,
+              folderId: link.folderId,
+            },
+          })
+          break
+        case "add-folder":
+          closeDialogsExcept("tile")
+          tileDialog.open({
+            payload: { kind: "folder", groupId: link.groupId },
+          })
+          break
+        case "add-group":
+          closeDialogsExcept("group")
+          groupDialog.open({ payload: {} })
+          break
+        case "add-bulk":
+          closeDialogsExcept("bulk")
+          bulkAddDialog.open({
+            payload: { seed: link.seed, groupId: link.groupId },
+          })
+          break
+        case "edit-group": {
+          const group = store.board.groups.find(
+            (entry) => entry.id === link.groupId,
+          )
+          if (!group) {
+            closeDialogsExcept()
+            writeRoute({ type: "board" }, "replace")
+            break
+          }
+          closeDialogsExcept("group")
+          groupDialog.open({ payload: { groupId: link.groupId } })
+          break
+        }
+        case "edit-tile": {
+          const payload = resolveTilePayload(store.board, link.tileId)
+          if (!payload) {
+            closeDialogsExcept()
+            writeRoute({ type: "board" }, "replace")
+            break
+          }
+          closeDialogsExcept("tile")
+          tileDialog.open({ payload })
+          break
+        }
+      }
+    } finally {
+      applying = false
+    }
+  }
+
+  function applyCurrentHash() {
+    const hash = window.location.hash
+    if (hash === lastHash) return
+    lastHash = hash
+    const link = parseDeepLink(hash)
+    if (link) applyLink(link)
+  }
+
   onMount(() => {
     const detach = updates.attach()
     const result = consumeUpdateRequest()
     if (result) {
       updateResult = result
       settingsRequest = { section: "about" }
+    }
+    // A deeplink on the initial URL wins over the post-update About reopen;
+    // the update result still shows when About is opened later.
+    const link = parseDeepLink(window.location.hash)
+    if (link && link.type !== "board") {
+      lastHash = window.location.hash
+      applyLink(link)
+    } else if (result) {
+      writeRoute({ type: "settings", section: "about" }, "push")
       settingsDialog.open()
     }
-    return detach
+    window.addEventListener("popstate", applyCurrentHash)
+    window.addEventListener("hashchange", applyCurrentHash)
+    return () => {
+      detach()
+      window.removeEventListener("popstate", applyCurrentHash)
+      window.removeEventListener("hashchange", applyCurrentHash)
+    }
   })
 
   function openPendingBulk() {
     if (!pendingBulk) return
     const payload = pendingBulk
     pendingBulk = null
-    bulkAddDialog.open({ payload })
+    openBulkRoute(payload)
   }
 
   const actions: AppActions = {
-    openTile: (payload) => tileDialog.open({ payload }),
-    openGroup: (payload) => groupDialog.open({ payload }),
+    openTile: (payload) => {
+      writeRoute(
+        payload.tileId
+          ? { type: "edit-tile", tileId: payload.tileId }
+          : payload.kind === "link"
+            ? {
+                type: "add-link",
+                groupId: payload.groupId,
+                folderId: payload.folderId,
+              }
+            : { type: "add-folder", groupId: payload.groupId },
+        "push",
+      )
+      tileDialog.open({ payload })
+    },
+    openGroup: (payload) => {
+      writeRoute(
+        payload.groupId
+          ? { type: "edit-group", groupId: payload.groupId }
+          : { type: "add-group" },
+        "push",
+      )
+      groupDialog.open({ payload })
+    },
     openSettings: (section, forceCheck) => {
       settingsRequest = { section: section ?? null, forceCheck: forceCheck === true }
+      // No section: SettingsDialog reports the section it actually shows.
+      if (section && isSettingsSectionId(section)) {
+        writeRoute({ type: "settings", section }, "push")
+      }
       settingsDialog.open()
     },
     exportBoard: () => exportBoard(store),
-    openHelp: () => helpDialog.open(),
+    openHelp: (topic) => {
+      // No topic: HelpDialog reports the topic it actually shows.
+      if (topic && isHelpTopicId(topic)) {
+        writeRoute({ type: "help", topic }, "push")
+        helpRequest = { topic, nonce: ++routeNonce }
+      }
+      helpDialog.open()
+    },
     openBulkAdd: (seed, groupId) => {
       if (store.loadError) return
       if (tileDialog.isOpen()) {
         pendingBulk = { seed, groupId }
         return
       }
-      bulkAddDialog.open({ payload: { seed, groupId } })
+      openBulkRoute({ seed, groupId })
     },
     confirm: (payload) => confirmDialog.open({ payload }),
     ensureGroup: () => store.ensureGroup(),
@@ -136,12 +331,72 @@
 {/if}
 
 {#if !store.loadError}
-  <PaletteDialog />
+  <PaletteDialog
+    controller={paletteDialog}
+    request={paletteRequest}
+    onOpen={(query) => {
+      if (!applying) writeRoute({ type: "palette", query }, "push")
+    }}
+    onClose={() => onDialogClosed(false)}
+    onQueryChange={(query) => {
+      if (!applying && paletteDialog.isOpen()) {
+        writeRoute({ type: "palette", query }, "replace")
+      }
+    }}
+  />
 {/if}
-<TileDialog controller={tileDialog} onCloseComplete={openPendingBulk} />
-<GroupDialog controller={groupDialog} />
-<BulkAddDialog controller={bulkAddDialog} />
-<SettingsDialog controller={settingsDialog} {pwa} {updates} request={settingsRequest} updated={updateResult} />
-<HelpDialog controller={helpDialog} />
+<TileDialog
+  controller={tileDialog}
+  onCloseComplete={openPendingBulk}
+  onOpenChange={onDialogClosed}
+/>
+<GroupDialog controller={groupDialog} onOpenChange={onDialogClosed} />
+<BulkAddDialog controller={bulkAddDialog} onOpenChange={onDialogClosed} />
+<SettingsDialog
+  controller={settingsDialog}
+  {pwa}
+  {updates}
+  request={settingsRequest}
+  updated={updateResult}
+  onOpenChange={(open, section) => {
+    if (applying) return
+    if (open) {
+      writeRoute(
+        {
+          type: "settings",
+          section: isSettingsSectionId(section) ? section : "general",
+        },
+        "push",
+      )
+    } else {
+      clearRoute()
+    }
+  }}
+  onSectionChange={(section) => {
+    if (!applying && settingsDialog.isOpen() && isSettingsSectionId(section)) {
+      writeRoute({ type: "settings", section }, "replace")
+    }
+  }}
+/>
+<HelpDialog
+  controller={helpDialog}
+  request={helpRequest}
+  onOpenChange={(open, topic) => {
+    if (applying) return
+    if (open) {
+      writeRoute(
+        { type: "help", topic: isHelpTopicId(topic) ? topic : "getting-started" },
+        "push",
+      )
+    } else {
+      clearRoute()
+    }
+  }}
+  onTopicChange={(topic) => {
+    if (!applying && helpDialog.isOpen()) {
+      writeRoute({ type: "help", topic }, "replace")
+    }
+  }}
+/>
 <ConfirmDialog controller={confirmDialog} />
 

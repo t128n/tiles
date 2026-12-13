@@ -37,3 +37,7 @@ Links you have already opened are dimmed, so the unread ones stand out.
 ## Settings
 
 <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, AI, Data and About: the search engine, link target and GitHub owners; the theme; the chat provider and the TL;DR prompts; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
+
+## Deeplinks
+
+Dialogs put their address in the URL after `#`, so you can bookmark or copy a link straight to them: `#/settings/data`, `#/help/keyboard`, `#/palette?q=git`, `#/add/link?group=…`, `#/add/bulk?seed=…` (opens Add links prefilled, never submits), `#/edit/group/…` and `#/edit/tile/…`, where `…` is the group's or tile's id. Opening a dialog adds the link to your history, switching sections inside Settings or Help updates it in place, and closing the dialog clears it, so the browser Back button closes an open dialog. Actions such as export, reset and import are never behind a link; their Settings pages are.

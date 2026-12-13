@@ -13,16 +13,20 @@
 
   interface Props {
     controller: DialogController<GroupPayload>
+    onOpenChange?: (open: boolean) => void
   }
 
-  let { controller }: Props = $props()
+  let { controller, onOpenChange }: Props = $props()
 
   function dialogTitle(payload: GroupPayload | undefined): string {
     return payload?.groupId ? "Edit group" : "New group"
   }
 </script>
 
-<Dialog controller={controller}>
+<Dialog
+  controller={controller}
+  onOpenChange={(isOpen) => onOpenChange?.(isOpen)}
+>
   <DialogBackdrop />
   <DialogContent class="dialog dialog-small">
     {#snippet children(state: DialogContentState<GroupPayload>)}

@@ -5,6 +5,7 @@ import type {
   Group,
   LinkTile,
   Tile,
+  TilePayload,
 } from "./types"
 import { normalizeUrl, titleFromUrl } from "./url"
 
@@ -172,6 +173,35 @@ export function findFolder(
   for (const group of groups) {
     for (const tile of group.tiles) {
       if (tile.id === folderId && tile.kind === "folder") return tile
+    }
+  }
+  return null
+}
+
+/**
+ * Resolve any tile or folder-link id to the payload its edit dialog needs,
+ * or null when the id is not on the board. Used by `#/edit/tile/<id>`.
+ */
+export function resolveTilePayload(
+  board: Board,
+  tileId: string,
+): TilePayload | null {
+  for (const group of board.groups) {
+    for (const tile of group.tiles) {
+      if (tile.id === tileId) {
+        return { kind: tile.kind, groupId: group.id, tileId: tile.id }
+      }
+      if (tile.kind === "folder") {
+        const link = tile.links.find((entry) => entry.id === tileId)
+        if (link) {
+          return {
+            kind: "link",
+            groupId: group.id,
+            folderId: tile.id,
+            tileId: link.id,
+          }
+        }
+      }
     }
   }
   return null
