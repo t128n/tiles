@@ -4,7 +4,7 @@
   import type { FeedData } from "../feedData.svelte"
   import { formatStars } from "../feedMeta"
   import type { GithubItem } from "../github"
-  import { githubRowMeta } from "../feedRow"
+  import { collapseSameDayReleases, githubRowMeta } from "../feedRow"
   import AiLink from "./AiLink.svelte"
   import FeedRefresh from "./FeedRefresh.svelte"
 
@@ -16,10 +16,11 @@
 
   const settings = getSettingsStore()
 
-  const LIMIT = 12
   const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
 
-  const items = $derived(feed.githubItems.slice(0, LIMIT))
+  const items = $derived(collapseSameDayReleases(feed.githubItems))
+
+  let sentinel = $state<HTMLDivElement | null>(null)
 
   function templateFor(item: GithubItem): string {
     return item.kind === "release"
@@ -27,11 +28,9 @@
       : settings.value.aiPrompts.repo
   }
 
-  /** A repository's link and title are its name; show the full `owner/repo`. */
+  /** The repository is the headline; the release name sits in the meta line. */
   function titleOf(item: GithubItem): string {
-    return item.kind === "repository" && item.title === item.repo
-      ? `${item.owner}/${item.repo}`
-      : item.title
+    return `${item.owner}/${item.repo}`
   }
 
   function avatarFor(item: GithubItem): string {
@@ -42,7 +41,81 @@
     const image = event.currentTarget as HTMLImageElement | null
     if (image) image.hidden = true
   }
+
+  // Re-armed whenever the item count changes: a fresh observer reports the
+  // sentinel's current intersection immediately, so extension keeps chaining
+  // while the sentinel stays near the viewport instead of stalling after a
+  // tranche that added only a few rows.
+  $effect(() => {
+    void feed.githubItems.length
+    void feed.githubExtending
+    const target = sentinel
+    if (!target || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void feed.loadMoreGithub()
+        }
+      },
+      { rootMargin: "400px" },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  })
 </script>
+
+{#snippet rowPic(item: GithubItem)}
+  <img
+    class="row-pic"
+    src={avatarFor(item)}
+    alt=""
+    width="72"
+    height="72"
+    loading="lazy"
+    decoding="async"
+    onerror={hideAvatar}
+  />
+{/snippet}
+
+{#snippet rowItem(item: GithubItem)}
+  {@const meta = githubRowMeta(item)}
+  <li class="row">
+    <div class="row-text">
+      <a
+        class="row-title"
+        href={item.url}
+        target={feed.newTab ? "_blank" : undefined}
+        rel={feed.newTab ? "noreferrer" : undefined}
+      >
+        {titleOf(item)}
+      </a>
+      <p class="row-meta">
+        {#if meta.label}
+          <span class="row-repo">{meta.label}</span>
+          <span class="row-sep" aria-hidden="true">·</span>
+        {/if}
+        <span>{meta.age}</span>
+        {#if feed.starsFor(item) > 0}
+          <span class="row-sep" aria-hidden="true">·</span>
+          <span
+            class="row-stars"
+            aria-label={`${feed.starsFor(item)} stars`}
+          >
+            ★ {formatStars(feed.starsFor(item))}
+          </span>
+        {/if}
+        <span class="row-ai">
+          <span class="row-sep" aria-hidden="true">·</span>
+          <AiLink
+            template={templateFor(item)}
+            variables={githubVariables(item)}
+          />
+        </span>
+      </p>
+    </div>
+    {@render rowPic(item)}
+  </li>
+{/snippet}
 
 <section class="stream dashboard-stream" aria-label="GitHub" aria-busy={feed.githubStatus === "loading"}>
   <div class="stream-head">
@@ -61,49 +134,7 @@
   {:else if items.length > 0}
     <ul class="rows">
       {#each items as item (item.id)}
-        <li class="row">
-          <div class="row-text">
-            <a
-              class="row-title"
-              href={item.url}
-              target={feed.newTab ? "_blank" : undefined}
-              rel={feed.newTab ? "noreferrer" : undefined}
-            >
-              {titleOf(item)}
-            </a>
-            <p class="row-meta">
-              <span class="row-repo">{githubRowMeta(item).repo}</span>
-              <span class="row-sep" aria-hidden="true">·</span>
-              <span>{githubRowMeta(item).age}</span>
-              {#if feed.starsFor(item) > 0}
-                <span class="row-sep" aria-hidden="true">·</span>
-                <span
-                  class="row-stars"
-                  aria-label={`${feed.starsFor(item)} stars`}
-                >
-                  ★ {formatStars(feed.starsFor(item))}
-                </span>
-              {/if}
-              <span class="row-ai">
-                <span class="row-sep" aria-hidden="true">·</span>
-                <AiLink
-                  template={templateFor(item)}
-                  variables={githubVariables(item)}
-                />
-              </span>
-            </p>
-          </div>
-          <img
-            class="row-pic"
-            src={avatarFor(item)}
-            alt=""
-            width="72"
-            height="72"
-            loading="lazy"
-            decoding="async"
-            onerror={hideAvatar}
-          />
-        </li>
+        {@render rowItem(item)}
       {/each}
     </ul>
   {:else if feed.githubStatus === "error"}
@@ -119,10 +150,18 @@
         </li>
       {/each}
     </ul>
-  {:else if feed.githubErrors.length === 0}
+  {:else if feed.githubErrors.length === 0 && !feed.githubHasMore}
     <p class="row-wait">
       Nothing recent. Follow an account in Settings → General.
     </p>
+  {/if}
+
+  {#if feed.githubExtending}
+    <p class="row-wait" role="status">Loading more…</p>
+  {/if}
+
+  {#if feed.githubHasMore}
+    <div bind:this={sentinel} class="stream-sentinel" aria-hidden="true"></div>
   {/if}
 
   {#if feed.githubErrors.length > 0}
@@ -140,6 +179,10 @@
 
   .row-stars {
     font-variant-numeric: tabular-nums;
+  }
+
+  .stream-sentinel {
+    height: 1px;
   }
 
   :global(.row-pic[hidden]) {
