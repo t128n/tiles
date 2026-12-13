@@ -258,6 +258,79 @@ describe("AI deep links", () => {
     ).toBe("TL;DR — copies the prompt and opens Duck.ai")
   })
 
+  test("accepts single-token links in the shapes providers use", () => {
+    expect(validCustomUrl("http://example.com/?q={{ prompt }}")).toBeNull()
+    expect(validCustomUrl("https://example.com/ask/{{ prompt }}")).toBeNull()
+    expect(
+      validCustomUrl(
+        "https://ai.example.com:8443/search?text={{ prompt }}&lang=en",
+      ),
+    ).toBeNull()
+    // A percent-encoded space in a query prefix is the valid spelling.
+    expect(
+      validCustomUrl("https://example.com/?q=hello%20world%20{{ prompt }}"),
+    ).toBeNull()
+  })
+
+  test("rejects a custom deep link with the token more than once", () => {
+    expect(
+      validCustomUrl(
+        "https://example.com/?q={{ prompt }}&again={{ prompt }}",
+      ),
+    ).toBe("The link must contain {{ prompt }} only once.")
+  })
+
+  test("rejects literal whitespace anywhere outside the token", () => {
+    // Asserting the whitespace message (not the http(s) one) pins the
+    // explicit guard running before `new URL`, whose leniency differs per
+    // engine (Chrome accepts a space in the host; Node/Bun throw).
+    const whitespace = "The link must not contain whitespace."
+    expect(validCustomUrl("https://exa mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\tmple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\u00a0mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\u3000mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    // Literal space in the query is rejected too: the substituted prompt is
+    // percent-encoded, so a query prefix must spell its spaces as %20.
+    expect(
+      validCustomUrl("https://example.com/?q=hello world {{ prompt }}"),
+    ).toBe(whitespace)
+  })
+
+  test("substitutes every token in a stored double-token link", async () => {
+    // The validator rejects this link; buildAiLink still fully substitutes
+    // a link saved before that tightening so no literal token leaks.
+    const link = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://example.com/?q={{ prompt }}&again={{ prompt }}",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables({ ...release, kind: "repository" }),
+    })
+    expect(link.error).toBeNull()
+    expect(link.href).not.toContain("{{ prompt }}")
+    const again = new URL(link.href).searchParams.get("again") ?? ""
+    expect(again).toContain("**Bottom line**")
+  })
+
+  test("errors instead of opening a space-bearing host from a stored link", async () => {
+    const link = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://exa mple.com/?q={{ prompt }}",
+      template: DEFAULT_AI_PROMPTS.hn,
+      variables: hnVariables(story),
+    })
+    expect(link.error).toBe("The deep link is not an http(s) URL.")
+    expect(link.href).not.toContain("%20mple")
+    expect(link.copyPrompt).toBe(true)
+  })
+
   test("reads the release tag and compares only for releases", () => {
     expect(releaseTag("https://github.com/acme/lib/releases/tag/v2.0.0")).toBe(
       "v2.0.0",

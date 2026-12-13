@@ -257,8 +257,11 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
 
   if (!hasToken) return fallback
 
-  const href = template.replace(PROMPT_TOKEN, encodeURIComponent(prompt))
-  if (!isHttpUrl(href)) {
+  // Defense in depth for links saved before validation tightened: substitute
+  // every token so no literal placeholder leaks, and let the explicit
+  // whitespace guard (not parser leniency) reject a space-bearing host.
+  const href = template.replaceAll(PROMPT_TOKEN, encodeURIComponent(prompt))
+  if (whitespacePattern.test(href) || !isHttpUrl(href)) {
     return {
       ...fallback,
       href: provider.url,
@@ -268,6 +271,23 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
   }
 
   return { href, prompt, copyPrompt: !provider.prefill, error: null }
+}
+
+/**
+ * Literal whitespace anywhere in a link (ASCII plus Unicode spaces such as
+ * NBSP and the ideographic space), listed explicitly like the `\s` guard in
+ * `looksLikeUrl` (url.ts). `new URL` leniency differs per engine — Chrome
+ * accepts a space in the host and percent-encodes it into a dead host — so
+ * rejection must not hinge on the parser throwing. The token is stripped
+ * before testing: its internal space is legitimate and the substituted
+ * prompt is percent-encoded, so no valid link needs a literal space
+ * elsewhere (use `%20` in a query prefix instead).
+ */
+const whitespacePattern =
+  /[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/
+
+function hasWhitespaceOutsideToken(value: string): boolean {
+  return whitespacePattern.test(value.split(PROMPT_TOKEN).join(""))
 }
 
 /**
@@ -299,8 +319,15 @@ function isHttpUrl(value: string): boolean {
 export function validCustomUrl(value: string): string | null {
   const trimmed = value.trim()
   if (!trimmed) return "Add a deep link for the custom provider."
-  if (!trimmed.includes(PROMPT_TOKEN)) {
+  const tokenCount = trimmed.split(PROMPT_TOKEN).length - 1
+  if (tokenCount === 0) {
     return `The link must contain ${PROMPT_TOKEN}.`
+  }
+  if (tokenCount > 1) {
+    return `The link must contain ${PROMPT_TOKEN} only once.`
+  }
+  if (hasWhitespaceOutsideToken(trimmed)) {
+    return "The link must not contain whitespace."
   }
   if (!isHttpUrl(trimmed.replace(PROMPT_TOKEN, "prompt"))) {
     return "The link must be an http or https URL."
