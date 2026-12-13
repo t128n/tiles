@@ -20,13 +20,13 @@
     CommandEmpty,
     CommandGroup,
     CommandGroupLabel,
-    CommandInput,
     CommandItem,
     CommandItemIcon,
     CommandItemText,
     CommandList,
     CommandSeparator,
   } from "@ui-sdk/svelte/command"
+  import PaletteSearchInput from "./PaletteSearchInput.svelte"
   import {
     Dialog,
     DialogBackdrop,
@@ -41,6 +41,7 @@
     getSettingsStore,
     type PaletteRequest,
   } from "../context"
+  import { matchesPaletteQuery, parsePaletteQuery } from "../search/keywords"
   import { resolveQuery } from "../search/route"
   import { collectLinks } from "../palette"
   import { SEARCH_ENGINES, looksLikeUrl, navigate, normalizeUrl } from "../url"
@@ -71,8 +72,15 @@
 
   const groups = $derived(store.board.groups)
   const links = $derived(collectLinks(store.board))
-  const trimmed = $derived(query.trim())
-  const resolution = $derived(resolveQuery(query, settings.value))
+  const groupNames = $derived(groups.map((group) => group.title))
+  const hosts = $derived([...new Set(links.map((link) => link.host))])
+  const folders = $derived(
+    [...new Set(links.flatMap((link) => (link.folder ? [link.folder] : [])))],
+  )
+  // Keyword filters (`in:`/`host:`/`folder:`) narrow the list; the residual
+  // free text alone drives web search, addresses and the calculator.
+  const trimmed = $derived(parsePaletteQuery(query).residual)
+  const resolution = $derived(resolveQuery(trimmed, settings.value))
   const address = $derived(looksLikeUrl(trimmed) && normalizeUrl(trimmed) !== null)
   const engine = $derived(
     SEARCH_ENGINES.find((entry) => entry.value === settings.value.searchEngine) ??
@@ -216,22 +224,14 @@
     item: { value?: string; label: string; keywords?: string[] },
     search: string,
   ): boolean {
-    if (item.value === "web") return true
-    const needle = search.trim().toLowerCase()
-    if (!needle) return true
-    if (item.label.toLowerCase().includes(needle)) return true
-    return (
-      item.keywords?.some((keyword) =>
-        keyword.toLowerCase().includes(needle),
-      ) ?? false
-    )
+    return matchesPaletteQuery(item, search)
   }
 
   function typing(target: EventTarget | null): boolean {
     return (
       target instanceof Element &&
       !!target.closest(
-        "input, textarea, select, [contenteditable='true'], [role='textbox']",
+        "input, textarea, select, rich-input, [contenteditable='true'], [role='textbox']",
       )
     )
   }
@@ -304,10 +304,13 @@
     >
       <div class="command-input-row">
         <SearchIcon aria-hidden="true" />
-        <CommandInput
+        <PaletteSearchInput
           id="tiles-palette-input"
           aria-label="Search tiles, the web, or run a command"
           placeholder="Search tiles, the web, or run a command"
+          groups={groupNames}
+          {hosts}
+          {folders}
         />
         <kbd class="command-esc" aria-hidden="true">esc</kbd>
       </div>
@@ -343,7 +346,15 @@
             {#each links as link (link.id)}
               <CommandItem
                 value={`link:${link.id}`}
-                keywords={[link.url, link.group, link.folder ?? ""]}
+                keywords={[
+                  link.url,
+                  link.group,
+                  link.folder ?? "",
+                  link.host,
+                  `group:${link.group}`,
+                  `host:${link.host}`,
+                  ...(link.folder ? [`folder:${link.folder}`] : []),
+                ]}
               >
                 <CommandItemIcon>
                   <LinkIcon aria-hidden="true" />
@@ -421,7 +432,10 @@
           <CommandGroup>
             <CommandGroupLabel>Groups</CommandGroupLabel>
             {#each groups as group (group.id)}
-              <CommandItem value={`group:${group.id}`}>
+              <CommandItem
+                value={`group:${group.id}`}
+                keywords={[group.title, `group:${group.title}`]}
+              >
                 <CommandItemIcon>
                   <FolderIcon aria-hidden="true" />
                 </CommandItemIcon>

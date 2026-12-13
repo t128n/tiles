@@ -10,6 +10,17 @@ globalThis.__UI_SDK_STRICT__ = true
 
 HTMLElement.prototype.showPopover = function () {}
 HTMLElement.prototype.hidePopover = function () {}
+// jsdom's ElementInternals lacks setFormValue, which <rich-input> calls.
+const attachInternals = HTMLElement.prototype.attachInternals
+if (attachInternals) {
+  HTMLElement.prototype.attachInternals = function (this: HTMLElement) {
+    const internals = attachInternals.call(this)
+    if (typeof internals.setFormValue !== "function") {
+      internals.setFormValue = () => {}
+    }
+    return internals
+  } as typeof HTMLElement.prototype.attachInternals
+}
 Element.prototype.getAnimations = () => []
 Element.prototype.scrollIntoView = function () {}
 Element.prototype.checkVisibility = () => true

@@ -1940,6 +1940,12 @@ body {
   padding: 0;
   overflow: hidden;
   border-radius: 0;
+  /* Anchored near the top, not centred: filtering shrinks the list, and a
+     centred dialog would jump the search field up and down with it. The
+     field stays put; the dialog grows downward from it. */
+  margin-top: 12dvh;
+  margin-bottom: auto;
+  max-height: calc(100dvh - 12dvh - 16px);
 }
 
 .command-dialog [data-slot="command"] {
@@ -1986,6 +1992,52 @@ body {
 
 .command-input-row [data-slot="command-input"]::placeholder {
   color: var(--muted);
+}
+
+/* The palette field is a <rich-input> in Command clothing: borderless in
+   its row, ink-derived highlights, square corners like the rest of the app. */
+.palette-search-input {
+  display: contents;
+}
+
+.command-input-row rich-input {
+  --ri-input-bg: transparent;
+  --ri-input-border: transparent;
+  --ri-input-radius: 0;
+  --ri-primary: var(--text);
+  --ri-focus-ring: transparent;
+  --ri-placeholder-color: var(--muted);
+  --ri-icon-color: var(--muted);
+  --ri-keyword-color: light-dark(#c15f3c, #d97757);
+  --ri-operator-color: light-dark(#c15f3c, #d97757);
+  --ri-combinator-color: var(--muted);
+  --ri-delimiter-color: var(--muted);
+  --ri-invalid-color: var(--danger);
+  --ri-popover-bg: var(--surface-raised);
+  --ri-popover-border: var(--border);
+  --ri-popover-radius: 0;
+  --ri-popover-shadow: none;
+  --ri-header-bg: var(--surface-raised);
+  --ri-header-color: var(--muted);
+  --ri-item-title-color: var(--text);
+  --ri-item-desc-color: var(--muted);
+  --ri-item-active-bg: var(--surface-2);
+  --ri-item-selected-bg: var(--surface-2);
+  --ri-clear-color: var(--muted);
+}
+
+.command-input-row rich-input::part(control) {
+  padding: 0 6px;
+}
+
+.command-input-row rich-input::part(input) {
+  padding: 0;
+  font-size: inherit;
+}
+
+.command-input-row rich-input::part(icon),
+.command-input-row rich-input::part(clear-button) {
+  display: none;
 }
 
 .command-esc {

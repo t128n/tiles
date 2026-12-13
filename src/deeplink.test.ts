@@ -36,6 +36,14 @@ function seed() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded))
 }
 
+/** Typing must target the palette field's shadow input, not its rich-input host. */
+function paletteSearchField(palette: HTMLElement) {
+  const host = within(palette).getByLabelText(
+    "Search tiles, the web, or run a command",
+  )
+  return host.shadowRoot?.querySelector("input") ?? host
+}
+
 beforeEach(() => {
   localStorage.clear()
   history.replaceState(null, "", "/")
@@ -192,12 +200,9 @@ describe("deeplinks", () => {
     const palette = await screen.findByRole("dialog", {
       name: "Search and commands",
     })
-    const input = within(palette).getByLabelText(
-      "Search tiles, the web, or run a command",
-    )
     await waitFor(() => expect(location.hash).toBe("#/palette?q=g"))
 
-    await user.type(input, "i")
+    await user.type(paletteSearchField(palette), "i")
     await waitFor(() => expect(location.hash).toBe("#/palette?q=gi"))
   })
 })
