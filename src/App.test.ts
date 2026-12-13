@@ -605,14 +605,136 @@ describe("tiles app", () => {
 
     expect(await screen.findByText("A front page story")).toBeInTheDocument()
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
-    expect(await screen.findByText("A small library")).toBeInTheDocument()
+    expect(screen.getByText(/acme\/lib/)).toBeInTheDocument()
     expect(screen.getByText("★ 2.7k")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /acme\/lib/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Lib 2.0/ })).toHaveAttribute(
       "href",
       "https://github.com/acme/lib/releases/tag/v2.0.0",
     )
     expect(
       screen.getByRole("heading", { name: "Pinned" }),
+    ).toBeInTheDocument()
+  })
+
+  test("renders board cells as pictures with names and one add cell per group", () => {
+    seed(seeded)
+    render(App)
+
+    const board = screen.getByRole("region", { name: "Board" })
+    const cell = within(board).getByRole("link", { name: "Open GitHub" })
+    expect(cell).not.toHaveTextContent("github.com")
+    expect(cell.querySelector("img, [data-letter]")).not.toBeNull()
+    expect(
+      within(board).getByRole("button", { name: "Add link to Pinned" }),
+    ).toBeInTheDocument()
+    expect(
+      within(board).getByRole("button", { name: "Add link to Work" }),
+    ).toBeInTheDocument()
+  })
+
+  test("marks a stream busy and keeps its rows empty while it loads", () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: ["acme"] }),
+    )
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(hn).toHaveAttribute("aria-busy", "true")
+    expect(within(hn).queryByRole("link")).toBeNull()
+  })
+
+  test("tells Hacker News apart from a broken fetch with one quiet line", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    expect(
+      await within(hn).findByText(/Couldn’t load Hacker News/),
+    ).toBeInTheDocument()
+    expect(hn).toHaveAttribute("aria-busy", "false")
+    expect(
+      within(hn).getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument()
+  })
+
+  test("stops each stream at its row cap", async () => {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({ githubOwners: ["acme"] }),
+    )
+    const nowIso = new Date().toISOString()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes("/releases")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              releases: [
+                { tag: "v1.0.0", name: "Lib 1.0", publishedAt: nowIso },
+              ],
+            }),
+          }
+        }
+        if (url.includes("ungh.cc")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              repos: Array.from({ length: 15 }, (_, index) => ({
+                repo: `acme/lib${index}`,
+                createdAt: "2020-01-01T00:00:00Z",
+                pushedAt: nowIso,
+              })),
+            }),
+          }
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            hits: Array.from({ length: 25 }, (_, index) => ({
+              objectID: String(index),
+              title: `Story ${index}`,
+              url: `https://example.com/${index}`,
+              points: 10,
+              num_comments: 2,
+              created_at_i: 1_764_000_000,
+            })),
+          }),
+        }
+      }),
+    )
+    render(App)
+
+    const hn = screen.getByRole("region", { name: "Hacker News" })
+    await waitFor(() =>
+      expect(within(hn).getAllByRole("listitem")).toHaveLength(18),
+    )
+    // The tracker reads releases for the eight most recently pushed repos,
+    // so the GitHub column is capped by that, not only by its twelve rows.
+    const github = screen.getByRole("region", { name: "GitHub" })
+    await waitFor(() =>
+      expect(within(github).getAllByRole("listitem")).toHaveLength(8),
+    )
+  })
+
+  test("asks for GitHub owners instead of showing an empty stream", async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ githubOwners: [] }))
+    render(App)
+
+    expect(
+      await screen.findByText(/No GitHub accounts yet/),
     ).toBeInTheDocument()
   })
 
@@ -693,11 +815,9 @@ describe("tiles app", () => {
 
     expect(await screen.findByText(/Lib 2.0/)).toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
-    expect(
-      container.querySelector(
-        '.feed-stream[aria-labelledby="activity-github"] .feed-count',
-      ),
-    ).toHaveTextContent("1")
+    const github = container.querySelector('section[aria-label="GitHub"]')
+    expect(github).not.toBeNull()
+    expect(within(github as HTMLElement).getAllByRole("listitem")).toHaveLength(1)
 
     const refresh = screen.getByRole("button", { name: "Refresh GitHub" })
     expect(refresh).toBeEnabled()
@@ -759,7 +879,9 @@ describe("tiles app", () => {
         within(palette).queryByRole("option", { name: /MDN/ }),
       ).not.toBeInTheDocument(),
     )
-    expect(document.querySelectorAll(".tile")).toHaveLength(3)
+    expect(
+      screen.getAllByRole("link", { name: /^Open (GitHub|MDN|Linear)$/ }),
+    ).toHaveLength(3)
   })
 
   test("asks before deleting a link and cancels safely", async () => {
@@ -913,9 +1035,9 @@ describe("tiles app", () => {
 
     const links = screen.getAllByRole("link")
     expect(links.map((link) => link.textContent?.trim())).toEqual([
-      "Open GitHub github.com",
-      "Open MDN developer.mozilla.org",
-      "Open Linear linear.app",
+      "Open GitHub",
+      "Open MDN",
+      "Open Linear",
     ])
 
     const handle = screen.getByRole("button", { name: "Reorder GitHub" })

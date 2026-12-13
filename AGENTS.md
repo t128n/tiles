@@ -28,23 +28,24 @@ bun run build
 - URLs are http or https only.
 - The old `tiles_app_data` key is deliberately not imported.
 - The folder hierarchy is one level deep.
-- The dashboard has no header. The board is the first of three equal workspace columns on a 72-column grid, taking 24 of 72 spans (three tiles per row). The `tiles` wordmark is a fixed bottom-right watermark.
-- Add link lives in the invisible ghost cell at the end of each group (`Add link to <group>`) and in the command palette. Do not reintroduce a header Add button.
+- The dashboard has no header. The board is the first of three equal workspace columns: one third board, two thirds feed. A board cell is a 72px site picture with the tile name under it, two lines at most, grouped under an 11px uppercase group label with no rule; the tile menu and drag handle appear on hover and on focus only. The `tiles` wordmark is a fixed bottom-right watermark.
+- Add link lives in a dashed 72px cell with a single `#ff6600` plus at the end of each group (`Add link to <group>`) and in the command palette. Do not reintroduce a header Add button and do not give the add cell a text label.
 - One palette holds search and commands: typing outside a field, `/`, Ctrl/Cmd+F and Ctrl/Cmd+K open it. It lists matching tiles, a web search for the query and commands, and never filters the board behind it.
 - Site icons try `/apple-touch-icon.png`, `/favicon.ico`, `/assets/favicon.ico`, then a letter tile. No favicon resolver or third-party icon service.
 - The activity feed's Hacker News stream is the front page, read directly from the CORS-open Algolia API (`https://hn.algolia.com/api/v1/search?tags=front_page`). Do not reintroduce feed parsing, a feed worker, a proxy or a list of user feeds.
 - Hacker News and GitHub are always on: there are no experiment ids, toggles or gating for either stream. `Settings.githubOwners` holds the owners; an empty list points the stream at Settings → General. Search helpers live in `src/lib/search/` (calculator, paste parsing, routing); there is no experiments registry and no `Settings.experiments`.
-- The workspace is three equal columns on desktop: tiles board | Hacker News | GitHub (`repeat(3, minmax(0, 1fr))`, gap 28px). Below 1100px the board spans the top and streams sit side by side below it; below 700px they stack. One page scroll only.
+- The workspace is three equal columns on desktop: board | Hacker News | GitHub (`repeat(3, minmax(0, 1fr))`, gap 28px). The page does not scroll on desktop: the shell is `100dvh`, and the board and each stream column are their own scroll containers (`overflow-y: auto`, `overscroll-behavior: contain`). Below 1100px the board spans the top with a 38vh cap and the streams sit side by side; below 700px everything stacks and the page scrolls again. This replaced the old one-page-scroll rule: nothing is sticky now, so column bottoms can no longer drift apart.
 - The empty board is a left-aligned editorial landing in the board column: mono kicker, display headline, one sentence, an ink primary action, a text link and a square ink-and-paper pixel mark. It never duplicates the stream headers.
 - Feed links use the browser's `:visited` for their read state: the row takes a `--surface-2` background and the title drops to the dim `--read` colour. `:visited` cannot animate or dim through opacity, so the difference is colour, not weight.
 - Bulk paste and the calculator write nothing outside `BoardStore.addLinks`; that method commits once and keeps one undo snapshot for the whole batch.
+- A stream row is a 17/20 700 headline, one 14/18 meta line and a 72px picture on the right, separated by 1px hairlines: Hacker News rows use the site icon, GitHub rows the owner avatar from `https://github.com/<owner>.png`. There is no separate source line, no per-stream badge and no stream count. Do not add an og:image resolver, a proxy or any third-party metadata service.
 - The GitHub tracker reads ungh.cc: one repository list per owner plus releases
   for the eight most recently pushed repositories, 30-day window, ten-minute
   cache under `tiles:github:v1`, owners capped at ten. Only the newest release of
   each repository is listed (`latestPerRepo`). See
   `docs/adrs/0002-github-tracker-uses-ungh.md`. Do not go back to the public
   events feed; it is too sparse to fill the panel.
-- `--accent`, `--accent-hover`, `--focus` and `--ring-soft` are ink-derived; `--danger` is the only red. Primary and destructive actions are ink fill with paper text; do not use rust for links, marks, underlines or focus.
+- `--accent`, `--accent-hover`, `--focus` and `--ring-soft` are ink-derived; `--danger` is the only red. Primary and destructive actions are ink fill with paper text; do not use rust for links, marks, underlines or focus. The one warm colour on the dashboard is `#ff6600`, and only as the add cell's plus.
 - The feed's TL;DR links open the provider chosen in Settings → AI, Duck.ai by default, with a prompt rendered by knap. A provider is a deep link with `{{ prompt }}`; ChatGPT, Claude, Mistral and Perplexity prefill their composer, Gemini, Copilot, Grok and a custom link without the placeholder get the prompt copied instead. All three prompts share one bottom-line-first skeleton and stay editable in Settings → AI, so keep their defaults aligned.
 - The settings dialog is a two-pane modal (search, sidebar sections, card rows) with General, Appearance, AI, Data and About. Keep new settings as rows with a label and a one-line description; no experimental or feature-toggle rows. Settings and help share the `.panel-*` layout classes; settings-only parts stay in `.settings-*`.
 - User documentation is `docs/user/*.md`, imported with `?help`. The `tiles-user-docs` Vite plugin compiles it to HTML at build time with satteri, so no Markdown parser or raw Markdown ships to the browser. Help is the only home for browser setup instructions; the README links to it.
@@ -70,7 +71,7 @@ bun run build
 - `src/lib/github.ts` - ungh repository and release fetch, mapping and the ten-minute cache.
 - `src/lib/components/ActivityFeed.svelte` - host for the always-on Hacker News and GitHub columns; `FeedHnStream.svelte` and `FeedGithubStream.svelte` are the streams, `FeedRefresh.svelte` the refresh control.
 - `src/lib/feedData.svelte.ts` - the feed's independent HN and GitHub loaders, owner changes and ungh repository metadata. `src/lib/feedMeta.ts` - star formatting. `src/lib/ai.ts` - provider deep links, the default knap prompts and the variables each stream offers; `components/AiLink.svelte` renders one TL;DR link.
-- The page is the only scroll container. The board and feed columns are static; do not bring back `position: sticky`, a `100vh` max-height or an inner scrollbar on `.feed-stream`, because the scroll levels drift apart at the bottom.
+- Each dashboard column scrolls itself inside the fixed shell; nothing is sticky. The old rule made the page the only scroll container to stop the columns' bottoms drifting apart, and it was replaced by per-column scroll with `overscroll-behavior: contain`. Below 700px the page scrolls again and the columns stop scrolling.
 - `src/lib/components/PaletteDialog.svelte` - the single search and command palette.
 - `src/lib/components/BulkAddDialog.svelte` and `BulkAddForm.svelte` - bulk paste.
 - `landing/` - plain HTML marketing page served at `/tiles/`; the app lives at `/tiles/app/` and builds into `dist/app/`.

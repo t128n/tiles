@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · hn stories reader</title>
+
+<style>
+  /* The canvas around the pieces, never the pieces themselves. */
+  :root { --canvas: #ececec; --canvas-ink: #77777c; --canvas-ink-strong: #111; --canvas-panel: rgb(255 255 255 / .94); --canvas-line: rgb(0 0 0 / .12); }
+  /* The taste's values, named by role. Pieces use these, so they can be lifted in one go. */
+  :root {
+    --taste-ground: #ffffff;
+    --taste-ink: #000000;
+    --taste-ink-2: #5e5e5e;
+    --taste-ink-3: #8a8a8a;
+    --taste-accent: #ff6600;
+    --taste-line: #ebebeb;
+    --taste-line-2: #dcdcdc;
+    --taste-code: #383838;
+    --taste-radius: 6px;
+    --taste-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+    --taste-mono: ui-monospace, "SF Mono", Menlo, monospace;
+    --taste-ease: cubic-bezier(.32, .72, 0, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · HN STORIES READER
+Source:   three iPhone screens of a Hacker News reader (list, article with code, comments) · captured 2026-12-13
+          460 × 996 px each · divide by 1.224 for points → a 375-wide phone
+Feels:    plain white, black headlines, one orange line; a dense iOS list with the picture on the right and nothing decorated
+Rules:
+- Paper #ffffff, headlines and comment bodies pure #000, meta and domain #5e5e5e, quiet chrome #8a8a8a.
+- One accent #ff6600 and only ever a thin bar or a single glyph: never a filled button, never a text link.
+- Headline 17/20 700 at -0.02em; comment body 14/17 400; meta 14/20 400; domain caps 11/14 at .05em; nav title 20/20 700.
+- Rows inset 24 left and 20 right; 72 px picture on the right, rounded 6, its two icons under it; 1px divider inset 18.
+- Everything reads left; the only centred thing is the nav title. The right column holds the picture and nothing else.
+- No shadow, no card, no border on a photo; full-bleed images are square-cornered and 339 × 178.
+Swaps:    SF Pro → system-ui (the source sets iOS system faces); SF Mono → ui-monospace in the code block.
+Avoid:    orange buttons or links, rounded cards, shadows, centred rows, colours beyond the accent, tracking above .05em.
+Note:     stills show no motion; the filter bar's slide is the one animation this chrome implies, drawn once below.
+-->
+
+<!-- The source, shown once, whole: three screens of the app, kept only for comparison. -->
+<template id="source" data-name="Source · the three screens, whole" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink-2); font: 12px/1.5 var(--taste-sans); }
+    .wrap { padding: 20px; }
+    .screens { display: flex; gap: 12px; }
+    img { display: block; flex: 1 1 0; min-width: 0; width: 0; height: auto; outline: 1px solid var(--taste-line-2); }
+    .cap { display: flex; justify-content: space-between; gap: 16px; margin: 10px 0 0; }
+    @media (max-width: 720px) { .screens { flex-wrap: wrap; } }
+  </style>
+  <div class="wrap">
+    <div class="screens">
+      <img src="source-1.png" alt="List screen: centred title, five filter tabs, story rows with a picture on the right">
+      <img src="source-2.png" alt="Article screen: wide image, source label, headline, meta, and a dark code block">
+      <img src="source-3.png" alt="Detail screen: back arrow, hero image, headline, comments">
+    </div>
+    <p class="cap"><span>Hacker News reader · iOS · three screens</span><span>460 × 996 px each · 375 pt wide</span></p>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · paper, black, one orange" data-w="700">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 12px/1.5 var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .strip { display: flex; height: 92px; outline: 1px solid var(--taste-line-2); }
+    .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; margin-top: 18px; }
+    .keys i { display: block; width: 12px; height: 12px; margin-bottom: 5px; outline: 1px solid var(--taste-line-2); }
+    .hex { font: 11px/1.4 var(--taste-mono); }
+    .role { color: var(--taste-ink-2); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:840;background:#ffffff"></div>
+      <div style="flex:90;background:#ebebeb"></div>
+      <div style="flex:40;background:#000000"></div>
+      <div style="flex:22;background:#5e5e5e"></div>
+      <div style="flex:14;background:#8a8a8a"></div>
+      <div style="flex:12;background:#dcdcdc"></div>
+      <div style="flex:4;background:#ff6600"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#ffffff"></i><span class="hex">#ffffff</span><div class="role">paper · 84% · every screen</div></div>
+      <div><i style="background:#000000"></i><span class="hex">#000000</span><div class="role">ink · 4% · headlines, comment bodies</div></div>
+      <div><i style="background:#ebebeb"></i><span class="hex">#ebebeb</span><div class="role">line · 9% · dividers between rows</div></div>
+      <div><i style="background:#5e5e5e"></i><span class="hex">#5e5e5e</span><div class="role">meta · 2% · domain, author, counts</div></div>
+      <div><i style="background:#8a8a8a"></i><span class="hex">#8a8a8a</span><div class="role">quiet · 1% · resting tabs and icons</div></div>
+      <div><i style="background:#dcdcdc"></i><span class="hex">#dcdcdc</span><div class="role">edge · 1% · bar and section rules</div></div>
+      <div><i style="background:#ff6600"></i><span class="hex">#ff6600</span><div class="role">accent · 0.4% · one bar, one glyph</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · the system pair" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 26px; display: grid; grid-template-columns: auto 1fr; gap: 8px 26px; align-items: end; }
+    .aa { font-size: 96px; line-height: .82; letter-spacing: -0.03em; font-weight: 700; }
+    .set { font-size: 14px; line-height: 22px; color: var(--taste-ink-2); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 18px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: 9px 0; border-bottom: 1px solid var(--taste-line); font-size: 17px; }
+    .weights span { font-size: 11px; letter-spacing: .04em; color: var(--taste-ink-2); white-space: nowrap; }
+    .mono { grid-column: 1 / -1; margin-top: 16px; padding: 12px 14px; background: var(--taste-code); color: #d8d8d8; font: 11px/17px var(--taste-mono); white-space: pre; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 18px; color: var(--taste-ink-2); }
+    .name b { color: var(--taste-ink); font-weight: 400; }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 · · 9 points</div>
+    <div class="weights">
+      <div style="font-weight:700">Read the comments <span>700 · headlines, nav title</span></div>
+      <div style="font-weight:400">Read the comments <span>400 · body, meta, domains</span></div>
+    </div>
+    <div class="mono">static int probe_socket(void)</div>
+    <div class="name"><b>SF Pro Text</b> → system-ui, no face shipped · <b>SF Mono</b> → ui-monospace, code blocks only</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · nav title to code" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) 198px; align-items: baseline; gap: 20px; padding: 13px 24px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 24px; }
+    .row:last-child { padding-bottom: 24px; }
+    .label { font: 10.5px/14px var(--taste-mono); color: var(--taste-ink-2); text-align: right; white-space: nowrap; }
+    .code { justify-self: start; background: var(--taste-code); color: #d8d8d8; font-family: var(--taste-mono); padding: 2px 8px; }
+  </style>
+  <div class="row"><span style="font-weight:700;font-size:20px;line-height:20px;letter-spacing:-0.02em">Today</span><span class="label">nav title · 700 20/20 −.02em</span></div>
+  <div class="row"><span style="font-weight:700;font-size:17px;line-height:20px;letter-spacing:-0.02em">Comments</span><span class="label">section · 700 17/20 −.02em</span></div>
+  <div class="row"><span style="font-weight:700;font-size:17px;line-height:20px;letter-spacing:-0.02em">A router that fits in a tweet</span><span class="label">headline · 700 17/20 −.02em</span></div>
+  <div class="row"><span style="font-weight:400;font-size:14px;line-height:17px">I tried the same thing for ten minutes and landed on half that rate, mostly because I stopped to think.</span><span class="label">body · 400 14/17 · 0</span></div>
+  <div class="row"><span style="font-weight:400;font-size:14px;line-height:20px;color:var(--taste-ink-2)">rmason · 1d ago · 9 points · 7 comments</span><span class="label">meta · 400 14/20 · 0</span></div>
+  <div class="row"><span style="font-weight:400;font-size:11px;line-height:14px;letter-spacing:.05em;color:var(--taste-ink-2)">THENEWSTACK.IO</span><span class="label">domain · 400 11/14 · .05em</span></div>
+  <div class="row"><span class="code" style="font-size:11px;line-height:17px">static int probe_socket(void)</span><span class="label">code · 400 11/17 · mono</span></div>
+</template>
+
+<template id="signature" data-name="Signature · the filter bar, sliding" data-w="430" data-h="152">
+  <style>
+    :host { display: block; height: 100%; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); position: relative; }
+    .stage { width: 375px; margin: 0 auto; padding-top: 26px; }
+    h1 { margin: 0 0 20px; font-size: 20px; line-height: 20px; font-weight: 700; letter-spacing: -0.02em; text-align: center; }
+    .tabs { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--taste-line-2); }
+    button { appearance: none; border: 0; background: none; height: 38px; font: 500 15px/1 var(--taste-sans); color: var(--taste-ink-3); cursor: pointer; transition: color 200ms var(--taste-ease); }
+    button.on { color: var(--taste-accent); }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: -6px; }
+    .bar { position: absolute; left: 0; bottom: -1px; width: 20%; height: 3px; background: var(--taste-accent); transition: transform 320ms var(--taste-ease); }
+    .pause { position: absolute; right: 10px; bottom: 6px; font: 11px var(--taste-sans); color: var(--taste-ink-3); background: none; border: 0; cursor: pointer; }
+    .pause:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .bar, button { transition: none; } }
+  </style>
+  <div class="stage">
+    <h1>Reading</h1>
+    <div class="tabs">
+      <button type="button" class="on">Top</button>
+      <button type="button">New</button>
+      <button type="button">Show</button>
+      <button type="button">Ask</button>
+      <button type="button">Jobs</button>
+      <span class="bar"></span>
+    </div>
+  </div>
+  <button class="pause" type="button">Pause</button>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const tabs = [...root.querySelectorAll('.tabs button')]
+    const bar = root.querySelector('.bar')
+    const pause = root.querySelector('.pause')
+    let at = 0, paused = false, id = 0
+    const select = (i) => { at = i; bar.style.transform = `translateX(${i * 100}%)`; tabs.forEach((t, n) => t.classList.toggle('on', n === i)) }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { select(0); pause.hidden = true; return }
+    tabs.forEach((t, i) => t.addEventListener('click', () => { paused = true; pause.textContent = 'Play'; select(i) }))
+    pause.addEventListener('click', () => { paused = !paused; pause.textContent = paused ? 'Play' : 'Pause' })
+    id = setInterval(() => { if (!paused) select((at + 1) % tabs.length) }, 1500)
+    return () => clearInterval(id)
+  })
+</script>
+
+<template id="story-row" data-name="Row · a story, its picture and actions" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { position: relative; width: 375px; display: grid; grid-template-columns: minmax(0, 1fr) 72px; column-gap: 12px; padding: 20px 20px 22px 24px; }
+    .row::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 1px; background: var(--taste-line); }
+    .src { display: flex; align-items: center; gap: 6px; height: 16px; margin-bottom: 5px; font-size: 11px; line-height: 14px; letter-spacing: .05em; color: var(--taste-ink-2); }
+    .src svg { flex: none; }
+    h3 { margin: 0; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { margin: 7px 0 0; font-size: 14px; line-height: 20px; color: var(--taste-ink-2); }
+    .meta + .meta { margin-top: 3px; }
+    .side { display: grid; grid-template-rows: 72px 1fr; justify-items: end; }
+    .thumb { width: 72px; height: 72px; border-radius: var(--taste-radius); overflow: hidden; }
+    .acts { display: flex; align-items: end; gap: 16px; margin-top: auto; padding-bottom: 2px; }
+    .acts button { appearance: none; border: 0; background: none; padding: 0; color: var(--taste-ink-3); cursor: pointer; display: grid; place-items: center; }
+    .acts button:hover { color: var(--taste-ink); }
+    .acts button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 3px; border-radius: 3px; }
+    /* one drawn picture: a red car on a green field under a flat sky */
+    .car { background:
+        radial-gradient(1.6px 6px at 20% 50%, #ececec 99%, transparent 100%),
+        radial-gradient(7px 3px at 61% 49%, #a83325 99%, transparent 100%),
+        radial-gradient(13px 4px at 62% 56%, #c0392b 99%, transparent 100%),
+        radial-gradient(120% 100% at 50% 40%, transparent 55%, rgb(0 0 0 / .16) 100%),
+        linear-gradient(#cfd6d3 0 44%, #dee0d6 44% 50%, #86a75c 50% 74%, #67863f 74% 100%); }
+  </style>
+  <div class="row">
+    <div>
+      <div class="src">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2" fill="#f1f1f1"/><path d="M3.5 4.5h7M3.5 7h7M3.5 9.5h4" stroke="#8a8a8a" stroke-width="1" stroke-linecap="round"/></svg>
+        THENEWSTACK.IO
+      </div>
+      <h3>Local-first apps are winning the desktop back</h3>
+      <p class="meta">rmason · 1d ago</p>
+      <p class="meta">9 points · 7 comments</p>
+    </div>
+    <div class="side">
+      <div class="thumb car"></div>
+      <div class="acts">
+        <button type="button" aria-label="Save this story"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6.5 3.8h11v16.2l-5.5-3.9-5.5 3.9z"/></svg></button>
+        <button type="button" aria-label="More actions"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="row-states" data-name="Row · pressed, saved and read" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { position: relative; width: 375px; display: grid; grid-template-columns: minmax(0, 1fr) 72px; column-gap: 12px; align-items: center; padding: 15px 20px 15px 24px; }
+    .row + .row::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: var(--taste-line); }
+    .kick { font-size: 10px; line-height: 14px; letter-spacing: .06em; color: var(--taste-ink-3); }
+    .head { font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { margin-top: 3px; font-size: 14px; line-height: 20px; color: var(--taste-ink-2); }
+    .pressed { background: #f2f2f2; }
+    .read .head { color: var(--taste-ink-2); }
+    .side { position: relative; display: grid; justify-items: end; gap: 6px; }
+    .thumb { width: 72px; height: 72px; border-radius: var(--taste-radius); }
+    .burst { background: repeating-conic-gradient(from 0deg at 50% 50%, #16205c 0 7deg, #4d7bd0 7deg 13deg, #0b1240 13deg 20deg); }
+    .portrait { background: radial-gradient(16px 20px at 50% 38%, #d8b28c 98%, transparent 100%), radial-gradient(40px 26px at 50% 96%, #26262a 98%, transparent 100%), linear-gradient(#6d6b66, #4b4a48); }
+    .collage { background: linear-gradient(150deg, #f0a24a 0 40%, #e2732f 40% 62%, #c9502a 62% 100%); }
+  </style>
+  <div class="row pressed">
+    <div><div class="kick">PRESSED</div><div class="head">The small web keeps winning</div><div class="meta">A held row takes a flat #f2f2f2 wash</div></div>
+    <div class="side"><div class="thumb burst"></div></div>
+  </div>
+  <div class="row">
+    <div><div class="kick">SAVED</div><div class="head">A field guide to cheap radios</div><div class="meta">The bookmark fills, nothing else moves</div></div>
+    <div class="side">
+      <div class="thumb portrait"></div>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color:var(--taste-ink)"><path d="M6.5 3.8h11v16.2l-5.5-3.9-5.5 3.9z"/></svg>
+    </div>
+  </div>
+  <div class="row read">
+    <div><div class="kick">READ</div><div class="head">What the compiler knows</div><div class="meta">Visited drops the headline to #5e5e5e</div></div>
+    <div class="side"><div class="thumb collage"></div></div>
+  </div>
+</template>
+
+<template id="tabs" data-name="Filter tabs · rest, selected, pressed, focus" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .group { padding: 0 24px 18px; }
+    .label { font: 11px/1 var(--taste-mono); color: var(--taste-ink-2); text-transform: uppercase; letter-spacing: .05em; padding: 14px 0 8px; }
+    .tabs { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--taste-line-2); }
+    button { appearance: none; border: 0; background: none; height: 38px; font: 500 15px/1 var(--taste-sans); color: var(--taste-ink-3); cursor: pointer; transition: color 200ms var(--taste-ease); }
+    button:hover { color: var(--taste-ink); }
+    button.on { color: var(--taste-accent); }
+    button.is-press { background: #f2f2f2; color: var(--taste-ink); }
+    button.is-focus { outline: 2px solid var(--taste-ink); outline-offset: -6px; color: var(--taste-ink); }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: -6px; }
+    .bar { position: absolute; left: 0; bottom: -1px; width: 20%; height: 3px; background: var(--taste-accent); }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="group">
+    <div class="label">selected · rest</div>
+    <div class="tabs">
+      <button type="button" class="on">Top</button><button type="button">New</button><button type="button">Show</button><button type="button">Ask</button><button type="button">Jobs</button>
+      <span class="bar"></span>
+    </div>
+  </div>
+  <div class="group">
+    <div class="label">pressed · focus</div>
+    <div class="tabs">
+      <button type="button">Top</button><button type="button" class="is-press">New</button><button type="button">Show</button><button type="button" class="is-focus">Ask</button><button type="button">Jobs</button>
+    </div>
+  </div>
+</template>
+
+<template id="bottom-bar" data-name="Bottom bar · three slots, one lit" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .bar { width: 375px; border-top: 1px solid var(--taste-line-2); display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; padding: 9px 0 26px; }
+    .bar + .bar { margin-top: 14px; }
+    .slot { display: grid; place-items: center; }
+    .slot svg { color: var(--taste-ink-3); }
+    .slot.on svg { color: var(--taste-accent); }
+  </style>
+  <div class="bar">
+    <div class="slot on"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="currentColor"/><path d="M7 9h10M7 12.5h10M7 16h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+    <div class="slot"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6.5 3.8h11v16.2l-5.5-3.9-5.5 3.9z"/></svg></div>
+    <div class="slot"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></div>
+  </div>
+  <div class="bar">
+    <div class="slot"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4.5"/><path d="M7 9h10M7 12.5h10M7 16h6" stroke-linecap="round"/></svg></div>
+    <div class="slot on"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 3.8h11v16.2l-5.5-3.9-5.5 3.9z"/></svg></div>
+    <div class="slot"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></div>
+  </div>
+</template>
+
+<template id="images" data-name="Images · 72 thumbnails and the wide one" data-w="520">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; }
+    .thumbs { display: flex; gap: 8px; }
+    .t { width: 72px; height: 72px; border-radius: var(--taste-radius); overflow: hidden; }
+    .hero { margin-top: 18px; width: 339px; height: 178px; position: relative; overflow: hidden; background: linear-gradient(97deg, #b98a5b 0 100%); }
+    .hero::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(101deg, rgb(0 0 0 / .05) 0 2px, transparent 2px 9px), radial-gradient(120% 90% at 50% 20%, transparent 40%, rgb(0 0 0 / .28) 100%); }
+    .board { position: absolute; left: 14px; right: 14px; top: 36px; height: 106px; border-radius: 3px; transform: rotate(-1.2deg);
+      box-shadow: 0 10px 16px rgb(60 30 10 / .35), 0 2px 3px rgb(60 30 10 / .3);
+      background:
+        repeating-linear-gradient(90deg, rgb(0 0 0 / .16) 0 1px, transparent 1px 21px),
+        repeating-linear-gradient(0deg, rgb(0 0 0 / .16) 0 1px, transparent 1px 20px),
+        linear-gradient(160deg, #efeeea, #d9d7d1 60%, #c9c7c0); }
+    .keys { position: absolute; inset: 0; }
+    .keys i { position: absolute; width: 21px; height: 19px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .18); }
+    .car { background: radial-gradient(1.6px 6px at 20% 50%, #ececec 99%, transparent 100%), radial-gradient(7px 3px at 61% 49%, #a83325 99%, transparent 100%), radial-gradient(13px 4px at 62% 56%, #c0392b 99%, transparent 100%), radial-gradient(120% 100% at 50% 40%, transparent 55%, rgb(0 0 0 / .16) 100%), linear-gradient(#cfd6d3 0 44%, #dee0d6 44% 50%, #86a75c 50% 74%, #67863f 74% 100%); }
+    .burst { background: repeating-conic-gradient(from 0deg at 50% 50%, #16205c 0 7deg, #4d7bd0 7deg 13deg, #0b1240 13deg 20deg); }
+    .portrait { background: radial-gradient(16px 20px at 50% 38%, #d8b28c 98%, transparent 100%), radial-gradient(40px 26px at 50% 96%, #26262a 98%, transparent 100%), linear-gradient(#6d6b66, #4b4a48); }
+    .collage { background: linear-gradient(150deg, #f0a24a 0 40%, #e2732f 40% 62%, #c9502a 62% 100%); }
+  </style>
+  <div class="wrap">
+    <div class="thumbs">
+      <div class="t car"></div><div class="t burst"></div><div class="t portrait"></div><div class="t collage"></div>
+    </div>
+    <div class="hero">
+      <div class="board">
+        <div class="keys">
+          <i style="left:6px;top:8px;background:#b8352d"></i>
+          <i style="left:69px;top:8px;background:#2b62c4"></i>
+          <i style="left:195px;top:8px;background:#2f8f4e"></i>
+          <i style="left:258px;top:8px;background:#e0c126"></i>
+          <i style="left:6px;top:30px;background:#8e8b84"></i>
+          <i style="left:174px;top:30px;background:#2b62c4"></i>
+          <i style="left:279px;top:30px;background:#c0392b"></i>
+          <i style="left:100px;top:74px;width:120px;background:#f4f3ef"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="code" data-name="Code block · mono on graphite" data-w="480">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .wrap { padding: 20px; }
+    pre { margin: 0; width: 339px; padding: 12px 13px; border-radius: var(--taste-radius); background: var(--taste-code); color: #d8d8d8; font: 11px/17px var(--taste-mono); overflow: hidden; }
+    .c { color: #9a9a9a; }
+    .k { color: #f0b46a; }
+  </style>
+  <div class="wrap">
+    <pre><span class="c">static</span> int probe_socket(void)
+{
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    long err = bpf_map_lookup_elem(&amp;counts, &amp;fd);
+
+    if (err &lt; 0)
+        goto done;
+
+    <span class="k">bpf_probe_read</span>(&amp;buf, sizeof(buf), addr);
+done:
+    return fd;
+}</pre>
+  </div>
+</template>
+
+<template id="comments" data-name="Comments · the header and a comment" data-w="460">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .wrap { width: 339px; padding: 0 0 4px; margin: 0 20px; }
+    h2 { margin: 0; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .rule { height: 1px; background: var(--taste-line-2); margin: 20px 0 0; }
+    .c { padding: 18px 0 16px; border-bottom: 1px solid var(--taste-line); }
+    .who { font-size: 14px; line-height: 20px; color: var(--taste-ink-2); }
+    .who b { font-weight: 400; color: var(--taste-ink); }
+    p { margin: 4px 0 0; font-size: 14px; line-height: 17px; }
+    p + p { margin-top: 4px; }
+  </style>
+  <div class="wrap">
+    <h2>Comments</h2>
+    <div class="rule"></div>
+    <div class="c">
+      <div class="who"><b>nevi-me</b> · 35m ago</div>
+      <p>For someone who floats across the keys that is a good clip.</p>
+      <p>I tried the same page for ten minutes and landed on half that rate, because I stopped to think between words.</p>
+    </div>
+    <div class="c">
+      <div class="who"><b>wren</b> · 2h ago</div>
+      <p>Typing is a function of the brain, not the hands.</p>
+    </div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · the empty saved list" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .stage { width: 375px; margin: 0 auto; padding-bottom: 6px; }
+    h1 { margin: 0; padding: 26px 0 20px; font-size: 20px; line-height: 20px; font-weight: 700; letter-spacing: -0.02em; text-align: center; }
+    .rule { height: 1px; background: var(--taste-line-2); }
+    .body { padding: 26px 24px 0; }
+    .mark { width: 28px; height: 3px; background: var(--taste-accent); margin-bottom: 18px; }
+    .kick { font-size: 11px; line-height: 14px; letter-spacing: .05em; color: var(--taste-ink-2); }
+    h2 { margin: 8px 0 0; font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    p { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--taste-ink-2); }
+    .action { display: flex; align-items: center; gap: 6px; padding: 18px 0 17px; margin-top: 20px; border-top: 1px solid var(--taste-line); font-size: 15px; line-height: 20px; color: var(--taste-ink); text-decoration: none; }
+    .action svg { color: var(--taste-accent); }
+    .action:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+  </style>
+  <div class="stage">
+    <h1>Saved</h1>
+    <div class="rule"></div>
+    <div class="body">
+      <div class="mark"></div>
+      <div class="kick">NOTHING SAVED YET</div>
+      <h2>Stories worth a second read wait here.</h2>
+      <p>Tap the bookmark on any story and it lands in this list, newest first, offline or not.</p>
+      <a class="action" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>Browse Top</a>
+    </div>
+  </div>
+</template>
+</body>
+</html>

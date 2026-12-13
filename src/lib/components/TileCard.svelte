@@ -20,7 +20,6 @@
   } from "@ui-sdk/svelte/menu"
   import { getAppActions, getBoardStore, getSettingsStore } from "../context"
   import { SortableHandle, SortableItem } from "../sortable-parts"
-  import { hostnameOf } from "../url"
   import FolderPopover from "./FolderPopover.svelte"
   import SiteIcon from "./SiteIcon.svelte"
 
@@ -80,9 +79,9 @@
 </script>
 
 {#if tile}
-  <SortableItem value={tile.id} label={tile.title} class="tile">
+  <SortableItem value={tile.id} label={tile.title} class="cell">
     {#if tile.kind === "link"}
-      <Button class="tile-main">
+      <Button class="cell-link">
         {#snippet render({ props })}
           <a
             {...props}
@@ -90,13 +89,12 @@
             target={settings.value.openLinksInNewTab ? "_blank" : undefined}
             rel={settings.value.openLinksInNewTab ? "noreferrer" : undefined}
           >
-            <span class="tile-icon">
-              <SiteIcon url={tile.url} title={tile.title} size={24} />
+            <span class="cell-pic">
+              <SiteIcon url={tile.url} title={tile.title} size={72} />
             </span>
-            <span class="tile-title">
+            <span class="cell-name">
               <span class="visually-hidden">Open</span>{" "}{tile.title}
             </span>
-            <span class="tile-meta" aria-hidden="true">{hostnameOf(tile.url)}</span>
           </a>
         {/snippet}
       </Button>
@@ -104,55 +102,120 @@
       <FolderPopover folderId={tile.id} {groupId} />
     {/if}
 
-    <Menu>
-      <MenuTrigger
-        class="icon-button tile-menu-trigger"
-        aria-label={`Actions for ${tile.title}`}
-      >
-        <EllipsisIcon aria-hidden="true" />
-      </MenuTrigger>
-      <MenuContent class="menu">
-        <MenuItem onSelect={editTile}>
-          <PencilIcon aria-hidden="true" />
-          Edit {tile.kind}…
-        </MenuItem>
-        {#if tile.kind === "folder"}
-          <MenuItem onSelect={addLinkToFolder}>
-            <LinkIcon aria-hidden="true" />
-            Add link…
+    <div class="cell-tools hover-tools">
+      <Menu>
+        <MenuTrigger
+          class="cell-menu"
+          aria-label={`Actions for ${tile.title}`}
+        >
+          <EllipsisIcon aria-hidden="true" />
+        </MenuTrigger>
+        <MenuContent class="menu">
+          <MenuItem onSelect={editTile}>
+            <PencilIcon aria-hidden="true" />
+            Edit {tile.kind}…
           </MenuItem>
-        {/if}
-        {#if targetGroups.length > 0}
-          <MenuSub>
-            <MenuSubTrigger>
-              <MoveRightIcon aria-hidden="true" />
-              Move to group
-            </MenuSubTrigger>
-            <MenuSubContent class="menu">
-              {#each targetGroups as target (target.id)}
-                <MenuItem
-                  onSelect={() => store.moveTile(groupId, tileId, target.id)}
-                >
-                  Move to {target.title}
-                </MenuItem>
-              {/each}
-            </MenuSubContent>
-          </MenuSub>
-        {/if}
-        <MenuSeparator />
-        <MenuItem onSelect={deleteTile}>
-          <Trash2Icon aria-hidden="true" />
-          Delete {tile.kind}…
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+          {#if tile.kind === "folder"}
+            <MenuItem onSelect={addLinkToFolder}>
+              <LinkIcon aria-hidden="true" />
+              Add link…
+            </MenuItem>
+          {/if}
+          {#if targetGroups.length > 0}
+            <MenuSub>
+              <MenuSubTrigger>
+                <MoveRightIcon aria-hidden="true" />
+                Move to group
+              </MenuSubTrigger>
+              <MenuSubContent class="menu">
+                {#each targetGroups as target (target.id)}
+                  <MenuItem
+                    onSelect={() => store.moveTile(groupId, tileId, target.id)}
+                  >
+                    Move to {target.title}
+                  </MenuItem>
+                {/each}
+              </MenuSubContent>
+            </MenuSub>
+          {/if}
+          <MenuSeparator />
+          <MenuItem onSelect={deleteTile}>
+            <Trash2Icon aria-hidden="true" />
+            Delete {tile.kind}…
+          </MenuItem>
+        </MenuContent>
+      </Menu>
 
-    <SortableHandle
-      value={tile.id}
-      label={`Reorder ${tile.title}`}
-      class="grip tile-grip"
-    >
-      <GripVerticalIcon aria-hidden="true" />
-    </SortableHandle>
+      <SortableHandle
+        value={tile.id}
+        label={`Reorder ${tile.title}`}
+        class="grip cell-grip"
+      >
+        <GripVerticalIcon aria-hidden="true" />
+      </SortableHandle>
+    </div>
   </SortableItem>
 {/if}
+
+<style>
+  /* One board cell: a 72 px picture, the title under it, and quiet chrome. */
+  :global(.cell) {
+    position: relative;
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+
+  /*
+    Shared with the folder trigger in FolderPopover.svelte, which renders the
+    same picture-and-name cell as a popover trigger; keep these global.
+  */
+  .cell-tools {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  :global(.cell-tools .cell-grip) {
+    background: transparent;
+    opacity: 1;
+  }
+
+  :global(.cell-tools .cell-grip:hover) {
+    background: transparent;
+    color: var(--text);
+  }
+
+  :global(.cell-menu) {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  :global(.cell-menu:hover),
+  :global(.cell-menu[data-open]) {
+    color: var(--text);
+  }
+
+  :global(.cell-menu:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  :global(.cell-menu svg) {
+    width: 14px;
+    height: 14px;
+  }
+
+</style>
