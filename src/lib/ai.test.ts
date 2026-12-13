@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest"
 import {
   AI_PROVIDERS,
   DEFAULT_AI_PROMPTS,
+  aiLinkTitle,
+  aiProvider,
   buildAiLink,
+  customDeepLinkError,
   githubVariables,
   hnVariables,
   releaseTag,
@@ -150,6 +153,12 @@ describe("AI deep links", () => {
     })
     expect(missing.copyPrompt).toBe(true)
     expect(missing.href).toBe("https://example.com/ask")
+    // Preserved: a non-empty link without the token still opens that URL in
+    // copy mode (Settings shows its specific error for it separately).
+    expect(missing.error).toBeNull()
+    expect(aiLinkTitle(missing, aiProvider("custom"))).toBe(
+      "TL;DR — copies the prompt and opens Custom",
+    )
   })
 
   test("copies the prompt for providers without prefill", async () => {
@@ -191,9 +200,62 @@ describe("AI deep links", () => {
 
   test("validates a custom deep link", () => {
     expect(validCustomUrl("https://example.com/?q={{ prompt }}")).toBeNull()
-    expect(validCustomUrl("")).not.toBeNull()
-    expect(validCustomUrl("https://example.com/?q=hardcoded")).not.toBeNull()
-    expect(validCustomUrl("javascript:alert(1){{ prompt }}")).not.toBeNull()
+    expect(validCustomUrl("")).toBe("Add a deep link for the custom provider.")
+    expect(validCustomUrl(" \t\n")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(validCustomUrl("https://example.com/?q=hardcoded")).toBe(
+      "The link must contain {{ prompt }}.",
+    )
+    expect(validCustomUrl("javascript:alert(1){{ prompt }}")).toBe(
+      "The link must be an http or https URL.",
+    )
+  })
+
+  test("shows the custom deep link error only when Custom is selected", () => {
+    // The Settings derivation: empty/whitespace must error, not short-circuit.
+    expect(customDeepLinkError("custom", "")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(customDeepLinkError("custom", "   ")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(customDeepLinkError("custom", "https://example.com/?q=hardcoded")).toBe(
+      "The link must contain {{ prompt }}.",
+    )
+    expect(
+      customDeepLinkError("custom", "https://example.com/?q={{ prompt }}"),
+    ).toBeNull()
+    expect(customDeepLinkError("duck", "")).toBeNull()
+    expect(customDeepLinkError("duck", "not a url")).toBeNull()
+  })
+
+  test("reports an empty custom deep link instead of claiming Custom", async () => {
+    for (const customUrl of ["", " \t"]) {
+      const link = await buildAiLink({
+        providerId: "custom",
+        customUrl,
+        template: DEFAULT_AI_PROMPTS.hn,
+        variables: hnVariables(story),
+      })
+      expect(link.href).toBe("")
+      expect(link.copyPrompt).toBe(true)
+      expect(link.error).toBe("Add a deep link for the custom provider.")
+      expect(link.prompt).toContain("**Bottom line**")
+      const title = aiLinkTitle(link, aiProvider("custom"))
+      expect(title).toBe("TL;DR — Add a deep link for the custom provider.")
+      expect(title).not.toContain("opens Custom")
+    }
+
+    // Defense in depth: even an error-null result with no href and no
+    // provider URL (AiLink substitutes the Duck.ai fallback) must name
+    // the fallback, never Custom.
+    expect(
+      aiLinkTitle(
+        { href: "", prompt: "x", copyPrompt: true, error: null },
+        aiProvider("custom"),
+      ),
+    ).toBe("TL;DR — copies the prompt and opens Duck.ai")
   })
 
   test("reads the release tag and compares only for releases", () => {
