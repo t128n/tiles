@@ -3,6 +3,8 @@ import {
   MAX_GROUPS,
   MAX_LINKS,
   MAX_TILES,
+  countBoard,
+  countGroupTiles,
   countTiles,
   createInitialBoard,
   parseBoard,
@@ -131,9 +133,51 @@ describe("board validation", () => {
     expect(parseBoard("{nope").ok).toBe(false)
   })
 
-  test("counts tiles", () => {
-    expect(countTiles(seedBoard())).toBe(2)
+  test("counts tiles incl. folder-nested links for reset confirms", () => {
+    // seedBoard: 1 link tile + 1 folder holding 1 link = 3 user-facing tiles.
+    expect(countTiles(seedBoard())).toBe(3)
     expect(countTiles(createInitialBoard(ids()))).toBe(0)
+    expect(countTiles({ version: 1, groups: [] })).toBe(0)
+  })
+
+  test("countBoard counts nested links as links and keeps top-level tiles", () => {
+    expect(countBoard(seedBoard())).toEqual({
+      groups: 2,
+      tiles: 2,
+      links: 2,
+      folders: 1,
+    })
+    expect(countBoard(createInitialBoard(ids()))).toEqual({
+      groups: 1,
+      tiles: 0,
+      links: 0,
+      folders: 0,
+    })
+  })
+
+  test("countGroupTiles includes nested links; empty folders/groups unchanged", () => {
+    const board = seedBoard()
+    expect(countGroupTiles(board.groups[0])).toBe(3)
+    expect(countGroupTiles(board.groups[1])).toBe(0)
+
+    const emptyFolder: Board = {
+      version: 1,
+      groups: [
+        {
+          id: "g1",
+          title: "Pinned",
+          tiles: [{ id: "f1", kind: "folder", title: "Empty", links: [] }],
+        },
+      ],
+    }
+    expect(countBoard(emptyFolder)).toEqual({
+      groups: 1,
+      tiles: 1,
+      links: 0,
+      folders: 1,
+    })
+    expect(countTiles(emptyFolder)).toBe(1)
+    expect(countGroupTiles(emptyFolder.groups[0])).toBe(1)
   })
 })
 
