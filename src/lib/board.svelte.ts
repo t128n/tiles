@@ -135,9 +135,14 @@ export class BoardStore {
 
   private commit(next: Board, keepUndo = false): boolean {
     if (this.loadError) return false
+    // Validate before assigning or persisting, so no save path can write a
+    // board the load path would reject (URL too long, past the group/tile/
+    // folder-link caps). A rejected board leaves state and storage untouched.
+    const validated = validateBoard(next)
+    if (!validated.ok) return false
     if (!keepUndo) this.clearUndo()
-    this.board = next
-    this.save(next)
+    this.board = validated.board
+    this.save(validated.board)
     return true
   }
 
@@ -146,8 +151,10 @@ export class BoardStore {
   }
 
   replaceBoard(next: Board): boolean {
-    this.rememberUndo("Imported a backup")
-    return this.commit(next, true)
+    const before = this.board
+    if (!this.commit(next, true)) return false
+    this.rememberUndo("Imported a backup", before)
+    return true
   }
 
   appendBoard(next: Board): boolean {
@@ -290,15 +297,17 @@ export class BoardStore {
       })
     }
 
-    this.rememberUndo(
-      `Added ${tiles.length} ${tiles.length === 1 ? "link" : "links"}`,
-    )
-    return this.commit(
+    const before = this.board
+    const saved = this.commit(
       replaceGroup(this.board, groupId, [...group.tiles, ...tiles]),
       true,
     )
-      ? tiles.length
-      : 0
+    if (!saved) return 0
+    this.rememberUndo(
+      `Added ${tiles.length} ${tiles.length === 1 ? "link" : "links"}`,
+      before,
+    )
+    return tiles.length
   }
 
   addFolder(groupId: string, title: string): string | null {

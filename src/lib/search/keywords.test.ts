@@ -54,6 +54,16 @@ describe("keyword value context", () => {
     expect(isKeywordValueContext("-in:Dev", 7)).toBe(true)
     expect(isKeywordValueContext('in:"Dev Tools"', 12)).toBe(true)
     expect(isKeywordValueContext("in:Dev git", 4)).toBe(true)
+    // Value start is just after the colon (the opening quote for a
+    // quoted value): the first position considered inside the value.
+    expect(isKeywordValueContext("in:Dev", 3)).toBe(true)
+    expect(isKeywordValueContext("-in:Dev", 4)).toBe(true)
+    expect(isKeywordValueContext('in:"Dev Tools"', 3)).toBe(true)
+    expect(isKeywordValueContext('in:"Dev Tools"', 4)).toBe(true)
+    expect(isKeywordValueContext("host:example.com", 5)).toBe(true)
+    expect(isKeywordValueContext("-host:x", 6)).toBe(true)
+    expect(isKeywordValueContext('-folder:"Old Stuff"', 8)).toBe(true)
+    expect(isKeywordValueContext('-folder:"Old Stuff"', 9)).toBe(true)
   })
 
   test("rejects keyword-name, plain-text and empty contexts", () => {
@@ -62,6 +72,20 @@ describe("keyword value context", () => {
     expect(isKeywordValueContext("in", 2)).toBe(false)
     expect(isKeywordValueContext("in:Dev git", 10)).toBe(false)
     expect(isKeywordValueContext("xyz:foo", 7)).toBe(false)
+    // Caret inside the keyword name, including just before the colon
+    // (at the colon index), is not a value context.
+    expect(isKeywordValueContext("in:Dev", 0)).toBe(false)
+    expect(isKeywordValueContext("in:Dev", 1)).toBe(false)
+    expect(isKeywordValueContext("in:Dev", 2)).toBe(false)
+    expect(isKeywordValueContext("in:", 2)).toBe(false)
+    expect(isKeywordValueContext("host:example.com", 2)).toBe(false)
+    expect(isKeywordValueContext("host:example.com", 4)).toBe(false)
+    expect(isKeywordValueContext("folder:Dev", 6)).toBe(false)
+    expect(isKeywordValueContext("-in:Dev", 1)).toBe(false)
+    expect(isKeywordValueContext("-in:Dev", 3)).toBe(false)
+    expect(isKeywordValueContext("-host:x", 5)).toBe(false)
+    expect(isKeywordValueContext('in:"Dev Tools"', 2)).toBe(false)
+    expect(isKeywordValueContext('-folder:"Old Stuff"', 7)).toBe(false)
   })
 })
 
