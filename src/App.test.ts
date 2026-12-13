@@ -850,7 +850,7 @@ describe("tiles app", () => {
     const user = userEvent.setup()
     const { container } = render(App)
 
-    const burst = await screen.findByRole("button", { name: /acme\/lib ×2/ })
+    const burst = await screen.findByRole("button", { name: "acme/lib" })
     expect(screen.queryByText(/Lib 2.0/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Lib 1.9/)).not.toBeInTheDocument()
     const github = container.querySelector('section[aria-label="GitHub"]')

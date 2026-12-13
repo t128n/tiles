@@ -26,9 +26,11 @@ repositories:
 - **Repository discovery** reads the direct GitHub API: two lists per owner
   (`sort=created` newest-first and `sort=pushed` newest-first,
   `per_page=100`, org endpoint then user endpoint). The lists merge and
-  dedupe. When the direct API fails as a whole (network, rate limit), the
-  ungh list from ADR 0002 is the fallback, and ungh's error strings remain
-  the user-facing ones. Releases still come from ungh per repository.
+  dedupe. When either direct list fails (network, rate limit), the ungh list
+  from ADR 0002 is the fallback instead of a silently partial view, and ungh's
+  error strings remain the user-facing ones. Releases still come from ungh per
+  repository; a failed release request does not count as fetched, so the next
+  tranche retries that repository instead of skipping it for the session.
 - **Candidates** are repositories pushed or created within 30 days, ordered
   by most recent activity. Releases are fetched in **tranches of fifteen
   candidates per owner**: the first tranche renders immediately, and an

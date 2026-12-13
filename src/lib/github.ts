@@ -419,7 +419,9 @@ async function loadReposDirect(
     loadGithubList(owner, "created", fetcher, signal),
     loadGithubList(owner, "pushed", fetcher, signal),
   ])
-  if (!created && !pushed) return null
+  // Either list failing means half the discovery view is missing; the
+  // caller's ungh fallback beats a silently partial direct result.
+  if (!created || !pushed) return null
   const seen = new Set<string>()
   const merged: RepoRef[] = []
   for (const repo of [...(created ?? []), ...(pushed ?? [])]) {
@@ -430,32 +432,40 @@ async function loadReposDirect(
   return merged
 }
 
+/** Null when the request failed, so the caller can retry this tranche. */
 async function loadReleases(
   repo: string,
   fetcher: typeof fetch,
   signal?: AbortSignal,
-): Promise<GithubItem[]> {
+): Promise<GithubItem[] | null> {
   try {
     const response = await fetcher(
       `${UNGH_BASE}/repos/${repo}/releases`,
       { signal, headers: { accept: "application/json" } },
     )
-    if (!response.ok) return []
+    if (!response.ok) return null
     return parseReleases(repo, await response.json())
   } catch {
-    return []
+    return null
   }
 }
 
+/**
+ * Fetches releases for one tranche. Only the leading run of successes counts
+ * as fetched: a failed repository stays at the head of the next tranche for
+ * retry instead of being skipped for the session.
+ */
 async function fetchReleasesFor(
   candidates: RepoRef[],
   fetcher: typeof fetch,
   signal?: AbortSignal,
-): Promise<GithubItem[]> {
-  const releases = await Promise.all(
+): Promise<{ items: GithubItem[]; fetched: number }> {
+  const results = await Promise.all(
     candidates.map((repo) => loadReleases(repo.repo, fetcher, signal)),
   )
-  return releases.flat()
+  let fetched = 0
+  while (fetched < results.length && results[fetched] !== null) fetched++
+  return { items: results.flatMap((result) => result ?? []), fetched }
 }
 
 function mergeItems(items: GithubItem[]): GithubItem[] {
@@ -535,7 +545,7 @@ async function startFeed(
       }
       const candidates = candidateRepos(repos, now)
       const tranche = candidates.slice(0, GITHUB_TRANCHE_REPOS)
-      const releases = await fetchReleasesFor(
+      const { items: releases, fetched } = await fetchReleasesFor(
         tranche,
         fetcher,
         options.signal,
@@ -543,7 +553,7 @@ async function startFeed(
       return {
         owner,
         candidates,
-        fetched: tranche.length,
+        fetched,
         items: [...repoItems(repos, now), ...releases],
         error: null as GithubError | null,
       }
@@ -608,9 +618,17 @@ export async function extendGithubFeed(
       const candidates = session.candidatesByOwner[owner] ?? []
       const fetched = session.fetchedByOwner[owner] ?? 0
       const next = candidates.slice(fetched, fetched + GITHUB_TRANCHE_REPOS)
-      additions[owner] = next.length
-      if (next.length === 0) return [] as GithubItem[]
-      return fetchReleasesFor(next, fetcher, options.signal)
+      if (next.length === 0) {
+        additions[owner] = 0
+        return [] as GithubItem[]
+      }
+      const { items, fetched: succeeded } = await fetchReleasesFor(
+        next,
+        fetcher,
+        options.signal,
+      )
+      additions[owner] = succeeded
+      return items
     }),
   )
 

@@ -33,11 +33,15 @@ export type GithubDisplayItem =
  * Collapses 2+ releases of one repository from one UTC day into a burst row
  * at the position of its newest release. Repository items never burst.
  */
+function burstKey(item: GithubItem): string {
+  return `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+}
+
 export function groupGithubItems(items: GithubItem[]): GithubDisplayItem[] {
   const bursts = new Map<string, GithubItem[]>()
   for (const item of items) {
     if (item.kind !== "release") continue
-    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    const key = burstKey(item)
     const group = bursts.get(key)
     if (group) group.push(item)
     else bursts.set(key, [item])
@@ -50,7 +54,7 @@ export function groupGithubItems(items: GithubItem[]): GithubDisplayItem[] {
       rows.push({ kind: "item", item })
       continue
     }
-    const key = `${item.owner}/${item.repo}@${item.createdAt.slice(0, 10)}`
+    const key = burstKey(item)
     const group = bursts.get(key) ?? []
     if (group.length < 2) {
       rows.push({ kind: "item", item })

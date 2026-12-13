@@ -283,6 +283,32 @@ describe("GitHub feed tranches", () => {
     expect(extended.items.some((item) => item.url.includes("repo-0/"))).toBe(true)
   })
 
+  test("retries a failed repository on the next tranche instead of skipping it", async () => {
+    const trio = [2, 1, 0].map((index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const flaky = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url)
+      if (target.includes("/releases") && target.includes("repo-2")) {
+        return response({}, 500)
+      }
+      if (target.includes("/releases")) return response(releases)
+      if (target.includes("api.github.com")) return response(trio)
+      return response(repos)
+    }) as unknown as typeof fetch
+
+    const first = await startGithubFeed(["acme"], { fetcher: flaky, now, storage: memory() })
+    expect(first.hasMore).toBe(true)
+    expect(first.items.some((item) => item.url.includes("repo-2"))).toBe(false)
+
+    const healthy = router({ apiPayload: trio })
+    const extended = await extendGithubFeed(first, { fetcher: healthy, now })
+    expect(extended.items.some((item) => item.url.includes("repo-2"))).toBe(true)
+    expect(extended.hasMore).toBe(false)
+  })
+
   test("keeps repository items when a release request fails", async () => {
     const fetcher = vi.fn(async (url: string | URL | Request) => {
       const target = String(url)

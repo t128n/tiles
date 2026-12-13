@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Button } from "@ui-sdk/svelte/button"
+
   import { githubVariables } from "../ai"
   import { getSettingsStore } from "../context"
   import type { FeedData } from "../feedData.svelte"
@@ -47,10 +49,11 @@
     return `https://github.com/${item.owner}.png?size=144`
   }
 
+  const today = new Date().toISOString().slice(0, 10)
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+
   function burstDayLabel(item: GithubItem): string {
     const day = item.createdAt.slice(0, 10)
-    const today = new Date().toISOString().slice(0, 10)
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
     if (day === today) return "today"
     if (day === yesterday) return "yesterday"
     return day
@@ -61,7 +64,13 @@
     if (image) image.hidden = true
   }
 
+  // Re-armed whenever the item count changes: a fresh observer reports the
+  // sentinel's current intersection immediately, so extension keeps chaining
+  // while the sentinel stays near the viewport instead of stalling after a
+  // tranche that added only a few rows.
   $effect(() => {
+    void feed.githubItems.length
+    void feed.githubExtending
     const target = sentinel
     if (!target || typeof IntersectionObserver === "undefined") return
     const observer = new IntersectionObserver(
@@ -77,7 +86,21 @@
   })
 </script>
 
+{#snippet rowPic(item: GithubItem)}
+  <img
+    class="row-pic"
+    src={avatarFor(item)}
+    alt=""
+    width="72"
+    height="72"
+    loading="lazy"
+    decoding="async"
+    onerror={hideAvatar}
+  />
+{/snippet}
+
 {#snippet rowItem(item: GithubItem)}
+  {@const meta = githubRowMeta(item)}
   <li class="row">
     <div class="row-text">
       <a
@@ -89,9 +112,9 @@
         {titleOf(item)}
       </a>
       <p class="row-meta">
-        <span class="row-repo">{githubRowMeta(item).repo}</span>
+        <span class="row-repo">{meta.repo}</span>
         <span class="row-sep" aria-hidden="true">·</span>
-        <span>{githubRowMeta(item).age}</span>
+        <span>{meta.age}</span>
         {#if feed.starsFor(item) > 0}
           <span class="row-sep" aria-hidden="true">·</span>
           <span
@@ -110,16 +133,7 @@
         </span>
       </p>
     </div>
-    <img
-      class="row-pic"
-      src={avatarFor(item)}
-      alt=""
-      width="72"
-      height="72"
-      loading="lazy"
-      decoding="async"
-      onerror={hideAvatar}
-    />
+    {@render rowPic(item)}
   </li>
 {/snippet}
 
@@ -142,34 +156,25 @@
       {#each items as row (row.kind === "burst" ? row.key : row.item.id)}
         {#if row.kind === "burst"}
           {@const newest = row.items[0]}
+          {@const meta = githubRowMeta(newest)}
           <li class="row">
             <div class="row-text">
-              <button
-                type="button"
+              <Button
                 class="row-title row-burst-toggle"
                 aria-expanded={expanded.has(row.key)}
                 onclick={() => toggleBurst(row.key)}
               >
-                {newest.owner}/{newest.repo} ×{row.items.length}
-              </button>
+                {newest.owner}/{newest.repo}
+              </Button>
               <p class="row-meta">
-                <span class="row-repo">{githubRowMeta(newest).repo}</span>
+                <span class="row-repo">{meta.repo}</span>
                 <span class="row-sep" aria-hidden="true">·</span>
                 <span>{row.items.length} releases {burstDayLabel(newest)}</span>
                 <span class="row-sep" aria-hidden="true">·</span>
-                <span>{githubRowMeta(newest).age}</span>
+                <span>{meta.age}</span>
               </p>
             </div>
-            <img
-              class="row-pic"
-              src={avatarFor(newest)}
-              alt=""
-              width="72"
-              height="72"
-              loading="lazy"
-              decoding="async"
-              onerror={hideAvatar}
-            />
+            {@render rowPic(newest)}
           </li>
           {#if expanded.has(row.key)}
             {#each row.items as item (item.id)}
@@ -181,10 +186,6 @@
         {/if}
       {/each}
     </ul>
-    <div bind:this={sentinel} class="stream-sentinel" aria-hidden="true"></div>
-    {#if feed.githubExtending}
-      <p class="row-wait" role="status">Loading more…</p>
-    {/if}
   {:else if feed.githubStatus === "error"}
     <p class="row-wait">Couldn’t load GitHub.</p>
   {:else if feed.githubStatus === "loading"}
@@ -198,10 +199,18 @@
         </li>
       {/each}
     </ul>
-  {:else if feed.githubErrors.length === 0}
+  {:else if feed.githubErrors.length === 0 && !feed.githubHasMore}
     <p class="row-wait">
       Nothing recent. Follow an account in Settings → General.
     </p>
+  {/if}
+
+  {#if feed.githubExtending}
+    <p class="row-wait" role="status">Loading more…</p>
+  {/if}
+
+  {#if feed.githubHasMore}
+    <div bind:this={sentinel} class="stream-sentinel" aria-hidden="true"></div>
   {/if}
 
   {#if feed.githubErrors.length > 0}
@@ -221,11 +230,12 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .row-burst-toggle {
+  /* The toggle is rendered by ui-sdk, so these rules are global; the
+     headline size and weight come from .row-title in app.css. */
+  :global(.row-burst-toggle) {
     background: none;
     border: 0;
     padding: 0;
-    font: inherit;
     text-align: left;
     cursor: pointer;
   }
