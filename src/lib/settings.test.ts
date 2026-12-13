@@ -220,4 +220,48 @@ describe("settings", () => {
       error: "Up to 10 GitHub owners can be followed.",
     })
   })
+
+  test("reports every rejection class for mixed owner input", () => {
+    expect(
+      addGithubOwners(["vercel-labs"], "-bad, also_bad, Vercel-Labs, good-org"),
+    ).toEqual({
+      owners: ["vercel-labs", "good-org"],
+      added: ["good-org"],
+      error:
+        "Invalid GitHub handles: -bad, also_bad. “Vercel-Labs” is already in the list.",
+    })
+
+    expect(addGithubOwners(["vercel-labs"], "acme, ACME, -bad")).toEqual({
+      owners: ["vercel-labs", "acme"],
+      added: ["acme"],
+      error: "Invalid GitHub handle “-bad”. “ACME” is already in the list.",
+    })
+
+    expect(
+      addGithubOwners(["vercel-labs"], "good-org, bad_!, VERCEL-LABS"),
+    ).toEqual({
+      owners: ["vercel-labs", "good-org"],
+      added: ["good-org"],
+      error:
+        "Invalid GitHub handle “bad_!”. “VERCEL-LABS” is already in the list.",
+    })
+  })
+
+  test("names invalid, duplicate, and over-cap candidates past the cap", () => {
+    const nine = Array.from({ length: 9 }, (_, index) => `org-${index}`)
+    expect(addGithubOwners(nine, "org-9, org-10, -bad, extra-x")).toEqual({
+      owners: [...nine, "org-9"],
+      added: ["org-9"],
+      error:
+        "Invalid GitHub handle “-bad”. Over the 10-owner cap: org-10, extra-x.",
+    })
+
+    const ten = [...nine, "org-9"]
+    expect(addGithubOwners(ten, "org-9, org-10, -bad")).toEqual({
+      owners: ten,
+      added: [],
+      error:
+        "Invalid GitHub handle “-bad”. “org-9” is already in the list. Over the 10-owner cap: org-10.",
+    })
+  })
 })

@@ -802,7 +802,7 @@
                       v{updates.local.version} · build {updates.local.buildId.slice(
                         0,
                         7,
-                      )}{#if builtAtLabel} · {builtAtLabel}{/if}
+                      )}{#if builtAtLabel}{" · "}{builtAtLabel}{/if}
                     </span>
                     <span
                       class="settings-update-status"
@@ -819,7 +819,7 @@
                         Remote v{updates.remote.version} · build {updates.remote.buildId.slice(
                           0,
                           7,
-                        )}{#if remoteBuiltAt} · {remoteBuiltAt}{/if}
+                        )}{#if remoteBuiltAt}{" · "}{remoteBuiltAt}{/if}
                       </span>
                     {/if}
                   </div>

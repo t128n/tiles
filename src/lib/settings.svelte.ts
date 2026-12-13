@@ -77,7 +77,7 @@ export function addGithubOwners(
   const added: string[] = []
   const invalid: string[] = []
   const duplicates: string[] = []
-  let capped = false
+  const overCap: string[] = []
 
   for (const candidate of candidates) {
     if (!OWNER_PATTERN.test(candidate)) {
@@ -89,25 +89,33 @@ export function addGithubOwners(
       continue
     }
     if (owners.length >= GITHUB_OWNER_LIMIT) {
-      capped = true
-      break
+      overCap.push(candidate)
+      continue
     }
     owners.push(candidate)
     added.push(candidate)
   }
 
-  let error: string | null = null
+  const parts: string[] = []
   if (invalid.length === 1) {
-    error = `Invalid GitHub handle “${invalid[0]}”.`
+    parts.push(`Invalid GitHub handle “${invalid[0]}”`)
   } else if (invalid.length > 1) {
-    error = `Invalid GitHub handles: ${invalid.join(", ")}.`
-  } else if (capped) {
-    error = `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed.`
-  } else if (duplicates.length === 1) {
-    error = `“${duplicates[0]}” is already in the list.`
-  } else if (duplicates.length > 1) {
-    error = `Already in the list: ${duplicates.join(", ")}.`
+    parts.push(`Invalid GitHub handles: ${invalid.join(", ")}`)
   }
+  if (duplicates.length === 1) {
+    parts.push(`“${duplicates[0]}” is already in the list`)
+  } else if (duplicates.length > 1) {
+    parts.push(`Already in the list: ${duplicates.join(", ")}`)
+  }
+  if (overCap.length > 0) {
+    parts.push(
+      parts.length === 0
+        ? `Up to ${GITHUB_OWNER_LIMIT} GitHub owners can be followed`
+        : `Over the ${GITHUB_OWNER_LIMIT}-owner cap: ${overCap.join(", ")}`,
+    )
+  }
+
+  const error = parts.length > 0 ? `${parts.join(". ")}.` : null
 
   return { owners, added, error }
 }
