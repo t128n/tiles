@@ -53,10 +53,24 @@
     AI_PROVIDERS,
     DEFAULT_AI_PROMPTS,
     PROMPT_VARIABLES,
+    PROMPT_VARIABLES_BY_STREAM,
     aiProvider,
+    customDeepLinkError,
+    validateAiPrompt,
     validCustomUrl,
     type AiPrompts,
   } from "../ai"
+  import {
+    PALETTE_PRESETS,
+    PAPER_DARK,
+    PAPER_LIGHT,
+    normalizeHex,
+    paletteName,
+    parsePalette,
+    readableOn,
+    serializePalette,
+    type Palette,
+  } from "../theme-palette"
   import type { PwaStore } from "../pwa.svelte"
   import type { UpdatesStore } from "../updates.svelte"
   import { formatBuiltAt } from "../version"
@@ -96,12 +110,68 @@
   let ownerInput = $state("")
   let ownerError = $state<string | null>(null)
 
+  let paletteCode = $state("")
+  let paletteCodeError = $state("")
+  let paletteCopied = $state(false)
+
+  const systemDark =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+
+  /** The palette being edited: the active one, or Paper for the current scheme. */
+  const editingPalette = $derived(
+    settings.value.palette ??
+      (settings.value.theme === "dark" ||
+      (settings.value.theme === "system" && systemDark)
+        ? PAPER_DARK
+        : PAPER_LIGHT),
+  )
+
+  const paletteFields: {
+    key: keyof Palette
+    label: string
+    description: string
+  }[] = [
+    { key: "canvas", label: "Canvas", description: "Board and feeds" },
+    { key: "panel", label: "Panels", description: "Raised surfaces" },
+    { key: "selected", label: "Selected", description: "Selected navigation" },
+    { key: "accent", label: "Accent", description: "Primary actions, focus" },
+  ]
+
+  function updatePaletteColor(key: keyof Palette, raw: string) {
+    const color = normalizeHex(raw)
+    if (!color) return
+    paletteCopied = false
+    settings.update({ palette: { ...editingPalette, [key]: color } })
+  }
+
+  async function copyPaletteCode() {
+    try {
+      await navigator.clipboard.writeText(serializePalette(editingPalette))
+      paletteCopied = true
+    } catch {
+      paletteCopied = false
+      paletteCodeError = "Couldn't copy the code."
+    }
+  }
+
+  function applyPaletteCode() {
+    const palette = parsePalette(paletteCode)
+    if (!palette) {
+      paletteCodeError =
+        "That is not a palette code. Use four hex colors: canvas, panel, selected, accent."
+      return
+    }
+    paletteCodeError = ""
+    paletteCopied = false
+    settings.update({ palette })
+  }
+
   const owners = $derived(settings.value.githubOwners)
   const provider = $derived(aiProvider(settings.value.aiProvider))
   const customUrlError = $derived(
-    settings.value.aiProvider === "custom" && settings.value.aiCustomUrl
-      ? validCustomUrl(settings.value.aiCustomUrl)
-      : null,
+    customDeepLinkError(settings.value.aiProvider, settings.value.aiCustomUrl),
   )
 
   const promptRows: { key: keyof AiPrompts; label: string }[] = [
@@ -110,6 +180,9 @@
     { key: "release", label: "Release" },
   ]
 
+  // Prompts save as they are typed, like the custom deep link, so an invalid
+  // template warns inline below instead of blocking or reverting the text;
+  // buildAiLink repeats the check so a TL;DR never sends it with holes.
   function updatePrompt(key: keyof AiPrompts, value: string) {
     settings.update({
       aiPrompts: { ...settings.value.aiPrompts, [key]: value },
@@ -212,7 +285,18 @@
     {
       id: "appearance",
       label: "Appearance",
-      terms: ["appearance", "theme", "light", "dark", "system"],
+      terms: [
+        "appearance",
+        "theme",
+        "palette",
+        "color",
+        "colour",
+        "preset",
+        "custom",
+        "light",
+        "dark",
+        "system",
+      ],
     },
     {
       id: "ai",
@@ -354,6 +438,9 @@
       importError = ""
       ownerInput = ""
       ownerError = null
+      paletteCode = ""
+      paletteCodeError = ""
+      paletteCopied = false
       search = ""
       if (fileInput) fileInput.value = ""
     }
@@ -594,7 +681,11 @@
                   <div class="settings-row-text">
                     <span class="settings-row-label">Theme</span>
                     <span class="settings-row-description">
-                      System follows your operating system.
+                      {#if settings.value.palette}
+                        {paletteName(settings.value.palette)} replaces Theme.
+                      {:else}
+                        System follows your operating system.
+                      {/if}
                     </span>
                   </div>
                   <Select
@@ -617,6 +708,125 @@
                       {/each}
                     </SelectContent>
                   </Select>
+                </div>
+              {/if}
+              {#if show("palette", "preset", "color", "colour", "custom")}
+                <div class="settings-palette">
+                  <div class="settings-row-text">
+                    <span class="settings-row-label">Palette</span>
+                    <span class="settings-row-description">
+                      {#if settings.value.palette}
+                        {paletteName(settings.value.palette)} — four colors,
+                        the rest is derived.
+                      {:else}
+                        Tiles default. Pick a palette or set your own colors.
+                      {/if}
+                    </span>
+                  </div>
+                  <div class="palette-preset-grid" role="group" aria-label="Palette presets">
+                    {#each PALETTE_PRESETS as preset (preset.name)}
+                      <Button
+                        class="palette-preset"
+                        aria-label={`${preset.name} palette`}
+                        aria-pressed={settings.value.palette !== null &&
+                          serializePalette(settings.value.palette) ===
+                            serializePalette(preset.palette)}
+                        onclick={() =>
+                          settings.update({ palette: preset.palette })}
+                      >
+                        <span
+                          class="palette-thumb"
+                          style={`background:${preset.palette.canvas};color:${readableOn(preset.palette.canvas)}`}
+                        >
+                          <span
+                            class="palette-thumb-panel"
+                            style={`background:${preset.palette.panel}`}
+                          >
+                            <span
+                              class="palette-thumb-dot"
+                              style={`background:${preset.palette.accent}`}
+                            ></span>
+                            <span
+                              class="palette-thumb-bar"
+                              style={`background:${preset.palette.selected}`}
+                            ></span>
+                          </span>
+                        </span>
+                        <span class="palette-preset-name">{preset.name}</span>
+                      </Button>
+                    {/each}
+                  </div>
+                  {#each paletteFields as field (field.key)}
+                    <div class="palette-color-row">
+                      <span class="settings-row-text palette-color-label">
+                        <span class="settings-row-label">{field.label}</span>
+                        <span class="settings-row-description">
+                          {field.description}
+                        </span>
+                      </span>
+                      <input
+                        class="palette-color-input"
+                        type="color"
+                        value={editingPalette[field.key]}
+                        aria-label={`Pick ${field.label} color`}
+                        oninput={(event) =>
+                          updatePaletteColor(
+                            field.key,
+                            (event.currentTarget as HTMLInputElement).value,
+                          )}
+                      />
+                      <Input
+                        class="settings-control palette-hex-input"
+                        value={editingPalette[field.key]}
+                        onValueChange={(value) =>
+                          updatePaletteColor(field.key, value)}
+                        type="text"
+                        autocomplete="off"
+                        spellcheck={false}
+                        aria-label={`${field.label} hex color`}
+                      />
+                    </div>
+                  {/each}
+                  <div class="palette-code-row">
+                    <Input
+                      class="settings-control palette-code-input"
+                      value={paletteCode}
+                      onValueChange={(value) => {
+                        paletteCode = value
+                        paletteCodeError = ""
+                      }}
+                      type="text"
+                      autocomplete="off"
+                      spellcheck={false}
+                      placeholder="#faf9f5,#f1efe8,#ece9e0,#141413"
+                      aria-label="Palette code"
+                    />
+                    <Button
+                      class="palette-code-button"
+                      onclick={applyPaletteCode}
+                    >
+                      Apply code
+                    </Button>
+                    <Button
+                      class="palette-code-button"
+                      onclick={copyPaletteCode}
+                    >
+                      {paletteCopied ? "Copied" : "Copy code"}
+                    </Button>
+                    {#if settings.value.palette}
+                      <Button
+                        class="palette-code-button"
+                        onclick={() => settings.update({ palette: null })}
+                      >
+                        Use Tiles default
+                      </Button>
+                    {/if}
+                  </div>
+                  {#if paletteCodeError}
+                    <FieldError match class="settings-import-error">
+                      {paletteCodeError}
+                    </FieldError>
+                  {/if}
                 </div>
               {/if}
             </div>
@@ -690,13 +900,24 @@
 
               {#each promptRows as row (row.key)}
                 {#if show("prompt", "template", "variables", "knap", "structured")}
-                  <Field class="settings-row settings-row-prompt">
+                  {@const promptError = validateAiPrompt(
+                    row.key,
+                    settings.value.aiPrompts[row.key],
+                  )}
+                  <Field
+                    class="settings-row settings-row-prompt"
+                    invalid={(promptError ||
+                      !settings.value.aiPrompts[row.key].trim())
+                      ? true
+                      : undefined}
+                  >
                     <div class="settings-row-text">
                       <FieldLabel class="settings-row-label">
                         {row.label} prompt
                       </FieldLabel>
                       <FieldDescription class="settings-row-description">
-                        knap template for the TL;DR link.
+                        knap template for the TL;DR link. Variables:
+                        {PROMPT_VARIABLES_BY_STREAM[row.key].join(", ")}.
                       </FieldDescription>
                     </div>
                     <Textarea
@@ -707,6 +928,25 @@
                       spellcheck={false}
                       aria-label={`${row.label} prompt`}
                     />
+                    {#if !settings.value.aiPrompts[row.key].trim()}
+                      <FieldError match class="settings-import-error">
+                        Template is empty. TL;DR links will show an
+                        empty-template error.
+                      </FieldError>
+                      <div class="settings-row-actions">
+                        <Button
+                          class="button"
+                          onclick={() =>
+                            updatePrompt(row.key, DEFAULT_AI_PROMPTS[row.key])}
+                        >
+                          Reset to default
+                        </Button>
+                      </div>
+                    {:else if promptError}
+                      <FieldError match class="settings-import-error">
+                        {promptError}
+                      </FieldError>
+                    {/if}
                   </Field>
                 {/if}
               {/each}

@@ -35,7 +35,7 @@
     height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 0;
+    border-radius: var(--radius-s);
     background: none;
     color: var(--text);
     cursor: pointer;

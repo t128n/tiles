@@ -25,7 +25,7 @@
   import { looksLikeMarkdownBoard } from "../markdown"
   import { hasMultipleUrls } from "../search/paste"
   import type { FolderLink, Tile, TilePayload } from "../types"
-  import { normalizeUrl } from "../url"
+  import { MAX_URL, normalizeUrl } from "../url"
 
   interface Props {
     payload: TilePayload
@@ -107,7 +107,10 @@
 
     const normalized = normalizeUrl(url)
     if (!normalized) {
-      urlError = "Enter an address like example.com."
+      urlError =
+        url.trim().length > MAX_URL
+          ? `This address is too long. Use an address of ${MAX_URL} characters or fewer.`
+          : "Enter an address like example.com."
       urlInput.focus()
       return
     }

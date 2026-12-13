@@ -7,7 +7,12 @@ import {
   parseOwnerInput,
   type StorageLike,
 } from "./settings.svelte"
-import { DEFAULT_AI_PROMPTS } from "./ai"
+import { DEFAULT_AI_PROMPTS, validateAiPrompt } from "./ai"
+import {
+  PALETTE_PRESETS,
+  PALETTE_VAR_NAMES,
+  PAPER_DARK,
+} from "./theme-palette"
 
 function memory(initial?: string): StorageLike & { value: string | null } {
   let value = initial ?? null
@@ -26,7 +31,10 @@ function memory(initial?: string): StorageLike & { value: string | null } {
 }
 
 afterEach(() => {
-  delete document.documentElement.dataset.theme
+  const root = document.documentElement
+  delete root.dataset.theme
+  delete root.dataset.themeSwitching
+  for (const name of PALETTE_VAR_NAMES) root.style.removeProperty(name)
 })
 
 describe("settings", () => {
@@ -95,6 +103,41 @@ describe("settings", () => {
     expect(storage.value).toContain("duckduckgo")
   })
 
+  test("applies a palette, derives its scheme, and clears it whole", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({ theme: "light", palette: PAPER_DARK })
+    const root = document.documentElement
+    expect(settings.value.palette).toEqual(PAPER_DARK)
+    expect(root.dataset.theme).toBe("dark")
+    expect(root.style.getPropertyValue("--bg")).toBe("#141413")
+    expect(JSON.parse(storage.value ?? "{}").palette).toEqual(PAPER_DARK)
+
+    settings.update({ palette: null })
+    expect(root.dataset.theme).toBe("light")
+    for (const name of PALETTE_VAR_NAMES) {
+      expect(root.style.getPropertyValue(name)).toBe("")
+    }
+  })
+
+  test("loads a stored palette and ignores an unusable one", () => {
+    const stored = createSettingsStore({
+      storage: memory(
+        JSON.stringify({ palette: PALETTE_PRESETS[2].palette }),
+      ),
+    })
+    expect(stored.value.palette).toEqual(PALETTE_PRESETS[2].palette)
+    expect(document.documentElement.dataset.theme).toBe("light")
+
+    const invalid = createSettingsStore({
+      storage: memory(JSON.stringify({ palette: { canvas: "red" } })),
+    })
+    expect(invalid.value.palette).toBeNull()
+    expect(
+      document.documentElement.style.getPropertyValue("--bg"),
+    ).toBe("")
+  })
+
   test("uses the stored key", () => {
     expect(SETTINGS_KEY).toBe("tiles:settings:v1")
   })
@@ -154,7 +197,47 @@ describe("settings", () => {
       ),
     })
     expect(invalid.value.aiProvider).toBe("duck")
-    expect(invalid.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
+    // Explicit strings are user intent and stay verbatim (#43); only a
+    // non-string value (repo: 7) falls back to its default.
+    expect(invalid.value.aiPrompts.hn).toBe("   ")
+    expect(invalid.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(invalid.value.aiPrompts.release).toBe("")
+  })
+
+  test("keeps a cleared prompt template empty across update and reload (#43)", () => {
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+
+    settings.update({
+      aiPrompts: { ...settings.value.aiPrompts, hn: "" },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("")
+    expect(JSON.parse(storage.value ?? "{}").aiPrompts.hn).toBe("")
+
+    const reloaded = createSettingsStore({ storage })
+    expect(reloaded.value.aiPrompts.hn).toBe("")
+    expect(reloaded.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(reloaded.value.aiPrompts.release).toBe(DEFAULT_AI_PROMPTS.release)
+
+    // Whitespace-only is preserved verbatim like ""; it renders to an
+    // empty prompt downstream (see buildAiLink), it does not snap back.
+    settings.update({
+      aiPrompts: { ...settings.value.aiPrompts, hn: "   " },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("   ")
+    expect(createSettingsStore({ storage }).value.aiPrompts.hn).toBe("   ")
+
+    // Absent keys still default, and Reset prompts restores deliberately.
+    const absent = createSettingsStore({
+      storage: memory(
+        JSON.stringify({ aiPrompts: { hn: "Custom {{ title }}" } }),
+      ),
+    })
+    expect(absent.value.aiPrompts.repo).toBe(DEFAULT_AI_PROMPTS.repo)
+    expect(absent.value.aiPrompts.release).toBe(DEFAULT_AI_PROMPTS.release)
+
+    settings.update({ aiPrompts: { ...DEFAULT_AI_PROMPTS } })
+    expect(settings.value.aiPrompts).toEqual(DEFAULT_AI_PROMPTS)
   })
 
   test("parses the owners field and caps it at ten", () => {
@@ -219,5 +302,31 @@ describe("settings", () => {
       added: [],
       error: "Up to 10 GitHub owners can be followed.",
     })
+  })
+
+  test("stores an invalid prompt verbatim so it can be fixed in place (#44)", () => {
+    // Settings warns inline but does not block the edit (prompts save while
+    // typed, like the custom deep link); the stored text stays editable and
+    // validation names what is wrong with it.
+    const storage = memory()
+    const settings = createSettingsStore({ storage })
+    settings.update({
+      aiPrompts: {
+        ...settings.value.aiPrompts,
+        hn: "{{ nosuchvar }}",
+        repo: "{{ title",
+      },
+    })
+    expect(settings.value.aiPrompts.hn).toBe("{{ nosuchvar }}")
+    expect(settings.value.aiPrompts.repo).toBe("{{ title")
+    expect(validateAiPrompt("hn", settings.value.aiPrompts.hn)).toContain(
+      'Unknown variable "nosuchvar"',
+    )
+    expect(validateAiPrompt("repo", settings.value.aiPrompts.repo)).toContain(
+      "Missing closing }}",
+    )
+    expect(
+      validateAiPrompt("release", settings.value.aiPrompts.release),
+    ).toBeNull()
   })
 })
