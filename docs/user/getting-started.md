@@ -36,7 +36,7 @@ Links you have already opened are dimmed, so the unread ones stand out.
 
 ## Settings
 
-<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, AI, Data and About: the search engine, link target and GitHub owners; the theme; the chat provider and the TL;DR prompts; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
+<kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, AI, Data and About: the search engine, link target and GitHub owners; the theme and color palettes; the chat provider and the TL;DR prompts; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
 
 ## Deeplinks
 

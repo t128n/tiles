@@ -79,17 +79,26 @@ export function parsePaletteQuery(query: string): ParsedPaletteQuery {
  * where rich-input's value suggestions belong. Keyword-name, plain-text
  * and empty contexts return false: the palette list below already covers
  * those, and rich-input's popover opening there only covers the list.
+ *
+ * Boundary: a caret at the colon index (just before `:`) is still in the
+ * name and returns false; a caret at the value start (just after `:`, the
+ * opening quote for a quoted value) is the first value position. The
+ * token spans the whole `name:value`, so the value start — not the token
+ * start — is the lower bound.
  */
 export function isKeywordValueContext(value: string, caret: number): boolean {
   if (!value) return false
   const at = Math.max(0, Math.min(caret, value.length))
-  return parseSearchQuery(value).tokens.some(
-    (token) =>
-      token.type === "keyword" &&
-      KEYS.has((token.keywordLower ?? token.keyword ?? "").toLowerCase()) &&
-      token.start <= at &&
-      at <= token.end,
-  )
+  return parseSearchQuery(value).tokens.some((token) => {
+    if (token.type !== "keyword") return false
+    if (!KEYS.has((token.keywordLower ?? token.keyword ?? "").toLowerCase())) {
+      return false
+    }
+    const valueStart =
+      token.valueStart ??
+      (token.colonIndex !== undefined ? token.colonIndex + 1 : undefined)
+    return valueStart !== undefined && valueStart <= at && at <= token.end
+  })
 }
 
 export interface PaletteMatchItem {

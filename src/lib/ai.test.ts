@@ -58,6 +58,9 @@ describe("AI deep links", () => {
     expect(prompt).toContain("Read \"Show HN: A 'tiny' SQLite wrapper\"")
     expect(prompt).toContain("(https://example.com/story)")
     expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
+    expect(prompt.split("\n")[0]).toBe(
+      `Read "Show HN: A 'tiny' SQLite wrapper" (https://example.com/story) and its Hacker News thread https://news.ycombinator.com/item?id=1. Answer in exactly this template, no preamble, no headings before it:`,
+    )
     expect(prompt).toContain("**Bottom line**")
     expect(prompt).toContain("**Skeptic**")
     expect(link.copyPrompt).toBe(false)
@@ -74,6 +77,22 @@ describe("AI deep links", () => {
     expect(promptOf(link.href)).toContain("https://github.com/acme/lib")
   })
 
+  test("renders the repo prompt's first line without glued words", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables({
+        ...release,
+        kind: "repository",
+        url: "https://github.com/acme/lib",
+      }),
+    })
+    expect(promptOf(link.href).split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib. Answer in exactly this template, no preamble, no headings before it:",
+    )
+  })
+
   test("pins the release prompt to the compare range", async () => {
     const link = await buildAiLink({
       providerId: "claude",
@@ -82,6 +101,11 @@ describe("AI deep links", () => {
       variables: githubVariables(release),
     })
     const prompt = promptOf(link.href)
+    // knap eats whitespace after {% if %}; the space must survive before "and".
+    expect(prompt.split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib/releases/tag/v2.0.0 and the changes since v1.9.0: https://github.com/acme/lib/compare/v1.9.0...v2.0.0. Answer in exactly this template, no preamble, no headings before it:",
+    )
+    expect(prompt).not.toContain("v2.0.0and")
     expect(prompt).toContain("changes since v1.9.0")
     expect(prompt).toContain(
       "https://github.com/acme/lib/compare/v1.9.0...v2.0.0",
@@ -98,6 +122,10 @@ describe("AI deep links", () => {
       variables: githubVariables({ ...release, previousTag: undefined }),
     })
     const prompt = promptOf(link.href)
+    expect(prompt.split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib/releases/tag/v2.0.0 and the previous release of the same repository (releases page, compare view, changelog). Answer in exactly this template, no preamble, no headings before it:",
+    )
+    expect(prompt).not.toContain("v2.0.0and")
     expect(prompt).not.toContain("/compare/")
     expect(prompt).toContain("previous release of the same repository")
   })

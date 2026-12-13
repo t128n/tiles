@@ -1,3 +1,11 @@
+/**
+ * The board URL limit (`validateBoard` in board.ts rejects longer stored
+ * URLs). Defined here so normalization can refuse an href that would grow
+ * past it — e.g. a scheme-less address gains `https://` — instead of
+ * producing a URL the board validator would reject on reload.
+ */
+export const MAX_URL = 4096
+
 const schemePattern = /^[a-zA-Z][a-zA-Z\d+.-]*:/
 const hostPortPattern = /^[^/\s:]+:\d+(\/|$)/
 const ipv4Pattern = /^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?:[/?#].*)?$/
@@ -30,7 +38,7 @@ export function normalizeUrl(input: string): string | null {
   try {
     const url = new URL(candidate)
     if (url.protocol !== "http:" && url.protocol !== "https:") return null
-    return url.href
+    return url.href.length > MAX_URL ? null : url.href
   } catch {
     return null
   }
