@@ -127,7 +127,9 @@ Rules: only what the two sources support, mark guesses as guesses, no adjectives
 **Costs** — 2 bullets: maturity, licence, lock-in or upkeep; what the README hides.
 **Verdict** — adopt, trial, watch or avoid, plus the one condition that flips it.
 Rules: name versions and dates, flag unverified claims, no hype adjectives, drop features that do not change a decision.`,
-  release: `Read {{ url }}{% if compare %} and the changes since {{ previous }}: {{ compare }}{% else %} and the previous release of the same repository (releases page, compare view, changelog){% endif %}. ${FORMAT}
+  // knap eats whitespace right after a block tag, so the space before
+  // "and" sits before {% if %} (it covers both branches).
+  release: `Read {{ url }} {% if compare %}and the changes since {{ previous }}: {{ compare }}{% else %}and the previous release of the same repository (releases page, compare view, changelog){% endif %}. ${FORMAT}
 **Bottom line** — one sentence: upgrade now, wait or skip, and why.
 **Since last version** — up to 4 bullets: breaking, added, fixed, with versions.
 **Big picture** — 2 bullets: where this release moves the project, and what it still is not.
@@ -234,6 +236,17 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
     }
   }
 
+  // An empty custom deep link has no destination to open: surface the
+  // configuration error instead of an error-null fallback AiLink mislabels.
+  if (provider.id === "custom" && !template.trim()) {
+    return {
+      href: "",
+      prompt,
+      copyPrompt: true,
+      error: validCustomUrl(template),
+    }
+  }
+
   const hasToken = template.includes(PROMPT_TOKEN)
   const fallback: AiLink = {
     href: template && !hasToken ? template : provider.url,
@@ -277,6 +290,22 @@ function hasWhitespaceOutsideToken(value: string): boolean {
   return whitespacePattern.test(value.split(PROMPT_TOKEN).join(""))
 }
 
+/**
+ * Title for a TL;DR link. Names the provider the href actually opens: with
+ * no href and no provider URL (unconfigured Custom), AiLink substitutes the
+ * Duck.ai fallback, so the title must say Duck.ai — or surface the error.
+ */
+export function aiLinkTitle(link: AiLink, provider: AiProvider): string {
+  if (link.error) return `TL;DR — ${link.error}`
+  const destination =
+    link.href || provider.url
+      ? provider.label
+      : aiProvider(DEFAULT_AI_PROVIDER).label
+  return link.copyPrompt
+    ? `TL;DR — copies the prompt and opens ${destination}`
+    : `TL;DR — opens ${destination} with the prompt`
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value)
@@ -304,4 +333,14 @@ export function validCustomUrl(value: string): string | null {
     return "The link must be an http or https URL."
   }
   return null
+}
+
+/** Settings error for the selected provider; only Custom needs a deep link. */
+export function customDeepLinkError(
+  providerId: string,
+  customUrl: string,
+): string | null {
+  return aiProvider(providerId).id === "custom"
+    ? validCustomUrl(customUrl)
+    : null
 }
