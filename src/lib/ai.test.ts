@@ -3,7 +3,10 @@ import {
   AI_PROVIDERS,
   DEFAULT_AI_PROMPTS,
   PROMPT_VARIABLES_BY_STREAM,
+  aiLinkTitle,
+  aiProvider,
   buildAiLink,
+  customDeepLinkError,
   githubVariables,
   hnVariables,
   releaseTag,
@@ -60,6 +63,9 @@ describe("AI deep links", () => {
     expect(prompt).toContain("Read \"Show HN: A 'tiny' SQLite wrapper\"")
     expect(prompt).toContain("(https://example.com/story)")
     expect(prompt).toContain("https://news.ycombinator.com/item?id=1")
+    expect(prompt.split("\n")[0]).toBe(
+      `Read "Show HN: A 'tiny' SQLite wrapper" (https://example.com/story) and its Hacker News thread https://news.ycombinator.com/item?id=1. Answer in exactly this template, no preamble, no headings before it:`,
+    )
     expect(prompt).toContain("**Bottom line**")
     expect(prompt).toContain("**Skeptic**")
     expect(link.copyPrompt).toBe(false)
@@ -76,6 +82,22 @@ describe("AI deep links", () => {
     expect(promptOf(link.href)).toContain("https://github.com/acme/lib")
   })
 
+  test("renders the repo prompt's first line without glued words", async () => {
+    const link = await buildAiLink({
+      providerId: "duck",
+      customUrl: "",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables({
+        ...release,
+        kind: "repository",
+        url: "https://github.com/acme/lib",
+      }),
+    })
+    expect(promptOf(link.href).split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib. Answer in exactly this template, no preamble, no headings before it:",
+    )
+  })
+
   test("pins the release prompt to the compare range", async () => {
     const link = await buildAiLink({
       providerId: "claude",
@@ -84,6 +106,11 @@ describe("AI deep links", () => {
       variables: githubVariables(release),
     })
     const prompt = promptOf(link.href)
+    // knap eats whitespace after {% if %}; the space must survive before "and".
+    expect(prompt.split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib/releases/tag/v2.0.0 and the changes since v1.9.0: https://github.com/acme/lib/compare/v1.9.0...v2.0.0. Answer in exactly this template, no preamble, no headings before it:",
+    )
+    expect(prompt).not.toContain("v2.0.0and")
     expect(prompt).toContain("changes since v1.9.0")
     expect(prompt).toContain(
       "https://github.com/acme/lib/compare/v1.9.0...v2.0.0",
@@ -100,6 +127,10 @@ describe("AI deep links", () => {
       variables: githubVariables({ ...release, previousTag: undefined }),
     })
     const prompt = promptOf(link.href)
+    expect(prompt.split("\n")[0]).toBe(
+      "Read https://github.com/acme/lib/releases/tag/v2.0.0 and the previous release of the same repository (releases page, compare view, changelog). Answer in exactly this template, no preamble, no headings before it:",
+    )
+    expect(prompt).not.toContain("v2.0.0and")
     expect(prompt).not.toContain("/compare/")
     expect(prompt).toContain("previous release of the same repository")
   })
@@ -124,6 +155,12 @@ describe("AI deep links", () => {
     })
     expect(missing.copyPrompt).toBe(true)
     expect(missing.href).toBe("https://example.com/ask")
+    // Preserved: a non-empty link without the token still opens that URL in
+    // copy mode (Settings shows its specific error for it separately).
+    expect(missing.error).toBeNull()
+    expect(aiLinkTitle(missing, aiProvider("custom"))).toBe(
+      "TL;DR — copies the prompt and opens Custom",
+    )
   })
 
   test("copies the prompt for providers without prefill", async () => {
@@ -136,6 +173,20 @@ describe("AI deep links", () => {
     expect(link.href).toBe("https://gemini.google.com/app")
     expect(link.copyPrompt).toBe(true)
     expect(link.prompt.length).toBeGreaterThan(100)
+  })
+
+  test("reports an empty or whitespace-only template instead of guessing (#43)", async () => {
+    for (const template of ["", "   "]) {
+      const link = await buildAiLink({
+        providerId: "duck",
+        customUrl: "",
+        template,
+        variables: hnVariables(story),
+      })
+      expect(link.error).toBe("The prompt template is empty.")
+      expect(link.href).toBe("")
+      expect(link.prompt).toBe("")
+    }
   })
 
   test("reports a broken template instead of guessing", async () => {
@@ -151,9 +202,135 @@ describe("AI deep links", () => {
 
   test("validates a custom deep link", () => {
     expect(validCustomUrl("https://example.com/?q={{ prompt }}")).toBeNull()
-    expect(validCustomUrl("")).not.toBeNull()
-    expect(validCustomUrl("https://example.com/?q=hardcoded")).not.toBeNull()
-    expect(validCustomUrl("javascript:alert(1){{ prompt }}")).not.toBeNull()
+    expect(validCustomUrl("")).toBe("Add a deep link for the custom provider.")
+    expect(validCustomUrl(" \t\n")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(validCustomUrl("https://example.com/?q=hardcoded")).toBe(
+      "The link must contain {{ prompt }}.",
+    )
+    expect(validCustomUrl("javascript:alert(1){{ prompt }}")).toBe(
+      "The link must be an http or https URL.",
+    )
+  })
+
+  test("shows the custom deep link error only when Custom is selected", () => {
+    // The Settings derivation: empty/whitespace must error, not short-circuit.
+    expect(customDeepLinkError("custom", "")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(customDeepLinkError("custom", "   ")).toBe(
+      "Add a deep link for the custom provider.",
+    )
+    expect(customDeepLinkError("custom", "https://example.com/?q=hardcoded")).toBe(
+      "The link must contain {{ prompt }}.",
+    )
+    expect(
+      customDeepLinkError("custom", "https://example.com/?q={{ prompt }}"),
+    ).toBeNull()
+    expect(customDeepLinkError("duck", "")).toBeNull()
+    expect(customDeepLinkError("duck", "not a url")).toBeNull()
+  })
+
+  test("reports an empty custom deep link instead of claiming Custom", async () => {
+    for (const customUrl of ["", " \t"]) {
+      const link = await buildAiLink({
+        providerId: "custom",
+        customUrl,
+        template: DEFAULT_AI_PROMPTS.hn,
+        variables: hnVariables(story),
+      })
+      expect(link.href).toBe("")
+      expect(link.copyPrompt).toBe(true)
+      expect(link.error).toBe("Add a deep link for the custom provider.")
+      expect(link.prompt).toContain("**Bottom line**")
+      const title = aiLinkTitle(link, aiProvider("custom"))
+      expect(title).toBe("TL;DR — Add a deep link for the custom provider.")
+      expect(title).not.toContain("opens Custom")
+    }
+
+    // Defense in depth: even an error-null result with no href and no
+    // provider URL (AiLink substitutes the Duck.ai fallback) must name
+    // the fallback, never Custom.
+    expect(
+      aiLinkTitle(
+        { href: "", prompt: "x", copyPrompt: true, error: null },
+        aiProvider("custom"),
+      ),
+    ).toBe("TL;DR — copies the prompt and opens Duck.ai")
+  })
+
+  test("accepts single-token links in the shapes providers use", () => {
+    expect(validCustomUrl("http://example.com/?q={{ prompt }}")).toBeNull()
+    expect(validCustomUrl("https://example.com/ask/{{ prompt }}")).toBeNull()
+    expect(
+      validCustomUrl(
+        "https://ai.example.com:8443/search?text={{ prompt }}&lang=en",
+      ),
+    ).toBeNull()
+    // A percent-encoded space in a query prefix is the valid spelling.
+    expect(
+      validCustomUrl("https://example.com/?q=hello%20world%20{{ prompt }}"),
+    ).toBeNull()
+  })
+
+  test("rejects a custom deep link with the token more than once", () => {
+    expect(
+      validCustomUrl(
+        "https://example.com/?q={{ prompt }}&again={{ prompt }}",
+      ),
+    ).toBe("The link must contain {{ prompt }} only once.")
+  })
+
+  test("rejects literal whitespace anywhere outside the token", () => {
+    // Asserting the whitespace message (not the http(s) one) pins the
+    // explicit guard running before `new URL`, whose leniency differs per
+    // engine (Chrome accepts a space in the host; Node/Bun throw).
+    const whitespace = "The link must not contain whitespace."
+    expect(validCustomUrl("https://exa mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\tmple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\u00a0mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    expect(validCustomUrl("https://exa\u3000mple.com/?q={{ prompt }}")).toBe(
+      whitespace,
+    )
+    // Literal space in the query is rejected too: the substituted prompt is
+    // percent-encoded, so a query prefix must spell its spaces as %20.
+    expect(
+      validCustomUrl("https://example.com/?q=hello world {{ prompt }}"),
+    ).toBe(whitespace)
+  })
+
+  test("substitutes every token in a stored double-token link", async () => {
+    // The validator rejects this link; buildAiLink still fully substitutes
+    // a link saved before that tightening so no literal token leaks.
+    const link = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://example.com/?q={{ prompt }}&again={{ prompt }}",
+      template: DEFAULT_AI_PROMPTS.repo,
+      variables: githubVariables({ ...release, kind: "repository" }),
+    })
+    expect(link.error).toBeNull()
+    expect(link.href).not.toContain("{{ prompt }}")
+    const again = new URL(link.href).searchParams.get("again") ?? ""
+    expect(again).toContain("**Bottom line**")
+  })
+
+  test("errors instead of opening a space-bearing host from a stored link", async () => {
+    const link = await buildAiLink({
+      providerId: "custom",
+      customUrl: "https://exa mple.com/?q={{ prompt }}",
+      template: DEFAULT_AI_PROMPTS.hn,
+      variables: hnVariables(story),
+    })
+    expect(link.error).toBe("The deep link is not an http(s) URL.")
+    expect(link.href).not.toContain("%20mple")
+    expect(link.copyPrompt).toBe(true)
   })
 
   test("reads the release tag and compares only for releases", () => {

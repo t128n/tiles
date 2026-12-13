@@ -1,3 +1,4 @@
+import { countBoard } from "./board"
 import type { BoardStore } from "./board.svelte"
 import { downloadText } from "./download"
 import { serializeBoard } from "./markdown"
@@ -20,13 +21,6 @@ function plural(value: number, word: string): string {
 }
 
 export function boardSummary(board: Board): string {
-  let links = 0
-  let folders = 0
-  for (const group of board.groups) {
-    for (const tile of group.tiles) {
-      if (tile.kind === "link") links += 1
-      else folders += 1
-    }
-  }
-  return `${plural(board.groups.length, "group")} · ${plural(links, "link")} · ${plural(folders, "folder")}`
+  const counts = countBoard(board)
+  return `${plural(counts.groups, "group")} · ${plural(counts.links, "link")} · ${plural(counts.folders, "folder")}`
 }
