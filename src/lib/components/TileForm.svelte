@@ -25,7 +25,7 @@
   import { looksLikeMarkdownBoard } from "../markdown"
   import { hasMultipleUrls } from "../search/paste"
   import type { FolderLink, Tile, TilePayload } from "../types"
-  import { normalizeUrl } from "../url"
+  import { MAX_URL, normalizeUrl } from "../url"
 
   interface Props {
     payload: TilePayload
@@ -57,6 +57,7 @@
   // svelte-ignore state_referenced_locally
   let groupId = $state(payload.groupId ?? store.board.groups[0]?.id ?? "")
   let urlError = $state("")
+  let formError = $state("")
 
   const urlInput = createInputController()
 
@@ -82,14 +83,21 @@
   function save(event: SubmitEvent) {
     event.preventDefault()
     urlError = ""
+    formError = ""
 
     if (payload.kind === "folder") {
+      let saved: boolean | string | null
       if (payload.tileId && payload.groupId) {
-        store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
+        saved = store.updateTile(payload.groupId, payload.tileId, { title }, groupId)
       } else {
         const targetGroupId = groupId || actions.ensureGroup()
         if (!targetGroupId) return
-        store.addFolder(targetGroupId, title)
+        saved = store.addFolder(targetGroupId, title)
+      }
+      if (!saved) {
+        formError =
+          "Couldn’t save this folder. The board may have reached its limit."
+        return
       }
       onclose()
       return
@@ -97,23 +105,27 @@
 
     const normalized = normalizeUrl(url)
     if (!normalized) {
-      urlError = "Enter an address like example.com."
+      urlError =
+        url.trim().length > MAX_URL
+          ? `This address is too long. Use an address of ${MAX_URL} characters or fewer.`
+          : "Enter an address like example.com."
       urlInput.focus()
       return
     }
 
+    let saved: boolean | string | null
     if (payload.folderId && payload.tileId && payload.groupId) {
-      store.updateFolderLink(payload.folderId, payload.tileId, {
+      saved = store.updateFolderLink(payload.folderId, payload.tileId, {
         title,
         url: normalized,
       })
     } else if (payload.folderId && payload.groupId) {
-      store.addFolderLink(payload.groupId, payload.folderId, {
+      saved = store.addFolderLink(payload.groupId, payload.folderId, {
         title,
         url: normalized,
       })
     } else if (payload.tileId && payload.groupId) {
-      store.updateTile(
+      saved = store.updateTile(
         payload.groupId,
         payload.tileId,
         { title, url: normalized },
@@ -122,7 +134,12 @@
     } else {
       const targetGroupId = groupId || actions.ensureGroup()
       if (!targetGroupId) return
-      store.addLink(targetGroupId, { title, url: normalized })
+      saved = store.addLink(targetGroupId, { title, url: normalized })
+    }
+    if (!saved) {
+      formError =
+        "Couldn’t save this link. The board may have reached its limit."
+      return
     }
     onclose()
   }
@@ -134,7 +151,10 @@
       <FieldLabel>Folder name</FieldLabel>
       <Input
         value={title}
-        onValueChange={(value) => (title = value)}
+        onValueChange={(value) => {
+          title = value
+          formError = ""
+        }}
         required
         maxlength={120}
         placeholder="Dev tools"
@@ -151,6 +171,7 @@
         onValueChange={(value) => {
           url = value
           urlError = ""
+          formError = ""
         }}
         inputmode="url"
         autocomplete="off"
@@ -170,7 +191,10 @@
       <FieldLabel>Title</FieldLabel>
       <Input
         value={title}
-        onValueChange={(value) => (title = value)}
+        onValueChange={(value) => {
+          title = value
+          formError = ""
+        }}
         maxlength={120}
         autocomplete="off"
         placeholder="Leave empty to use the site name"
@@ -201,6 +225,10 @@
         </SelectContent>
       </Select>
     </Field>
+  {/if}
+
+  {#if formError}
+    <p class="dialog-error" role="alert">{formError}</p>
   {/if}
 
   <div class="dialog-footer">
