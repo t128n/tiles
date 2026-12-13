@@ -7,16 +7,18 @@
     DialogTitle,
     type DialogContentState,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
   import type { GroupPayload } from "../types"
   import GroupForm from "./GroupForm.svelte"
 
   interface Props {
     controller: DialogController<GroupPayload>
+    finalFocus?: DialogFinalFocus
     onOpenChange?: (open: boolean) => void
   }
 
-  let { controller, onOpenChange }: Props = $props()
+  let { controller, finalFocus, onOpenChange }: Props = $props()
 
   function dialogTitle(payload: GroupPayload | undefined): string {
     return payload?.groupId ? "Edit group" : "New group"
@@ -28,7 +30,7 @@
   onOpenChange={(isOpen) => onOpenChange?.(isOpen)}
 >
   <DialogBackdrop />
-  <DialogContent class="dialog dialog-small">
+  <DialogContent class="dialog dialog-small" {finalFocus}>
     {#snippet children(state: DialogContentState<GroupPayload>)}
       <DialogTitle class="dialog-title">{dialogTitle(state.payload)}</DialogTitle>
       <DialogDescription class="dialog-description">

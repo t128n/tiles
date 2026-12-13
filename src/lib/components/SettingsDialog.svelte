@@ -18,6 +18,7 @@
     DialogContent,
     DialogTitle,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
   import {
     Field,
@@ -35,6 +36,7 @@
     SelectTrigger,
     SelectValue,
   } from "@ui-sdk/svelte/select"
+  import { captureDialogReturnFocus } from "../dialogFocus"
   import { parseMarkdownBoard } from "../markdown"
   import { boardSummary, exportBoard } from "../backup"
   import {
@@ -64,6 +66,7 @@
 
   interface Props {
     controller: DialogController
+    finalFocus?: DialogFinalFocus
     pwa: PwaStore
     updates: UpdatesStore
     request?: SettingsRequest | null
@@ -73,6 +76,7 @@
 
   let {
     controller,
+    finalFocus,
     pwa,
     updates,
     request = null,
@@ -338,7 +342,14 @@
 
   useShortcut(
     "mod+,",
-    () => (controller.isOpen() ? controller.close() : controller.open()),
+    () => {
+      if (controller.isOpen()) {
+        controller.close()
+      } else {
+        captureDialogReturnFocus("settings")
+        controller.open()
+      }
+    },
     { description: "Settings" },
   )
 </script>
@@ -363,6 +374,7 @@
   <DialogContent
     class="dialog panel-dialog"
     initialFocus="#settings-search"
+    {finalFocus}
   >
     <div class="panel-shell">
       <aside class="panel-nav">

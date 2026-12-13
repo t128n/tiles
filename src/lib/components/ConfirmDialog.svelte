@@ -8,19 +8,23 @@
     AlertDialogTitle,
     type AlertDialogController,
   } from "@ui-sdk/svelte/alert-dialog"
-  import type { DialogContentState } from "@ui-sdk/svelte/dialog"
+  import type {
+    DialogContentState,
+    DialogFinalFocus,
+  } from "@ui-sdk/svelte/dialog"
   import type { ConfirmPayload } from "../types"
 
   interface Props {
     controller: AlertDialogController<ConfirmPayload>
+    finalFocus?: DialogFinalFocus
   }
 
-  let { controller }: Props = $props()
+  let { controller, finalFocus }: Props = $props()
 </script>
 
 <AlertDialog controller={controller}>
   <AlertDialogBackdrop />
-  <AlertDialogContent class="dialog dialog-small">
+  <AlertDialogContent class="dialog dialog-small" {finalFocus}>
     {#snippet children(state: DialogContentState<ConfirmPayload>)}
       <AlertDialogTitle class="dialog-title">
         {state.payload?.title ?? "Are you sure?"}

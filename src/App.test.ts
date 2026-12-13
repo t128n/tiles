@@ -1636,5 +1636,99 @@ describe("tiles app", () => {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")
     expect(stored.groups.every((g: { tiles: unknown[] }) => g.tiles.length === 0)).toBe(true)
   })
+
+  test("returns focus to the invoker when a button-opened dialog closes with Escape", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    const addLink = screen.getByRole("button", { name: "Add link to Pinned" })
+    await user.click(addLink)
+    expect(await screen.findByRole("dialog", { name: "New link" })).toBeTruthy()
+
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New link" })).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(addLink))
+  })
+
+  test("closes a fresh palette with a single Escape and returns focus to the invoker", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    const addLink = screen.getByRole("button", { name: "Add link to Pinned" })
+    addLink.focus()
+    await openPalette(user)
+    expect(
+      await screen.findByRole("dialog", { name: "Search and commands" }),
+    ).toBeTruthy()
+
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(addLink))
+  })
+
+  test("closes a body-opened palette with a single Escape and focuses the board region", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    await openPalette(user)
+    expect(
+      await screen.findByRole("dialog", { name: "Search and commands" }),
+    ).toBeTruthy()
+
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("region", { name: "Board" }),
+      ),
+    )
+  })
+
+  test("palette Escape clears the query before closing and keeps focus in the field", async () => {
+    seed(seeded)
+    const user = userEvent.setup()
+    render(App)
+
+    await openPalette(user)
+    const palette = await screen.findByRole("dialog", {
+      name: "Search and commands",
+    })
+    const field = paletteSearchField(palette)
+    await user.type(field, "git")
+    const host = within(palette).getByLabelText(
+      "Search tiles, the web, or run a command",
+    )
+
+    await user.keyboard("{Escape}")
+    // First Escape only clears: the palette stays open with focus in its field.
+    expect(
+      screen.getByRole("dialog", { name: "Search and commands" }),
+    ).toBeTruthy()
+    await waitFor(() => expect(host).toHaveValue(""))
+    expect(document.activeElement).toBe(host)
+
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Search and commands" }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(document.activeElement).not.toBe(document.body),
+    )
+  })
 })
 

@@ -19,7 +19,7 @@
   <div class="empty-mark warning" aria-hidden="true">
     <TriangleAlertIcon />
   </div>
-  <h1>Couldn’t read your saved tiles</h1>
+  <h1 tabindex="-1">Couldn’t read your saved tiles</h1>
   <p>
     {store.loadError?.message} Your saved data has not been overwritten.
   </p>

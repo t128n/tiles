@@ -16,7 +16,9 @@
     DialogContent,
     DialogTitle,
     type DialogController,
+    type DialogFinalFocus,
   } from "@ui-sdk/svelte/dialog"
+  import { captureDialogReturnFocus } from "../dialogFocus"
   import { HELP_DOCS } from "../help"
   import type { HelpRequest } from "../context"
   import { isHelpTopicId, type HelpTopicId } from "../deeplink"
@@ -24,13 +26,19 @@
 
   interface Props {
     controller: DialogController
+    finalFocus?: DialogFinalFocus
     request?: HelpRequest | null
     onOpenChange?: (open: boolean, topic: string) => void
     onTopicChange?: (topic: HelpTopicId) => void
   }
 
-  let { controller, request = null, onOpenChange, onTopicChange }: Props =
-    $props()
+  let {
+    controller,
+    finalFocus,
+    request = null,
+    onOpenChange,
+    onTopicChange,
+  }: Props = $props()
 
   const topics = [
     ...HELP_DOCS.map((doc) => ({
@@ -63,8 +71,14 @@
     if (request && isHelpTopicId(request.topic)) active = request.topic
   })
 
-  const toggle = () =>
-    controller.isOpen() ? controller.close() : controller.open()
+  const toggle = () => {
+    if (controller.isOpen()) {
+      controller.close()
+    } else {
+      captureDialogReturnFocus("help")
+      controller.open()
+    }
+  }
 
   useShortcut("mod+?", toggle, { description: "Help" })
   useShortcut("mod+shift+?", toggle, { description: "Help" })
@@ -74,7 +88,7 @@
 
 <Dialog {controller} onOpenChange={(open) => onOpenChange?.(open, active)}>
   <DialogBackdrop />
-  <DialogContent class="dialog panel-dialog">
+  <DialogContent class="dialog panel-dialog" {finalFocus}>
     <div class="panel-shell">
       <aside class="panel-nav">
         <DialogTitle class="panel-nav-title">Help</DialogTitle>
