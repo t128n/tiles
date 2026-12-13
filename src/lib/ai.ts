@@ -3,7 +3,12 @@
  * with knap, and the variables each stream offers to that template.
  */
 
-import { createEngine, standardFilters } from "knap"
+import {
+  createEngine,
+  standardFilters,
+  type ASTNode,
+  type Expression,
+} from "knap"
 import type { GithubItem } from "./github"
 import type { HnStory } from "./hn"
 import { hostnameOf } from "./url"
@@ -127,7 +132,9 @@ Rules: only what the two sources support, mark guesses as guesses, no adjectives
 **Costs** — 2 bullets: maturity, licence, lock-in or upkeep; what the README hides.
 **Verdict** — adopt, trial, watch or avoid, plus the one condition that flips it.
 Rules: name versions and dates, flag unverified claims, no hype adjectives, drop features that do not change a decision.`,
-  release: `Read {{ url }}{% if compare %} and the changes since {{ previous }}: {{ compare }}{% else %} and the previous release of the same repository (releases page, compare view, changelog){% endif %}. ${FORMAT}
+  // knap eats whitespace right after a block tag, so the space before
+  // "and" sits before {% if %} (it covers both branches).
+  release: `Read {{ url }} {% if compare %}and the changes since {{ previous }}: {{ compare }}{% else %}and the previous release of the same repository (releases page, compare view, changelog){% endif %}. ${FORMAT}
 **Bottom line** — one sentence: upgrade now, wait or skip, and why.
 **Since last version** — up to 4 bullets: breaking, added, fixed, with versions.
 **Big picture** — 2 bullets: where this release moves the project, and what it still is not.
@@ -152,6 +159,32 @@ export const PROMPT_VARIABLES: { name: string; description: string }[] = [
   { name: "compare", description: "Compare URL for the release, empty if unknown" },
   { name: "kind", description: "story, repo or release" },
 ]
+
+/**
+ * The variables each prompt may use (#44). `hnVariables` and
+ * `githubVariables` below supply these keys at render time; a name outside
+ * a stream's list renders as empty text there, so validation rejects it
+ * instead. Repository prompts never carry a tag, previous tag or compare
+ * URL (`githubVariables` only fills those for releases), so the release
+ * names are release-only even though the keys exist in the record.
+ */
+export const PROMPT_VARIABLES_BY_STREAM: Record<
+  keyof AiPrompts,
+  readonly string[]
+> = {
+  hn: ["title", "url", "discussion", "host", "points", "comments", "kind"],
+  repo: ["title", "url", "owner", "repo", "kind"],
+  release: [
+    "title",
+    "url",
+    "owner",
+    "repo",
+    "tag",
+    "previous",
+    "compare",
+    "kind",
+  ],
+}
 
 export type PromptVariables = Record<string, string | number>
 
@@ -199,6 +232,160 @@ export function githubVariables(item: GithubItem): PromptVariables {
   }
 }
 
+/** A variable reference in a parsed template, with the names in scope there. */
+interface VariableReference {
+  name: string
+  line: number
+  column: number
+  defined: ReadonlySet<string>
+}
+
+function collectExpressionReferences(
+  expression: Expression,
+  defined: ReadonlySet<string>,
+  references: VariableReference[],
+): void {
+  switch (expression.type) {
+    case "identifier":
+      references.push({
+        name: expression.name,
+        line: expression.line,
+        column: expression.column,
+        defined: new Set(defined),
+      })
+      break
+    case "filter":
+      collectExpressionReferences(expression.value, defined, references)
+      for (const arg of expression.args) {
+        collectExpressionReferences(arg, defined, references)
+      }
+      break
+    case "binary":
+      collectExpressionReferences(expression.left, defined, references)
+      collectExpressionReferences(expression.right, defined, references)
+      break
+    case "unary":
+      collectExpressionReferences(expression.argument, defined, references)
+      break
+    case "group":
+      collectExpressionReferences(expression.expression, defined, references)
+      break
+    case "member":
+      collectExpressionReferences(expression.object, defined, references)
+      if (expression.computed) {
+        collectExpressionReferences(expression.property, defined, references)
+      }
+      break
+    case "literal":
+      break
+  }
+}
+
+function collectNodeReferences(
+  nodes: readonly ASTNode[],
+  defined: Set<string>,
+  references: VariableReference[],
+): void {
+  for (const node of nodes) {
+    switch (node.type) {
+      case "variable":
+        collectExpressionReferences(node.expression, defined, references)
+        break
+      case "set":
+        // The value is read before the name exists (`{% set y = y %}` is unknown).
+        collectExpressionReferences(node.value, defined, references)
+        defined.add(node.variable)
+        break
+      case "if":
+        collectExpressionReferences(node.condition, defined, references)
+        collectNodeReferences(node.consequent, defined, references)
+        for (const branch of node.elseifs) {
+          collectExpressionReferences(branch.condition, defined, references)
+          collectNodeReferences(branch.body, defined, references)
+        }
+        if (node.alternate) {
+          collectNodeReferences(node.alternate, defined, references)
+        }
+        break
+      case "for": {
+        collectExpressionReferences(node.iterable, defined, references)
+        const loopDefined = new Set(defined)
+        loopDefined.add(node.iterator)
+        loopDefined.add(`${node.iterator}_index`)
+        loopDefined.add("loop")
+        collectNodeReferences(node.body, loopDefined, references)
+        break
+      }
+      case "text":
+        break
+    }
+  }
+}
+
+function formatTemplateError(error: {
+  message: string
+  line: number
+  column: number
+}): string {
+  return `${error.message.replace(/\.$/, "")} (line ${error.line}, column ${error.column}).`
+}
+
+/**
+ * The first problem with a prompt template, or null when it can be used.
+ * knap supplies the parse and filter errors; variable references are then
+ * checked against the names this caller can actually supply, because knap
+ * renders an unknown name as empty text instead of reporting it. An empty
+ * template is not a syntax error here: emptiness is storage behaviour, and
+ * `buildAiLink` already reports the empty render downstream.
+ */
+export function validateAiPromptTemplate(
+  template: string,
+  allowedVariables: readonly string[],
+): string | null {
+  if (!template.trim()) return null
+  const parsed = engine.parse(template)
+  const knapError = parsed.errors[0] ?? engine.validate(template)[0]
+  if (knapError) return formatTemplateError(knapError)
+
+  const allowed = new Set(allowedVariables)
+  const references: VariableReference[] = []
+  collectNodeReferences(parsed.ast, new Set(), references)
+  const unknown = references.find((reference) => {
+    if (reference.name.startsWith('"')) return false
+    const base = reference.name.split(".")[0].split("[")[0]
+    return !allowed.has(base) && !reference.defined.has(base)
+  })
+  return unknown
+    ? `Unknown variable "${unknown.name}" (line ${unknown.line}, column ${unknown.column}).`
+    : null
+}
+
+/** Validates one stream's prompt template against that stream's variables. */
+export function validateAiPrompt(
+  stream: keyof AiPrompts,
+  template: string,
+): string | null {
+  return validateAiPromptTemplate(
+    template,
+    PROMPT_VARIABLES_BY_STREAM[stream],
+  )
+}
+
+function streamForVariables(
+  variables: PromptVariables,
+): keyof AiPrompts | null {
+  switch (variables.kind) {
+    case "story":
+      return "hn"
+    case "repo":
+      return "repo"
+    case "release":
+      return "release"
+    default:
+      return null
+  }
+}
+
 export interface AiLinkRequest {
   providerId: string
   customUrl: string
@@ -220,6 +407,26 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
   const template =
     provider.id === "custom" ? request.customUrl : provider.url
 
+  // knap renders an unknown variable as empty text with no error, and an
+  // unknown filter can still leave a non-empty prompt, so a template that
+  // validation rejects must not reach the provider with holes in it. The
+  // TL;DR link shows this message instead of claiming the prompt was sent.
+  const stream = streamForVariables(request.variables)
+  const templateError = validateAiPromptTemplate(
+    request.template,
+    stream
+      ? PROMPT_VARIABLES_BY_STREAM[stream]
+      : Object.keys(request.variables),
+  )
+  if (templateError) {
+    return {
+      href: provider.prefill ? "" : provider.url,
+      prompt: "",
+      copyPrompt: !provider.prefill,
+      error: templateError,
+    }
+  }
+
   const result = await engine.render(request.template, {
     variables: request.variables,
   })
@@ -234,6 +441,17 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
     }
   }
 
+  // An empty custom deep link has no destination to open: surface the
+  // configuration error instead of an error-null fallback AiLink mislabels.
+  if (provider.id === "custom" && !template.trim()) {
+    return {
+      href: "",
+      prompt,
+      copyPrompt: true,
+      error: validCustomUrl(template),
+    }
+  }
+
   const hasToken = template.includes(PROMPT_TOKEN)
   const fallback: AiLink = {
     href: template && !hasToken ? template : provider.url,
@@ -244,8 +462,11 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
 
   if (!hasToken) return fallback
 
-  const href = template.replace(PROMPT_TOKEN, encodeURIComponent(prompt))
-  if (!isHttpUrl(href)) {
+  // Defense in depth for links saved before validation tightened: substitute
+  // every token so no literal placeholder leaks, and let the explicit
+  // whitespace guard (not parser leniency) reject a space-bearing host.
+  const href = template.replaceAll(PROMPT_TOKEN, encodeURIComponent(prompt))
+  if (whitespacePattern.test(href) || !isHttpUrl(href)) {
     return {
       ...fallback,
       href: provider.url,
@@ -255,6 +476,39 @@ export async function buildAiLink(request: AiLinkRequest): Promise<AiLink> {
   }
 
   return { href, prompt, copyPrompt: !provider.prefill, error: null }
+}
+
+/**
+ * Literal whitespace anywhere in a link (ASCII plus Unicode spaces such as
+ * NBSP and the ideographic space), listed explicitly like the `\s` guard in
+ * `looksLikeUrl` (url.ts). `new URL` leniency differs per engine — Chrome
+ * accepts a space in the host and percent-encodes it into a dead host — so
+ * rejection must not hinge on the parser throwing. The token is stripped
+ * before testing: its internal space is legitimate and the substituted
+ * prompt is percent-encoded, so no valid link needs a literal space
+ * elsewhere (use `%20` in a query prefix instead).
+ */
+const whitespacePattern =
+  /[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/
+
+function hasWhitespaceOutsideToken(value: string): boolean {
+  return whitespacePattern.test(value.split(PROMPT_TOKEN).join(""))
+}
+
+/**
+ * Title for a TL;DR link. Names the provider the href actually opens: with
+ * no href and no provider URL (unconfigured Custom), AiLink substitutes the
+ * Duck.ai fallback, so the title must say Duck.ai — or surface the error.
+ */
+export function aiLinkTitle(link: AiLink, provider: AiProvider): string {
+  if (link.error) return `TL;DR — ${link.error}`
+  const destination =
+    link.href || provider.url
+      ? provider.label
+      : aiProvider(DEFAULT_AI_PROVIDER).label
+  return link.copyPrompt
+    ? `TL;DR — copies the prompt and opens ${destination}`
+    : `TL;DR — opens ${destination} with the prompt`
 }
 
 function isHttpUrl(value: string): boolean {
@@ -270,11 +524,28 @@ function isHttpUrl(value: string): boolean {
 export function validCustomUrl(value: string): string | null {
   const trimmed = value.trim()
   if (!trimmed) return "Add a deep link for the custom provider."
-  if (!trimmed.includes(PROMPT_TOKEN)) {
+  const tokenCount = trimmed.split(PROMPT_TOKEN).length - 1
+  if (tokenCount === 0) {
     return `The link must contain ${PROMPT_TOKEN}.`
+  }
+  if (tokenCount > 1) {
+    return `The link must contain ${PROMPT_TOKEN} only once.`
+  }
+  if (hasWhitespaceOutsideToken(trimmed)) {
+    return "The link must not contain whitespace."
   }
   if (!isHttpUrl(trimmed.replace(PROMPT_TOKEN, "prompt"))) {
     return "The link must be an http or https URL."
   }
   return null
+}
+
+/** Settings error for the selected provider; only Custom needs a deep link. */
+export function customDeepLinkError(
+  providerId: string,
+  customUrl: string,
+): string | null {
+  return aiProvider(providerId).id === "custom"
+    ? validCustomUrl(customUrl)
+    : null
 }
