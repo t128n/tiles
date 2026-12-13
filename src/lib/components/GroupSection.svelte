@@ -69,66 +69,67 @@
     value={group.id}
     label={group.title}
     id={`group-${group.id}`}
-    class="group"
+    class="grp"
   >
-    <div class="group-header">
-      <SortableHandle
-        value={group.id}
-        label={`Reorder group ${group.title}`}
-        class="grip group-grip"
-      >
-        <GripVerticalIcon aria-hidden="true" />
-      </SortableHandle>
+    <div class="grp-head">
+      <h2 class="grp-title">{group.title}</h2>
 
-      <h2 class="group-title">{group.title}</h2>
-      <span class="group-count" aria-hidden="true">{group.tiles.length}</span>
-
-      <Menu>
-        <MenuTrigger
-          class="icon-button group-menu-trigger"
-          aria-label={`Actions for ${group.title}`}
+      <div class="grp-tools hover-tools">
+        <SortableHandle
+          value={group.id}
+          label={`Reorder group ${group.title}`}
+          class="grip grp-grip"
         >
-          <EllipsisIcon aria-hidden="true" />
-        </MenuTrigger>
-        <MenuContent class="menu">
-          <MenuItem
-            onSelect={() => actions.openTile({ kind: "link", groupId })}
+          <GripVerticalIcon aria-hidden="true" />
+        </SortableHandle>
+
+        <Menu>
+          <MenuTrigger
+            class="grp-menu"
+            aria-label={`Actions for ${group.title}`}
           >
-            <LinkIcon aria-hidden="true" />
-            Add link
-          </MenuItem>
-          <MenuItem
-            onSelect={() => actions.openTile({ kind: "folder", groupId })}
-          >
-            <FolderPlusIcon aria-hidden="true" />
-            Add folder
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem
-            disabled={isFirstGroup}
-            onSelect={() => store.moveGroup(groupId, "up")}
-          >
-            <ArrowUpIcon aria-hidden="true" />
-            Move up
-          </MenuItem>
-          <MenuItem
-            disabled={isLastGroup}
-            onSelect={() => store.moveGroup(groupId, "down")}
-          >
-            <ArrowDownIcon aria-hidden="true" />
-            Move down
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem onSelect={() => actions.openGroup({ groupId })}>
-            <PencilIcon aria-hidden="true" />
-            Rename group
-          </MenuItem>
-          <MenuItem onSelect={deleteGroup}>
-            <Trash2Icon aria-hidden="true" />
-            Delete group…
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+            <EllipsisIcon aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent class="menu">
+            <MenuItem
+              onSelect={() => actions.openTile({ kind: "link", groupId })}
+            >
+              <LinkIcon aria-hidden="true" />
+              Add link
+            </MenuItem>
+            <MenuItem
+              onSelect={() => actions.openTile({ kind: "folder", groupId })}
+            >
+              <FolderPlusIcon aria-hidden="true" />
+              Add folder
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              disabled={isFirstGroup}
+              onSelect={() => store.moveGroup(groupId, "up")}
+            >
+              <ArrowUpIcon aria-hidden="true" />
+              Move up
+            </MenuItem>
+            <MenuItem
+              disabled={isLastGroup}
+              onSelect={() => store.moveGroup(groupId, "down")}
+            >
+              <ArrowDownIcon aria-hidden="true" />
+              Move down
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem onSelect={() => actions.openGroup({ groupId })}>
+              <PencilIcon aria-hidden="true" />
+              Rename group
+            </MenuItem>
+            <MenuItem onSelect={deleteGroup}>
+              <Trash2Icon aria-hidden="true" />
+              Delete group…
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+      </div>
     </div>
 
     <SortableRoot
@@ -136,18 +137,17 @@
       onValueChange={(ids) => store.reorderTiles(groupId, ids)}
       orientation="grid"
       label={labelFor}
-      class="tiles"
+      class="cell-grid"
       aria-label={`Tiles in ${group.title}`}
     >
       {#snippet children(state: { order: string[] })}
         {#each state.order as id (id)}
           <TileCard tileId={id} {groupId} />
         {/each}
-        <div class="tile-add-cell" role="listitem">
+        <div class="add-cell" role="listitem">
           <Button
-            class="tile-add"
+            class="add-link"
             aria-label={`Add link to ${group.title}`}
-            title={`Add link to ${group.title}`}
             onclick={() => actions.openTile({ kind: "link", groupId })}
           >
             <PlusIcon aria-hidden="true" />
@@ -158,3 +158,130 @@
 
   </SortableItem>
 {/if}
+
+<style>
+  /* The group cell: an uppercase label row and its grid of tiles. */
+  :global(.grp) {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .grp-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 14px;
+  }
+
+  .grp-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 14px;
+    letter-spacing: 0.05em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Quiet chrome: the handle and the menu only exist on hover and on focus. */
+  .grp-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  :global(.grp-tools .grp-grip) {
+    background: transparent;
+    opacity: 1;
+  }
+
+  :global(.grp-tools .grp-grip:hover) {
+    background: transparent;
+    color: var(--text);
+  }
+
+  :global(.grp-menu) {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  :global(.grp-menu:hover),
+  :global(.grp-menu[data-open]) {
+    color: var(--text);
+  }
+
+  :global(.grp-menu:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  :global(.grp-menu svg) {
+    width: 14px;
+    height: 14px;
+  }
+
+  :global(.cell-grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 18px 12px;
+    align-items: start;
+  }
+
+  /* The add cell is a dashed square with a single orange plus. */
+  .add-cell {
+    display: grid;
+    justify-items: start;
+  }
+
+  :global(.add-link) {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--accent-warm);
+    cursor: pointer;
+    transition: border-color 120ms ease;
+  }
+
+  :global(.add-link:hover),
+  :global(.add-link:focus-visible) {
+    border-color: var(--muted);
+  }
+
+  :global(.add-link:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  :global(.add-link svg) {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* Touch has no hover, so the quiet chrome stays visible there. */
+  @media (hover: none) {
+    .grp-tools {
+      opacity: 1;
+    }
+  }
+</style>

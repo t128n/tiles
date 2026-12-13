@@ -46,15 +46,12 @@
 
 {#if folder}
   <Popover>
-    <PopoverTrigger class="tile-main folder-main">
-      <span class="tile-icon folder-icon" aria-hidden="true">
+    <PopoverTrigger class="cell-link">
+      <span class="cell-pic folder-pic" aria-hidden="true">
         <FolderIcon />
       </span>
-      <span class="tile-title">
+      <span class="cell-name">
         <span class="visually-hidden">Open folder</span>{" "}{folder.title}
-      </span>
-      <span class="tile-meta" aria-hidden="true">
-        {folder.links.length} {folder.links.length === 1 ? "link" : "links"}
       </span>
     </PopoverTrigger>
 
@@ -103,3 +100,16 @@
     </PopoverContent>
   </Popover>
 {/if}
+
+<style>
+  /* The trigger reuses TileCard's .cell-link / .cell-pic / .cell-name. */
+  .folder-pic {
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+
+  .folder-pic :global(svg) {
+    width: 26px;
+    height: 26px;
+  }
+</style>

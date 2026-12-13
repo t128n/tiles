@@ -5,10 +5,10 @@ tiles is a start page for the links you keep close. It is a static app: your boa
 ## Groups, links and folders
 
 - **Groups** are the sections of the page. Each group has a title and a grid of tiles.
-- **Links** are tiles with a site icon, a title and the hostname.
+- **Links** are cells showing the site icon with the title underneath.
 - **Folders** are tiles that open a few links in a popover, or as a sheet on touch screens.
 
-Create the first group from the empty board, from the command palette, or from the menu at the bottom right. Every group ends with an invisible ghost cell: hover it, or tab to it, to add a link straight into that group.
+Create the first group from the empty board, from the command palette, or from the menu at the bottom right. Every group ends with a dashed add cell carrying a single orange plus: click it, or tab to it and press Enter, to add a link straight into that group.
 
 ## Find things
 

@@ -307,7 +307,7 @@
 
     <main class="page">
       <div class="workspace">
-        <div class="groups-column">
+        <div class="groups-column" role="region" aria-label="Board">
           {#if store.board.groups.length === 0}
             <EmptyBoard />
           {:else}
