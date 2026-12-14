@@ -43,6 +43,7 @@
     {/if}
     <ul class="rows">
       {#each stories as story (story.id)}
+        {@const meta = hnRowMeta(story)}
         <li class="row">
           <div class="row-text">
             <a
@@ -54,9 +55,9 @@
               {story.title}
             </a>
             <p class="row-meta">
-              <span class="row-host">{hnRowMeta(story).host}</span>
+              <span class="row-host">{meta.host}</span>
               <span class="row-sep" aria-hidden="true">·</span>
-              <span>{hnRowMeta(story).points}</span>
+              <span>{meta.points}</span>
               <span class="row-sep" aria-hidden="true">·</span>
               <a
                 class="row-link"
@@ -64,7 +65,7 @@
                 target={feed.newTab ? "_blank" : undefined}
                 rel={feed.newTab ? "noreferrer" : undefined}
               >
-                {hnRowMeta(story).comments}
+                {meta.comments}
               </a>
               <span class="row-ai">
                 <span class="row-sep" aria-hidden="true">·</span>

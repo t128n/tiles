@@ -194,17 +194,26 @@ export function parseReleases(repo: string, payload: unknown): GithubItem[] {
   })
 }
 
+const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, {
+  numeric: "auto",
+})
+
 export function relativeTime(iso: string, now = Date.now()): string {
   const then = Date.parse(iso)
   if (!Number.isFinite(then)) return ""
-  const formatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
   const minutes = Math.round((then - now) / 60_000)
-  if (Math.abs(minutes) < 60) return formatter.format(minutes, "minute")
+  if (Math.abs(minutes) < 60) {
+    return relativeTimeFormatter.format(minutes, "minute")
+  }
   const hours = Math.round(minutes / 60)
-  if (Math.abs(hours) < 24) return formatter.format(hours, "hour")
+  if (Math.abs(hours) < 24) {
+    return relativeTimeFormatter.format(hours, "hour")
+  }
   const days = Math.round(hours / 24)
-  if (Math.abs(days) < 30) return formatter.format(days, "day")
-  return formatter.format(Math.round(days / 30), "month")
+  if (Math.abs(days) < 30) {
+    return relativeTimeFormatter.format(days, "day")
+  }
+  return relativeTimeFormatter.format(Math.round(days / 30), "month")
 }
 
 function browserStorage(): StorageLike | null {

@@ -330,6 +330,9 @@ function formatTemplateError(error: {
   return `${error.message.replace(/\.$/, "")} (line ${error.line}, column ${error.column}).`
 }
 
+const validationCache = new Map<string, string | null>()
+const VALIDATION_CACHE_LIMIT = 64
+
 /**
  * The first problem with a prompt template, or null when it can be used.
  * knap supplies the parse and filter errors; variable references are then
@@ -343,9 +346,18 @@ export function validateAiPromptTemplate(
   allowedVariables: readonly string[],
 ): string | null {
   if (!template.trim()) return null
+  const cacheKey = `${allowedVariables.join("\u0000")}\u0001${template}`
+  if (validationCache.has(cacheKey)) {
+    return validationCache.get(cacheKey) ?? null
+  }
+
   const parsed = engine.parse(template)
   const knapError = parsed.errors[0] ?? engine.validate(template)[0]
-  if (knapError) return formatTemplateError(knapError)
+  if (knapError) {
+    const error = formatTemplateError(knapError)
+    rememberValidation(cacheKey, error)
+    return error
+  }
 
   const allowed = new Set(allowedVariables)
   const references: VariableReference[] = []
@@ -355,9 +367,19 @@ export function validateAiPromptTemplate(
     const base = reference.name.split(".")[0].split("[")[0]
     return !allowed.has(base) && !reference.defined.has(base)
   })
-  return unknown
+  const error = unknown
     ? `Unknown variable "${unknown.name}" (line ${unknown.line}, column ${unknown.column}).`
     : null
+  rememberValidation(cacheKey, error)
+  return error
+}
+
+function rememberValidation(templateKey: string, error: string | null): void {
+  if (validationCache.size >= VALIDATION_CACHE_LIMIT) {
+    const oldest = validationCache.keys().next().value
+    if (oldest !== undefined) validationCache.delete(oldest)
+  }
+  validationCache.set(templateKey, error)
 }
 
 /** Validates one stream's prompt template against that stream's variables. */

@@ -766,6 +766,7 @@ describe("tiles app", () => {
       "tiles:settings:v1",
       JSON.stringify({ githubOwners: ["acme"] }),
     )
+    const recent = new Date(Date.now() - 60_000).toISOString()
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -796,7 +797,7 @@ describe("tiles app", () => {
                 {
                   tag: "v2.0.0",
                   name: "Lib 2.0",
-                  publishedAt: "2026-11-14T10:00:00Z",
+                  publishedAt: recent,
                 },
               ],
             }),
@@ -810,7 +811,7 @@ describe("tiles app", () => {
               {
                 full_name: "acme/lib",
                 created_at: "2020-01-01T00:00:00Z",
-                pushed_at: "2026-11-14T10:00:00Z",
+                pushed_at: recent,
               },
             ],
           }
@@ -2232,6 +2233,17 @@ describe("tiles app", () => {
     expect(appCss.indexOf(".row-title:visited:hover")).toBeGreaterThan(
       appCss.indexOf(".dashboard-stream .row-title:visited {"),
     )
+  })
+
+  test("keeps palette search text readable in dark mode", () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+    const richInput = appCss.match(
+      /\.command-input-row rich-input\s*\{[^}]*\}/,
+    )?.[0]
+    // rich-input's shadow input defaults to near-black (#111827); tie it to
+    // the themed text colour so dark palettes and dark mode stay legible.
+    expect(richInput).toContain("--ri-input-color: var(--text);")
+    expect(appCss).toContain("--text: light-dark(#141413, #faf9f5);")
   })
 
   test("renders no dock controls and opens the palette from the keyboard", async () => {

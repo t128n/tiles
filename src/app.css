@@ -2155,6 +2155,7 @@ body {
   --ri-input-bg: transparent;
   --ri-input-border: transparent;
   --ri-input-radius: 0;
+  --ri-input-color: var(--text);
   --ri-primary: var(--text);
   --ri-focus-ring: transparent;
   --ri-placeholder-color: var(--muted);

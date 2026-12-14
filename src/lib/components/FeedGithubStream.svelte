@@ -87,6 +87,7 @@
 
 {#snippet rowItem(item: GithubItem)}
   {@const meta = githubRowMeta(item)}
+  {@const stars = feed.starsFor(item)}
   <li class="row">
     <div class="row-text">
       <a
@@ -103,13 +104,10 @@
           <span class="row-sep" aria-hidden="true">·</span>
         {/if}
         <span>{meta.age}</span>
-        {#if feed.starsFor(item) > 0}
+        {#if stars > 0}
           <span class="row-sep" aria-hidden="true">·</span>
-          <span
-            class="row-stars"
-            aria-label={`${feed.starsFor(item)} stars`}
-          >
-            ★ {formatStars(feed.starsFor(item))}
+          <span class="row-stars" aria-label={`${stars} stars`}>
+            ★ {formatStars(stars)}
           </span>
         {/if}
         <span class="row-ai">
