@@ -2235,6 +2235,17 @@ describe("tiles app", () => {
     )
   })
 
+  test("keeps palette search text readable in dark mode", () => {
+    const appCss = readFileSync("src/app.css", "utf8")
+    const richInput = appCss.match(
+      /\.command-input-row rich-input\s*\{[^}]*\}/,
+    )?.[0]
+    // rich-input's shadow input defaults to near-black (#111827); tie it to
+    // the themed text colour so dark palettes and dark mode stay legible.
+    expect(richInput).toContain("--ri-input-color: var(--text);")
+    expect(appCss).toContain("--text: light-dark(#141413, #faf9f5);")
+  })
+
   test("renders no dock controls and opens the palette from the keyboard", async () => {
     const user = userEvent.setup()
     render(App)
