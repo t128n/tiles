@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import {
   DEFAULT_SETTINGS,
   SETTINGS_KEY,
@@ -101,6 +101,14 @@ describe("settings", () => {
     settings.reset()
     expect(settings.value).toEqual(DEFAULT_SETTINGS)
     expect(storage.value).toContain("duckduckgo")
+  })
+
+  test("unrelated updates do not reapply the theme", () => {
+    const settings = createSettingsStore({ storage: memory() })
+    const spy = vi.spyOn(document.documentElement.style, "removeProperty")
+    settings.update({ searchEngine: "brave" })
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
   })
 
   test("reset keeps an undo snapshot that restores the prior settings", () => {

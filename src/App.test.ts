@@ -766,6 +766,7 @@ describe("tiles app", () => {
       "tiles:settings:v1",
       JSON.stringify({ githubOwners: ["acme"] }),
     )
+    const recent = new Date(Date.now() - 60_000).toISOString()
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -796,7 +797,7 @@ describe("tiles app", () => {
                 {
                   tag: "v2.0.0",
                   name: "Lib 2.0",
-                  publishedAt: "2026-11-14T10:00:00Z",
+                  publishedAt: recent,
                 },
               ],
             }),
@@ -810,7 +811,7 @@ describe("tiles app", () => {
               {
                 full_name: "acme/lib",
                 created_at: "2020-01-01T00:00:00Z",
-                pushed_at: "2026-11-14T10:00:00Z",
+                pushed_at: recent,
               },
             ],
           }

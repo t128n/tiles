@@ -248,6 +248,7 @@ export class SettingsStore {
 
   private storage: StorageLike | null
   private undoSettings: Settings | null = null
+  private appliedThemeKey = ""
 
   constructor(options: SettingsStoreOptions = {}) {
     this.storage =
@@ -313,6 +314,15 @@ export class SettingsStore {
 
   applyTheme(): void {
     if (typeof document === "undefined") return
+    const palette = this.value.palette
+    // Unrelated settings (prompts, owners, search engine) are saved on every
+    // keystroke; only touch the page's theme when its colours actually change.
+    const key = palette
+      ? `palette:${palette.canvas},${palette.panel},${palette.selected},${palette.accent}`
+      : `theme:${this.value.theme}`
+    if (key === this.appliedThemeKey) return
+    this.appliedThemeKey = key
+
     const root = document.documentElement
     // Jump straight to the new colours: no transition through muddy blends.
     root.dataset.themeSwitching = ""
@@ -327,7 +337,6 @@ export class SettingsStore {
     }
     // Whole-replace: a palette's variables never survive into the theme below.
     for (const name of PALETTE_VAR_NAMES) root.style.removeProperty(name)
-    const palette = this.value.palette
     if (palette) {
       for (const [name, value] of Object.entries(paletteVariables(palette))) {
         root.style.setProperty(name, value)
