@@ -524,19 +524,24 @@ async function startFeed(
 
   const storage = resolveStorage(options)
   const cached = readCache(storage, now)
+  const cachedSession =
+    cached && ownerKey(cached.owners) === ownerKey(owners) ? cached : null
   if (
     !force &&
-    cached &&
-    ownerKey(cached.owners) === ownerKey(owners) &&
-    now - cached.fetchedAt <= GITHUB_CACHE_MS
+    cachedSession &&
+    now - cachedSession.fetchedAt <= GITHUB_CACHE_MS
   ) {
-    return cached
+    return cachedSession
   }
 
   const fetcher = options.fetcher ?? fetch
   const results = await Promise.all(
     owners.map(async (owner) => {
       const direct = await loadReposDirect(owner, fetcher, options.signal)
+      const cachedOwner = cachedSession?.owners.find(
+        (cached) => cached.toLowerCase() === owner.toLowerCase(),
+      )
+
       let repos: RepoRef[]
       if (direct) {
         repos = direct
@@ -551,20 +556,43 @@ async function startFeed(
             error: { owner, message: ungh.message } as GithubError,
           }
         }
+        if (cachedOwner && cachedSession) {
+          return {
+            owner,
+            candidates: cachedSession.candidatesByOwner[cachedOwner] ?? [],
+            fetched: cachedSession.fetchedByOwner[cachedOwner] ?? 0,
+            items: cachedSession.items.filter(
+              (item) => item.owner.toLowerCase() === owner.toLowerCase(),
+            ),
+            error:
+              cachedSession.errors.find(
+                (error) => error.owner.toLowerCase() === owner.toLowerCase(),
+              ) ?? null,
+          }
+        }
         repos = ungh.repos
       }
       const candidates = candidateRepos(repos, now)
       const tranche = candidates.slice(0, GITHUB_TRANCHE_REPOS)
+      const candidateNames = new Set(
+        candidates.map((candidate) => candidate.repo.toLowerCase()),
+      )
       const { items: releases, fetched } = await fetchReleasesFor(
         tranche,
         fetcher,
         options.signal,
       )
+      const cachedItems =
+        cachedSession?.items.filter(
+          (item) =>
+            item.owner.toLowerCase() === owner.toLowerCase() &&
+            candidateNames.has(`${item.owner}/${item.repo}`.toLowerCase()),
+        ) ?? []
       return {
         owner,
         candidates,
         fetched,
-        items: [...repoItems(repos, now), ...releases],
+        items: [...repoItems(repos, now), ...cachedItems, ...releases],
         error: null as GithubError | null,
       }
     }),
@@ -585,8 +613,8 @@ async function startFeed(
 
   if (options.signal?.aborted) return session
 
-  if (session.items.length === 0 && session.errors.length > 0 && cached && ownerKey(cached.owners) === ownerKey(owners)) {
-    const stale = withHasMore({ ...cached, errors: session.errors })
+  if (session.items.length === 0 && session.errors.length > 0 && cachedSession) {
+    const stale = withHasMore({ ...cachedSession, errors: session.errors })
     writeCache(storage, stale)
     return stale
   }
