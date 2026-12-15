@@ -593,6 +593,48 @@ describe("GitHub cache", () => {
     expect(restored.hasMore).toBe(false)
   })
 
+  test("keeps loaded rows when a stale cache is revalidated", async () => {
+    const many = Array.from({ length: GITHUB_TRANCHE_REPOS + 5 }, (_, index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const storage = memory()
+    const fetcher = router({ apiPayload: many })
+    const first = await startGithubFeed(["acme"], { fetcher, now, storage })
+    const extended = await extendGithubFeed(first, { fetcher, now, storage })
+    const revalidated = await startGithubFeed(["acme"], {
+      fetcher,
+      now: now + GITHUB_CACHE_MS + 1,
+      storage,
+    })
+
+    expect(revalidated.items).toEqual(extended.items)
+  })
+
+  test("keeps a stale owner's session when direct discovery is unavailable", async () => {
+    const many = Array.from({ length: GITHUB_TRANCHE_REPOS + 5 }, (_, index) => ({
+      full_name: `acme/repo-${index}`,
+      created_at: "2020-01-01T00:00:00Z",
+      pushed_at: new Date(Date.UTC(2026, 10, 14, 0, index)).toISOString(),
+    }))
+    const storage = memory()
+    const fetcher = router({ apiPayload: many })
+    const first = await startGithubFeed(["acme"], { fetcher, now, storage })
+    const extended = await extendGithubFeed(first, { fetcher, now, storage })
+    const fallbackFetcher = router({ apiOrg: 403, apiUser: 403 })
+    const stale = await startGithubFeed(["acme"], {
+      fetcher: fallbackFetcher,
+      now: now + GITHUB_CACHE_MS + 1,
+      storage,
+    })
+
+    expect(stale.items).toEqual(extended.items)
+    expect(calls(fallbackFetcher).some(([url]) => String(url).includes("ungh.cc"))).toBe(
+      true,
+    )
+  })
+
   test("reads a stale cache for instant painting, owner set permitting", () => {
     const storage = memory(entry({ fetchedAt: 0 }))
     const staleAt = GITHUB_CACHE_MS * 10
