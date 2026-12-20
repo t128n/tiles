@@ -1,12 +1,6 @@
 import "@testing-library/jest-dom/vitest"
-import { cleanup } from "@testing-library/svelte"
+import { cleanup } from "@testing-library/react"
 import { afterEach } from "vitest"
-
-declare global {
-  var __UI_SDK_STRICT__: boolean | undefined
-}
-
-globalThis.__UI_SDK_STRICT__ = true
 
 HTMLElement.prototype.showPopover = function () {}
 HTMLElement.prototype.hidePopover = function () {}
@@ -21,7 +15,22 @@ if (attachInternals) {
     return internals
   } as typeof HTMLElement.prototype.attachInternals
 }
+// dnd-kit's pointer sensor captures the pointer on <body> when a drag starts.
+Element.prototype.setPointerCapture ??= () => {}
+Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.getAnimations = () => []
+// dnd-kit animates the dropped item back into place.
+Element.prototype.animate ??= function () {
+  return {
+    finished: Promise.resolve(),
+    cancel() {},
+    finish() {},
+    commitStyles() {},
+    addEventListener() {},
+    removeEventListener() {},
+  } as unknown as Animation
+}
+document.getAnimations = () => []
 Element.prototype.scrollIntoView = function () {}
 Element.prototype.checkVisibility = () => true
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList
@@ -32,6 +41,19 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// dnd-kit's drag sensors observe positions with IntersectionObserver.
+globalThis.IntersectionObserver ??= class {
+  root = null
+  rootMargin = ""
+  thresholds = []
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+} as unknown as typeof IntersectionObserver
 
 document.head.append(
   Object.assign(document.createElement("style"), {
@@ -56,4 +78,11 @@ Object.defineProperty(window, "matchMedia", {
 URL.createObjectURL ??= () => "blob:tiles"
 URL.revokeObjectURL ??= () => {}
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  // SettingsStore.applyTheme writes to <html>; keep it from leaking between tests.
+  const root = document.documentElement
+  root.className = ""
+  root.removeAttribute("style")
+  root.removeAttribute("data-theme-switching")
+})

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { createPwaStore, hasOpenDialog, reloadWhenSafe } from "./pwa.svelte"
+import { createPwaStore, hasOpenDialog, reloadWhenSafe } from "./pwa.store"
 
 afterEach(() => {
   vi.useRealTimers()

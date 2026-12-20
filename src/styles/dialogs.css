@@ -1,0 +1,17 @@
+/* dialogs styles that Tailwind utilities cannot express. Prefer utilities in TSX. */
+
+/* One dimmed backdrop without blur for every dialog: palette, Settings, Help,
+   the edit dialogs and the confirm dialog. The stock overlay is composed
+   inside DialogContent/AlertDialogContent, so it is overridden here; this
+   file is unlayered, so it wins over the overlay's Tailwind utilities. */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  background-color: oklch(0 0 0 / 0.4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.dark [data-slot="dialog-overlay"],
+.dark [data-slot="alert-dialog-overlay"] {
+  background-color: oklch(0 0 0 / 0.6);
+}

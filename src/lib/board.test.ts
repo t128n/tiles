@@ -15,7 +15,7 @@ import {
   createBoardStore,
   STORAGE_KEY,
   type StorageLike,
-} from "./board.svelte"
+} from "./board.store"
 import type { Board } from "./types"
 
 function ids() {

@@ -1,0 +1,57 @@
+/* palette styles that Tailwind utilities cannot express. Prefer utilities in TSX. */
+
+/* The palette field is a <rich-input> in Command clothing: borderless in its
+   row, ink-derived highlights. Its shadow tree is themed through --ri-*. */
+rich-input.palette-rich-input {
+  --ri-input-bg: transparent;
+  --ri-input-border: transparent;
+  --ri-input-radius: 0;
+  --ri-input-color: var(--foreground);
+  --ri-primary: var(--foreground);
+  --ri-focus-ring: transparent;
+  --ri-placeholder-color: var(--muted-foreground);
+  --ri-icon-color: var(--muted-foreground);
+  /* Rust is reserved for keyword/operator syntax coding in this field. */
+  --ri-keyword-color: #c15f3c;
+  --ri-operator-color: #c15f3c;
+  --ri-combinator-color: var(--muted-foreground);
+  --ri-delimiter-color: var(--muted-foreground);
+  --ri-invalid-color: var(--destructive);
+  --ri-popover-bg: var(--popover);
+  --ri-popover-border: var(--border);
+  --ri-popover-radius: var(--radius);
+  --ri-popover-shadow: none;
+  --ri-header-bg: var(--popover);
+  --ri-header-color: var(--muted-foreground);
+  --ri-item-title-color: var(--foreground);
+  --ri-item-desc-color: var(--muted-foreground);
+  --ri-item-active-bg: var(--accent);
+  --ri-item-selected-bg: var(--accent);
+  --ri-clear-color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.dark rich-input.palette-rich-input {
+  --ri-keyword-color: #d97757;
+  --ri-operator-color: #d97757;
+}
+
+/* rich-input's .control:focus-within sets border-color to --ri-primary (here
+   the foreground, near white in dark mode) and a ring. Outer ::part rules win
+   over the shadow sheet, so pin both off: stock CommandInput shows no field
+   outline either. */
+rich-input.palette-rich-input::part(control) {
+  padding: 0 6px;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+rich-input.palette-rich-input::part(input) {
+  padding: 0;
+  font-size: inherit;
+}
+
+rich-input.palette-rich-input::part(icon),
+rich-input.palette-rich-input::part(clear-button) {
+  display: none;
+}

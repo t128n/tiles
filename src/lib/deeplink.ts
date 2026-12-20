@@ -3,7 +3,7 @@
  *
  * This module is the pure core: it parses a location hash into a DeepLink
  * union and builds a hash back from one. It never touches the DOM, the
- * history, or the board; App.svelte is the shell that applies a parsed
+ * history, or the board; App.tsx is the shell that applies a parsed
  * link and writes hashes as dialogs open and close. Unknown or malformed
  * hashes parse to null (for example a plain `#group-<id>` anchor) and the
  * shell ignores them.

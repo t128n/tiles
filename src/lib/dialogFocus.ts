@@ -1,4 +1,5 @@
-import type { DialogFinalFocus } from "@ui-sdk/svelte/dialog"
+/** Resolves the element that receives focus when a dialog closes. */
+export type DialogFinalFocus = () => HTMLElement | null
 
 export type DialogFocusKey =
   | "palette"
@@ -11,7 +12,7 @@ export type DialogFocusKey =
 
 const captured = new Map<DialogFocusKey, HTMLElement | null>()
 
-// ui-sdk's default return chain (trigger, then previously focused element)
+// The default return chain (trigger, then previously focused element)
 // is empty when a dialog opens from <body>, dropping focus there on close.
 // Capturing the invoker at open time lets final focus fall back to the board.
 export function captureDialogReturnFocus(key: DialogFocusKey): void {

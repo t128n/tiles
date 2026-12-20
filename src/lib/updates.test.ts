@@ -5,7 +5,7 @@ import {
   createUpdatesStore,
   isCheckDue,
   type UpdatesRuntime,
-} from "./updates.svelte"
+} from "./updates.store"
 import { formatBuiltAt, localVersion, type RemoteVersion } from "./version"
 
 function runtime(overrides: Partial<UpdatesRuntime> = {}): UpdatesRuntime {

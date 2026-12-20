@@ -6,7 +6,7 @@ import {
   createSettingsStore,
   parseOwnerInput,
   type StorageLike,
-} from "./settings.svelte"
+} from "./settings.store"
 import { DEFAULT_AI_PROMPTS, validateAiPrompt } from "./ai"
 import {
   PALETTE_PRESETS,
@@ -30,9 +30,12 @@ function memory(initial?: string): StorageLike & { value: string | null } {
   }
 }
 
+const isDark = () => document.documentElement.classList.contains("dark")
+
 afterEach(() => {
   const root = document.documentElement
-  delete root.dataset.theme
+  root.classList.remove("dark")
+  root.style.removeProperty("color-scheme")
   delete root.dataset.themeSwitching
   for (const name of PALETTE_VAR_NAMES) root.style.removeProperty(name)
 })
@@ -41,7 +44,7 @@ describe("settings", () => {
   test("starts with the defaults", () => {
     const settings = createSettingsStore({ storage: memory() })
     expect(settings.value).toEqual(DEFAULT_SETTINGS)
-    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(isDark()).toBe(false)
   })
 
   test("loads saved values and ignores unknown ones", () => {
@@ -60,7 +63,7 @@ describe("settings", () => {
       theme: "dark",
       openLinksInNewTab: true,
     })
-    expect(document.documentElement.dataset.theme).toBe("dark")
+    expect(isDark()).toBe(true)
 
     const invalid = createSettingsStore({
       storage: memory(
@@ -92,11 +95,11 @@ describe("settings", () => {
     const settings = createSettingsStore({ storage })
     settings.update({ searchEngine: "brave", theme: "light" })
     expect(settings.value.searchEngine).toBe("brave")
-    expect(document.documentElement.dataset.theme).toBe("light")
+    expect(isDark()).toBe(false)
     expect(JSON.parse(storage.value ?? "{}").searchEngine).toBe("brave")
 
     settings.update({ theme: "system" })
-    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(isDark()).toBe(false)
 
     settings.reset()
     expect(settings.value).toEqual(DEFAULT_SETTINGS)
@@ -131,14 +134,14 @@ describe("settings", () => {
 
     settings.reset()
     expect(settings.value).toEqual(DEFAULT_SETTINGS)
-    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(isDark()).toBe(false)
     expect(settings.undoEntry).toEqual({
       label: "Reset settings to defaults",
     })
 
     expect(settings.undo()).toBe(true)
     expect(settings.value).toEqual(prior)
-    expect(document.documentElement.dataset.theme).toBe("dark")
+    expect(isDark()).toBe(true)
     expect(settings.undoEntry).toBeNull()
     expect(JSON.parse(storage.value ?? "{}").aiCustomUrl).toBe(
       "https://example.com/?q={{ prompt }}",
@@ -182,12 +185,12 @@ describe("settings", () => {
     settings.update({ theme: "light", palette: PAPER_DARK })
     const root = document.documentElement
     expect(settings.value.palette).toEqual(PAPER_DARK)
-    expect(root.dataset.theme).toBe("dark")
-    expect(root.style.getPropertyValue("--bg")).toBe("#141413")
+    expect(root.classList.contains("dark")).toBe(true)
+    expect(root.style.getPropertyValue("--background")).toBe("#141413")
     expect(JSON.parse(storage.value ?? "{}").palette).toEqual(PAPER_DARK)
 
     settings.update({ palette: null })
-    expect(root.dataset.theme).toBe("light")
+    expect(root.classList.contains("dark")).toBe(false)
     for (const name of PALETTE_VAR_NAMES) {
       expect(root.style.getPropertyValue(name)).toBe("")
     }
@@ -200,14 +203,14 @@ describe("settings", () => {
       ),
     })
     expect(stored.value.palette).toEqual(PALETTE_PRESETS[2].palette)
-    expect(document.documentElement.dataset.theme).toBe("light")
+    expect(isDark()).toBe(false)
 
     const invalid = createSettingsStore({
       storage: memory(JSON.stringify({ palette: { canvas: "red" } })),
     })
     expect(invalid.value.palette).toBeNull()
     expect(
-      document.documentElement.style.getPropertyValue("--bg"),
+      document.documentElement.style.getPropertyValue("--background"),
     ).toBe("")
   })
 

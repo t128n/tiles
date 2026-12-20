@@ -42,3 +42,38 @@ export function collectLinks(board: Board): PaletteLink[] {
   }
   return links
 }
+
+/** Lower is better: title prefix, title word start, title substring, anything else. */
+type TitleRank = 0 | 1 | 2 | 3
+
+function titleRank(title: string, needle: string): TitleRank {
+  const text = title.toLowerCase()
+  const first = text.indexOf(needle)
+  if (first === -1) return 3
+  if (first === 0) return 0
+  for (let at = first; at !== -1; at = text.indexOf(needle, at + 1)) {
+    if (!/[\p{L}\p{N}]/u.test(text[at - 1] ?? "")) return 1
+  }
+  return 2
+}
+
+export interface RankedTiles<T> {
+  items: T[]
+  /** The best tile matches on its title (prefix or word start), so it deserves the first highlight. */
+  titleLed: boolean
+}
+
+/**
+ * Order tiles that already survived the palette filter by how well the
+ * residual text matches the title: prefix, word start, substring, then
+ * host/folder-only matches. Board order breaks ties. Without residual text
+ * nothing is ranked.
+ */
+export function rankTiles<T extends { title: string }>(items: T[], residual: string): RankedTiles<T> {
+  const needle = residual.trim().toLowerCase()
+  if (!needle) return { items, titleLed: false }
+  const ranked = items
+    .map((item, index) => ({ item, index, rank: titleRank(item.title, needle) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+  return { items: ranked.map((entry) => entry.item), titleLed: (ranked[0]?.rank ?? 3) <= 1 }
+}

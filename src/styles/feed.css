@@ -1,0 +1,17 @@
+/* feed styles that Tailwind utilities cannot express. Prefer utilities in TSX. */
+
+.feed-refresh-spin {
+  animation: stream-spin 0.9s linear infinite;
+}
+
+@keyframes stream-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-refresh-spin {
+    animation: none;
+  }
+}
