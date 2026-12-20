@@ -14,14 +14,10 @@ The UI is shadcn/ui in the `base-nova` style, on Base UI primitives (`components
 - Keep every control named, and put `data-agent-confirm` on destructive confirm buttons.
 - Do not hand-roll popup, focus, menu or drag behavior that Base UI, cmdk or dnd-kit already provide.
 
-The theme was installed from a local `shadcn build` of github.com/t128n/design, because the registry's public host is not recorded here. To pull theme changes:
+The theme installs straight from GitHub. Keep `"registries"` in `components.json` at `{}`. To pull theme changes:
 
-1. Clone github.com/t128n/design, then run `bun install` and `bun run registry:build`. The build writes `public/r/*.json`.
-2. Serve that checkout over HTTP, for example with its `bun run dev`.
-3. In this repo's `components.json`, set `"registries": { "@t128n": "http://localhost:<port>/r/{name}.json" }`.
-4. Run `bunx shadcn@latest add @t128n/t128n`.
-5. Review the diff of `src/styles/theme.css`, and check that `src/index.css` still imports Tailwind, the theme and the area files.
-6. Set `"registries"` back to `{}`.
+1. Run `bunx shadcn@latest add t128n/design/t128n`.
+2. Review the diff of `src/styles/theme.css`: it must not gain `@import "tailwindcss"`. Check that `src/index.css` still imports Tailwind, the theme and the area files.
 
 Use rust only for the palette keyword and operator highlights in `src/styles/palette.css` (`#c15f3c`, bright `#d97757` in dark). Do not use it anywhere else in the app or on the landing page.
 
