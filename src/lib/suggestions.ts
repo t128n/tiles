@@ -1,5 +1,5 @@
 import type { Board } from "./types"
-import type { BoardStore } from "./board.svelte"
+import type { BoardStore } from "./board.store"
 import { normalizeUrl, titleFromUrl } from "./url"
 
 export interface SuggestionLinkInput {

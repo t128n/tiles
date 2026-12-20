@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { boardFileName, boardSummary, exportBoard } from "./backup"
-import { createBoardStore, type StorageLike } from "./board.svelte"
+import { createBoardStore, type StorageLike } from "./board.store"
 import { serializeBoard } from "./markdown"
 import type { Board } from "./types"
 

@@ -1,9 +1,9 @@
 /**
  * Arbitrates keys between `<rich-input>`'s own suggestion popover and the
- * ui-sdk Command field wrapped around it:
+ * shadcn Command (cmdk) list wrapped around it:
  *
  * - Popover open: rich-input owns arrows/Escape. It preventDefaults them,
- *   and ui-sdk's part handlers skip preventDefaulted events, so Command
+ *   and cmdk's root keydown handler skips preventDefaulted events, so Command
  *   already stands down. We still stop Escape here as a belt-and-braces
  *   measure, and cancel any delayed popover.
  * - ArrowDown from closed: rich-input preventDefaults ArrowDown while

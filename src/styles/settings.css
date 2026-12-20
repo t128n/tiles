@@ -1,0 +1,9 @@
+/* settings styles that Tailwind utilities cannot express. Prefer utilities in TSX. */
+
+/* While a palette/theme is applied, jump straight to the new colours
+   instead of animating through muddy intermediate blends. */
+[data-theme-switching] *,
+[data-theme-switching] *::before,
+[data-theme-switching] *::after {
+  transition: none !important;
+}

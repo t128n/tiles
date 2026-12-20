@@ -1,9 +1,10 @@
-import { svelte } from '@sveltejs/vite-plugin-svelte'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
 import { defineHastPlugin, markdownToHtml } from 'satteri'
-import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { extname, join, normalize, resolve, sep } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { createServer, defineConfig, type Plugin, type ViteDevServer } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // The app moved under /app so the site root can serve the landing page.
@@ -15,8 +16,7 @@ const builtAt = new Date().toISOString()
 const buildId = process.env.TILES_BUILD_ID ?? builtAt
 
 const userDocsDir = normalize(fileURLToPath(new URL('./docs/user', import.meta.url)))
-const landingDir = normalize(fileURLToPath(new URL('./landing', import.meta.url)))
-const mediaDir = normalize(fileURLToPath(new URL('./media', import.meta.url)))
+const landingConfig = fileURLToPath(new URL('./vite.landing.config.ts', import.meta.url))
 
 const externalLinks = defineHastPlugin({
   name: 'tiles-external-links',
@@ -57,64 +57,35 @@ function userDocs(): Plugin {
   }
 }
 
-// Dev only (configureServer never runs in build): serve landing/ and media/
-// at /tiles/, mirroring build-site.mjs, so the landing page can be checked
-// in `bun run dev`. The app on base /tiles/app/ is left untouched and the
-// production output is unchanged.
+// Dev only: /tiles/ is the landing page, served by a second Vite server in
+// middleware mode on the landing config, so dev renders and styles it exactly
+// as `vite build -c vite.landing.config.ts` does. It starts on the first
+// landing request and shares this server's port for live reload.
 function landingDev(): Plugin {
-  const types: Record<string, string> = {
-    '.html': 'text/html; charset=utf-8',
-    '.js': 'text/javascript; charset=utf-8',
-    '.css': 'text/css; charset=utf-8',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.svg': 'image/svg+xml',
-    '.ico': 'image/x-icon',
-    '.woff2': 'font/woff2',
-    '.mp4': 'video/mp4',
-    '.json': 'application/json',
-  }
   return {
     name: 'tiles-landing-dev',
+    apply: 'serve',
     configureServer(server) {
+      let landing: Promise<ViteDevServer> | undefined
+      server.httpServer?.once('close', () => void landing?.then((dev) => dev.close()))
       server.middlewares.use((req, res, next) => {
-        if (req.method !== 'GET' && req.method !== 'HEAD') return next()
         const url = req.url ?? ''
-        const queryAt = url.indexOf('?')
-        const rawPath = queryAt === -1 ? url : url.slice(0, queryAt)
-        let path: string
-        try {
-          path = decodeURIComponent(rawPath)
-        } catch {
-          return next()
-        }
+        const path = url.split('?')[0]
         if (path === '/tiles') {
-          res.writeHead(302, { location: queryAt === -1 ? '/tiles/' : `/tiles/${url.slice(queryAt)}` })
+          res.writeHead(302, { location: `/tiles/${url.slice(path.length)}` })
           return res.end()
         }
         if (!path.startsWith('/tiles/') || path === '/tiles/app' || path.startsWith('/tiles/app/')) {
           return next()
         }
-        const rel = path.slice('/tiles/'.length)
-        const fromMedia = rel.startsWith('media/')
-        const root = fromMedia ? mediaDir : landingDir
-        const file = normalize(join(root, rel === '' ? 'index.html' : fromMedia ? rel.slice('media/'.length) : rel))
-        if (file !== root && !file.startsWith(root + sep)) return next()
-        let size: number
-        try {
-          const stat = statSync(file)
-          if (!stat.isFile()) return next()
-          size = stat.size
-        } catch {
-          return next()
-        }
-        res.writeHead(200, {
-          'content-type': types[extname(file)] ?? 'application/octet-stream',
-          'content-length': size,
+        landing ??= createServer({
+          configFile: landingConfig,
+          server: {
+            middlewareMode: true,
+            ws: server.httpServer ? { server: server.httpServer } : false,
+          },
         })
-        if (req.method === 'HEAD') return res.end()
-        createReadStream(file).pipe(res)
+        landing.then((dev) => dev.middlewares(req, res, next), next)
       })
     },
   }
@@ -126,6 +97,9 @@ export default defineConfig({
     outDir: appOutDir,
   },
   base,
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   define: {
     __TILES_VERSION__: JSON.stringify(pkg.version),
     __TILES_BUILD__: JSON.stringify(buildId),
@@ -134,7 +108,8 @@ export default defineConfig({
   plugins: [
     landingDev(),
     userDocs(),
-    svelte(),
+    react(),
+    tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
@@ -145,8 +120,8 @@ export default defineConfig({
         start_url: base,
         scope: base,
         display: 'standalone',
-        background_color: '#f5f5f5',
-        theme_color: '#1e1e1e',
+        background_color: '#ffffff',
+        theme_color: '#0a0a0a',
         icons: [
           {
             src: 'favicon.svg',

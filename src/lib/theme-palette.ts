@@ -9,13 +9,13 @@
 export type HexColor = string & { readonly __brand: "HexColor" }
 
 export interface Palette {
-  /** Page and column background (`--bg`). */
+  /** Page and column background (`--background`). */
   canvas: HexColor
-  /** Raised surfaces: panels, menus, inputs (`--surface-raised`). */
+  /** Raised surfaces: cards, menus, popovers (`--card`, `--popover`). */
   panel: HexColor
-  /** Selected navigation (`--accent-soft`). */
+  /** Selected navigation and hover fill (`--accent`). */
   selected: HexColor
-  /** Primary actions and focus (`--accent`). */
+  /** Primary actions and focus (`--primary`, `--ring`). */
   accent: HexColor
 }
 
@@ -194,13 +194,18 @@ const tint = (text: string, surface: string, percent: number) =>
   `color-mix(in srgb, ${text} ${percent}%, ${surface})`
 
 /**
- * The CSS variables a palette sets on `:root`; every other token is left
- * to the base scheme. The fill accent stays as chosen (its contrast text
- * is derived from it); the accent used as text or a ring is first moved
- * until it reads on the canvas. Raised surfaces take only part of the
- * panel colour, so a strong panel (Aubergine plum) tints them instead of
- * owning them, and the soft selected colour is blended toward the canvas
+ * The shadcn tokens a palette sets on `:root`; every other token (destructive,
+ * charts, success, warning) is left to the base scheme, whose `.dark` class
+ * follows `schemeOf`. The fill accent (`--primary`) stays as chosen, with its
+ * contrast text derived; the accent used as a focus ring is first moved until
+ * it reads on the canvas. Raised surfaces (`--card`, `--popover`, the sidebar)
+ * take only part of the panel colour, so a strong panel (Aubergine plum)
+ * tints them instead of owning them, and the soft selected colour
+ * (`--accent`, the hover and selected fill) is blended toward the canvas
  * until canvas text stays readable on it.
+ *
+ * Mapping: canvas -> background; panel -> card, popover, sidebar; selected ->
+ * accent, sidebar-accent; accent -> primary, sidebar-primary, ring.
  */
 export function paletteVariables(palette: Palette): Record<string, string> {
   const text = readableOn(palette.canvas)
@@ -210,24 +215,35 @@ export function paletteVariables(palette: Palette): Record<string, string> {
   for (let step = 0; step < 8 && contrast(soft, text) < 3; step += 1) {
     soft = mix(soft, palette.canvas, 0.2)
   }
+  const fillText = readableOn(palette.accent)
+  const border = `color-mix(in srgb, ${text} 14%, transparent)`
+  const subtle = tint(text, palette.canvas, 8)
   return {
-    "--bg": palette.canvas,
-    "--surface": tint(text, palette.canvas, 4),
-    "--surface-raised": raised,
-    "--surface-2": tint(text, palette.canvas, 13),
-    "--border": `color-mix(in srgb, ${text} 14%, transparent)`,
-    "--border-strong": `color-mix(in srgb, ${text} 38%, transparent)`,
-    "--text": text,
-    "--muted": tint(text, palette.canvas, 66),
-    "--read": tint(text, palette.canvas, 60),
-    "--accent": palette.accent,
-    "--accent-hover": mix(palette.accent, palette.canvas, 0.12),
-    "--accent-text": accentText,
-    "--accent-text-hover": mix(accentText, palette.canvas, 0.15),
-    "--accent-soft": soft,
-    "--accent-contrast": readableOn(palette.accent),
-    "--focus": accentText,
-    "--ring-soft": `color-mix(in srgb, ${accentText} 18%, transparent)`,
+    "--background": palette.canvas,
+    "--foreground": text,
+    "--card": raised,
+    "--card-foreground": text,
+    "--popover": raised,
+    "--popover-foreground": text,
+    "--primary": palette.accent,
+    "--primary-foreground": fillText,
+    "--secondary": subtle,
+    "--secondary-foreground": text,
+    "--muted": subtle,
+    "--muted-foreground": tint(text, palette.canvas, 66),
+    "--accent": soft,
+    "--accent-foreground": text,
+    "--border": border,
+    "--input": `color-mix(in srgb, ${text} 24%, transparent)`,
+    "--ring": accentText,
+    "--sidebar": palette.canvas,
+    "--sidebar-foreground": text,
+    "--sidebar-primary": palette.accent,
+    "--sidebar-primary-foreground": fillText,
+    "--sidebar-accent": soft,
+    "--sidebar-accent-foreground": text,
+    "--sidebar-border": border,
+    "--sidebar-ring": accentText,
   }
 }
 

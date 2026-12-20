@@ -1,5 +1,5 @@
 import { countBoard } from "./board"
-import type { BoardStore } from "./board.svelte"
+import type { BoardStore } from "./board.store"
 import { downloadText } from "./download"
 import { serializeBoard } from "./markdown"
 import type { Board } from "./types"

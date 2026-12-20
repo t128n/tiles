@@ -59,17 +59,19 @@ describe("palette", () => {
 
   test("derives the full token set from the four anchors", () => {
     const variables = paletteVariables(PALETTE_PRESETS[3].palette)
-    expect(variables["--bg"]).toBe("#ffffff")
-    expect(variables["--text"]).toBe("#171717")
+    expect(variables["--background"]).toBe("#ffffff")
+    expect(variables["--foreground"]).toBe("#171717")
     // Raised surfaces take only part of the strong panel colour.
-    expect(variables["--surface-raised"]).toBe("#ae9daf")
+    expect(variables["--card"]).toBe("#ae9daf")
     // Selected is blended toward the canvas so text stays readable on it.
-    expect(variables["--accent-soft"]).toBe("#94b9d6")
-    // The fill accent stays as chosen; the text accent is adjusted.
-    expect(variables["--accent"]).toBe("#ecb22e")
-    expect(variables["--accent-text"]).not.toBe("#ecb22e")
-    expect(variables["--accent-contrast"]).toBe("#171717")
-    expect(variables["--danger"]).toBeUndefined()
+    expect(variables["--accent"]).toBe("#94b9d6")
+    // The fill accent stays as chosen; the focus ring accent is adjusted.
+    expect(variables["--primary"]).toBe("#ecb22e")
+    expect(variables["--ring"]).not.toBe("#ecb22e")
+    expect(variables["--primary-foreground"]).toBe("#171717")
+    expect(variables["--popover"]).toBe(variables["--card"])
+    // Tokens the palette does not derive stay with the base scheme.
+    expect(variables["--destructive"]).toBeUndefined()
   })
 
   test("names presets and calls everything else your colors", () => {

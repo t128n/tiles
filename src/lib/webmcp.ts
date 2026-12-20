@@ -1,4 +1,4 @@
-import type { BoardStore } from "./board.svelte"
+import type { BoardStore } from "./board.store"
 import {
   applySuggestionPlan,
   collectUrls,

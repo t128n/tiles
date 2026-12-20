@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest"
-import type { StorageLike } from "./board.svelte"
-import { createBoardStore } from "./board.svelte"
+import type { StorageLike } from "./board.store"
+import { createBoardStore } from "./board.store"
 import { registerTilesTools } from "./webmcp"
 import type { Board } from "./types"
 

@@ -1,0 +1,11 @@
+@import "tailwindcss" source(none);
+@import "../src/styles/theme.css";
+
+/* Only the landing page and the shared pieces it renders. */
+@source "./Landing.tsx";
+@source "../src/components/ui/button.tsx";
+@source "../src/components/ui/kbd.tsx";
+@source "../src/components/ui/separator.tsx";
+@source "../src/components/board/cell.ts";
+@source "../src/components/TilesMark.tsx";
+@source "../src/components/feed/feedClasses.ts";

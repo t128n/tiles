@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import type { StorageLike } from "./board.svelte"
-import { createBoardStore } from "./board.svelte"
+import type { StorageLike } from "./board.store"
+import { createBoardStore } from "./board.store"
 import {
   applySuggestionPlan,
   collectUrls,

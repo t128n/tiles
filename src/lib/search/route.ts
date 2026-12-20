@@ -1,4 +1,4 @@
-import type { Settings } from "../settings.svelte"
+import type { Settings } from "../settings.store"
 import { looksLikeUrl, searchTarget } from "../url"
 import { resolveCalculation } from "./calculator"
 import type { SearchResolution } from "./types"
