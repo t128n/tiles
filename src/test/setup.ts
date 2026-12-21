@@ -55,6 +55,18 @@ globalThis.IntersectionObserver ??= class {
   }
 } as unknown as typeof IntersectionObserver
 
+// jsdom has no layout, so every clientHeight is 0. The GitHub stream renders
+// only the rows inside its column's viewport (TanStack Virtual), so give the
+// stream columns a window-sized viewport for their rows to fill.
+const clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, "clientHeight")
+Object.defineProperty(Element.prototype, "clientHeight", {
+  configurable: true,
+  get(this: Element) {
+    if (this.classList.contains("stream")) return window.innerHeight
+    return clientHeight?.get?.call(this) ?? 0
+  },
+})
+
 document.head.append(
   Object.assign(document.createElement("style"), {
     textContent: "[popover] { display: block !important }",

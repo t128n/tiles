@@ -11,17 +11,16 @@ import { AiLink } from "./AiLink"
 import { FeedRefresh } from "./FeedRefresh"
 import { FeedSkeletonRows } from "./FeedSkeletonRows"
 import {
-  rowClass,
   rowMetaClass,
   rowPicClass,
   rowRetryClass,
-  rowsClass,
   rowTitleClass,
   rowWaitClass,
   streamClass,
   streamHeadClass,
   streamLabelClass,
 } from "./feedClasses"
+import { VirtualRows } from "./VirtualRows"
 
 interface FeedGithubStreamProps {
   feed: FeedData
@@ -63,6 +62,7 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
     summarizeGithubErrors(feed.githubErrors) ||
     (feed.githubStatus === "error" ? "Couldn’t load GitHub." : "")
 
+  const [section, setSection] = useState<HTMLElement | null>(null)
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
   const itemCount = feed.githubItems.length
   const extending = feed.githubExtending
@@ -90,7 +90,7 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
   }
 
   return (
-    <section className={streamClass} aria-label="GitHub" aria-busy={loading}>
+    <section ref={setSection} className={streamClass} aria-label="GitHub" aria-busy={loading}>
       {items.length > 0 && (
         <a
           className="skip-link sr-only text-sm leading-[18px] text-foreground focus-visible:not-sr-only focus-visible:mb-2"
@@ -125,12 +125,15 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
       {feed.owners.length === 0 ? (
         <p className={rowWaitClass}>No GitHub accounts yet. Add one in Settings → General.</p>
       ) : items.length > 0 ? (
-        <ul className={rowsClass}>
-          {items.map((item) => {
+        <VirtualRows
+          items={items}
+          getKey={(item) => item.id}
+          scrollElement={section}
+          renderRow={(item) => {
             const meta = githubRowMeta(item)
             const stars = feed.starsFor(item)
             return (
-              <li key={item.id} className={rowClass}>
+              <>
                 <div className="row-text min-w-0">
                   <a className={rowTitleClass} href={item.url} target={target} rel={rel}>
                     {/* The repository is the headline; the release name sits in the meta line. */}
@@ -158,10 +161,10 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
                   </p>
                 </div>
                 <RowPic item={item} />
-              </li>
+              </>
             )
-          })}
-        </ul>
+          }}
+        />
       ) : loading ? (
         <FeedSkeletonRows />
       ) : feed.githubStatus === "ready" &&

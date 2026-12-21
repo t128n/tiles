@@ -1087,11 +1087,12 @@ describe("tiles app", () => {
     await waitFor(() =>
       expect(within(hn).getAllByRole("listitem")).toHaveLength(18),
     )
-    // The first GitHub tranche covers fifteen candidates, so all fifteen
-    // release rows render; the rest load as the reader scrolls.
+    // The first GitHub tranche covers fifteen candidates, so the list holds
+    // all fifteen release rows; the rest load as the reader scrolls. Rows are
+    // virtualized, so the list size is the rows' aria-setsize, not the DOM count.
     const github = screen.getByRole("region", { name: "GitHub" })
     await waitFor(() =>
-      expect(within(github).getAllByRole("listitem")).toHaveLength(15),
+      expect(within(github).getAllByRole("listitem")[0]).toHaveAttribute("aria-setsize", "15"),
     )
   })
 
