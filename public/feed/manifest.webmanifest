@@ -1,0 +1,19 @@
+{
+  "id": "/tiles/app/feed/",
+  "name": "tiles feed",
+  "short_name": "feed",
+  "description": "The Hacker News front page and your GitHub releases.",
+  "start_url": "/tiles/app/feed/",
+  "scope": "/tiles/app/feed/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "../favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

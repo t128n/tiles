@@ -34,6 +34,8 @@ The board and the two streams share the page as three equal columns. Narrow scre
 
 Links you have already opened are dimmed, so the unread ones stand out.
 
+The streams also come as their own app, without the board: open `https://t128n.github.io/tiles/app/feed/` and install it from the browser (Install app, or Add to Home Screen on a phone). It installs as **tiles feed**, next to tiles itself, and uses the same settings, GitHub owners and cached stories. It has no settings of its own; its Settings → General link opens the dashboard.
+
 ## Settings
 
 <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>,</kbd> opens Settings. It has General, Appearance, AI, Data and About: the search engine, link target and GitHub owners; the theme and color palettes; the chat provider and the TL;DR prompts; export and import; and the version. Help, at <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>?</kbd> or <kbd>Alt</kbd> + <kbd>?</kbd>, holds the guide and the agent prompt.
