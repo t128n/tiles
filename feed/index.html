@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#ffffff"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0a0a0a"
+      media="(prefers-color-scheme: dark)"
+    />
+    <script>
+      try {
+        const raw = localStorage.getItem("tiles:settings:v1")
+        const theme = raw ? JSON.parse(raw)?.theme : null
+        const dark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.toggle("dark", dark)
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.style.colorScheme = theme
+        }
+      } catch {}
+    </script>
+    <meta
+      name="description"
+      content="The tiles feed: the Hacker News front page and your GitHub releases."
+    />
+    <title>tiles feed</title>
+    <link rel="manifest" href="/feed/manifest.webmanifest" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/feed.tsx"></script>
+  </body>
+</html>

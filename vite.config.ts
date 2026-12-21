@@ -91,10 +91,35 @@ function landingDev(): Plugin {
   }
 }
 
+// The feed page (feed/index.html) is its own installable app with its own
+// manifest (public/feed/manifest.webmanifest), served by the app's service
+// worker. vite-plugin-pwa injects the dashboard manifest into every page, so
+// drop it from the feed page, or the browser would install the dashboard.
+function feedManifest(): Plugin {
+  return {
+    name: 'tiles-feed-manifest',
+    enforce: 'post',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.path.endsWith('/feed/index.html')) return html
+        return html.replace(/<link rel="manifest" href="[^"]*\/tiles\/app\/manifest\.webmanifest"[^>]*>/, '')
+      },
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   build: {
     outDir: appOutDir,
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        feed: fileURLToPath(new URL('./feed/index.html', import.meta.url)),
+      },
+    },
   },
   base,
   resolve: {
@@ -142,6 +167,7 @@ export default defineConfig({
         enabled: false,
       },
     }),
+    feedManifest(),
     {
       name: 'tiles-version',
       closeBundle() {

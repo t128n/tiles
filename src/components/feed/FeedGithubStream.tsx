@@ -123,7 +123,9 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
       )}
 
       {feed.owners.length === 0 ? (
-        <p className={rowWaitClass}>No GitHub accounts yet. Add one in Settings → General.</p>
+        <p className={rowWaitClass}>
+          No GitHub accounts yet. Add one in <SettingsLink />.
+        </p>
       ) : items.length > 0 ? (
         <VirtualRows
           items={items}
@@ -170,7 +172,9 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
       ) : feed.githubStatus === "ready" &&
         feed.githubErrors.length === 0 &&
         !feed.githubHasMore ? (
-        <p className={rowWaitClass}>Nothing recent. Follow an account in Settings → General.</p>
+        <p className={rowWaitClass}>
+          Nothing recent. Follow an account in <SettingsLink />.
+        </p>
       ) : null}
 
       {extending && (
@@ -191,5 +195,17 @@ export function FeedGithubStream({ feed }: FeedGithubStreamProps) {
         />
       )}
     </section>
+  )
+}
+
+/**
+ * Settings → General on the dashboard. The deeplink opens the dialog in place
+ * there, and leads the feed-only app (which has no settings) to the dashboard.
+ */
+function SettingsLink() {
+  return (
+    <a className="text-foreground underline underline-offset-2" href={`${import.meta.env.BASE_URL}#/settings/general`}>
+      Settings → General
+    </a>
   )
 }
