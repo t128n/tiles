@@ -63,7 +63,13 @@ bun run build  # landing page, sw.js and media at the dist root, then the app in
   ten-minute cache under `tiles:github:v2` stores the session (candidates,
   tranche progress, items), owners capped at ten. See
   `docs/adrs/0003-github-feed-tranches.md`. Do not go back to the public
-  events feed; it is too sparse to fill the panel.
+  events feed; it is too sparse to fill the panel. Because the column is
+  uncapped (often 800+ rows), it renders through TanStack Virtual
+  (`src/components/feed/VirtualRows.tsx`): only rows near the viewport mount,
+  the list keeps its full height so the skip link and load-more sentinel stay
+  at its end, rows carry `aria-setsize`/`aria-posinset`, and below 700px it
+  follows the window instead of the column. Do not go back to mounting every
+  row.
 - Chrome is stock shadcn on the t128n theme: graphite `--primary`, neutral surfaces, one radius token (`--radius`) with the Tailwind `rounded-*` scale derived from it, and information first with no decorative chrome. `--destructive` is the only red. Primary and destructive actions use the stock `Button` variants. The one warm colour on the dashboard is `#ff6600`, and only as the add cell's plus. Rust is reserved for palette keyword and operator highlights (see Before changing UI).
 - The theme follows the `.dark` class on `<html>`. An inline script in `index.html` sets it before first paint from `tiles:settings:v1`, and `SettingsStore.applyTheme` keeps it in sync, with System following `prefers-color-scheme`.
 - Custom palettes (Settings → Appearance) are four anchors: `Settings.palette` is `null` (the stock theme follows Theme) or four hex colours, canvas, panel, selected and accent, in `src/lib/theme-palette.ts`. `paletteVariables` maps them onto shadcn tokens: canvas to `--background`, panel to `--card`, `--popover` and the sidebar, selected to `--accent`, accent to `--primary` and `--ring`, with derived `--foreground`, `--muted`, `--muted-foreground`, `--secondary`, `--border` and `--input`. Text comes from `readableOn`, the ring from `accentOn` (3:1 on the canvas), surfaces and borders from `color-mix`. Every other token (destructive, charts, success, warning) is left to the base scheme, whose `.dark` branch the canvas luminance picks (`schemeOf`). Presets are anchor tuples; `serializePalette` and `parsePalette` make the share code. A palette accent may be coloured. That is the deliberate exception to graphite only. The rust and `#ff6600` rules are unchanged. Never inject raw user CSS. Palettes apply as whole-replaced inline CSS variables on `<html>` from `SettingsStore.applyTheme`, which clears every name in `PALETTE_VAR_NAMES` first.
@@ -93,7 +99,7 @@ bun run build  # landing page, sw.js and media at the dist root, then the app in
 - `src/index.css` - the app's Tailwind entry: `src/styles/theme.css` (the t128n tokens, fonts and base styles shared with the landing page) and the area files. `src/styles/` - per-area CSS that utilities cannot express (`palette.css` themes rich-input, `dialogs.css` dims the dialog backdrop).
 - `src/components/ui/` - shadcn components as the CLI wrote them. Do not edit.
 - `src/components/board/` - `Board`, `GroupsList`, `GroupSection`, `TileCard`, `FolderPopover`, `FolderLinkRow`, `SiteIcon`, `EmptyBoard`, `Recovery`, `Sortable` (dnd-kit) and the shared cell classes in `cell.ts`.
-- `src/components/feed/` - `ActivityFeed.tsx` hosts the always-on Hacker News and GitHub columns; `FeedHnStream.tsx` and `FeedGithubStream.tsx` are the streams, `FeedRefresh.tsx` the refresh control, `AiLink.tsx` one TL;DR link, `feedClasses.ts` the shared row classes.
+- `src/components/feed/` - `ActivityFeed.tsx` hosts the always-on Hacker News and GitHub columns; `FeedHnStream.tsx` and `FeedGithubStream.tsx` are the streams, `FeedRefresh.tsx` the refresh control, `VirtualRows.tsx` the GitHub column's virtualized list, `AiLink.tsx` one TL;DR link, `feedClasses.ts` the shared row classes.
 - `src/components/dialogs/` - `TileDialog`, `GroupDialog`, `BulkAddDialog` (bulk paste), `ConfirmDialog` (`AlertDialog`) and `UndoToast`.
 - `src/components/palette/` - `PaletteDialog.tsx`, the single search and command palette, and `PaletteSearchInput.tsx`, its rich-input field.
 - `src/components/settings/` - `SettingsDialog.tsx`, one file per section, and `panel.tsx`, the two-pane layout Help shares. `src/components/help/` - `HelpDialog.tsx` and `PromptList.tsx`.

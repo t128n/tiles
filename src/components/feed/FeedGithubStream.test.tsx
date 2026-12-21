@@ -152,3 +152,41 @@ describe("GitHub stream errors", () => {
     expect(within(section).getByRole("button", { name: "Try again" })).toBeTruthy()
   })
 })
+
+describe("GitHub stream rendering", () => {
+  test("mounts only the rows near the viewport of a long column", async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ githubOwners: ["alice"] }))
+    const createdAt = new Date(Date.now() - 86_400_000).toISOString()
+    const items = Array.from({ length: 300 }, (_, index) => ({
+      id: `alice/repo-${index}`,
+      kind: "repository",
+      owner: "alice",
+      repo: `repo-${index}`,
+      title: `repo-${index}`,
+      url: `https://github.com/alice/repo-${index}`,
+      createdAt,
+    }))
+    localStorage.setItem(
+      "tiles:github:v2",
+      JSON.stringify({
+        owners: ["alice"],
+        candidatesByOwner: {},
+        fetchedByOwner: {},
+        items,
+        errors: [],
+        hasMore: false,
+        fetchedAt: Date.now(),
+      }),
+    )
+    stubFetch({ failing: false, calls: [] })
+    renderFeed()
+
+    const section = githubSection()
+    await within(section).findByRole("link", { name: "alice/repo-0" })
+    const rows = within(section).getAllByRole("listitem")
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.length).toBeLessThan(40)
+    expect(rows[0]).toHaveAttribute("aria-setsize", "300")
+    expect(rows[0]).toHaveAttribute("aria-posinset", "1")
+  })
+})
